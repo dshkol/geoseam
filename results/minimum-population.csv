@@ -1,0 +1,145 @@
+map,places,regions,made_from,method,status,data_used,second_measurement
+nyc-311,160,8,0,geoSEAM,ok,52.4348,52.9951
+nyc-311,160,8,0,SKATER,ok,61.0728,60.703
+nyc-311,160,8,0,"REDCAP, average linkage",ok,56.9965,57.4461
+nyc-311,160,8,0,"REDCAP, Ward linkage",ok,55.6083,55.99
+nyc-311,160,8,0,AZP greedy,ok,53.7994,54.3979
+nyc-311,160,8,0,AZP annealing,ok,52.5377,52.7892
+nyc-311,160,8,0,AZP tabu,ok,54.2363,54.174
+nyc-311,160,8,0,AZP annealing from REDCAP,ok,53.8362,54.0167
+nyc-311,160,8,0,"AZP annealing from REDCAP, slow cooling",ok,54.4619,54.8882
+nyc-311,160,8,1,geoSEAM,ok,52.5925,52.6367
+nyc-311,160,8,1,SKATER,ok,60.2372,60.6531
+nyc-311,160,8,1,"REDCAP, average linkage",ok,58.458,58.6352
+nyc-311,160,8,1,"REDCAP, Ward linkage",ok,58.3247,58.8119
+nyc-311,160,8,1,AZP greedy,ok,54.2103,54.0125
+nyc-311,160,8,1,AZP annealing,ok,53.5799,53.6607
+nyc-311,160,8,1,AZP tabu,ok,54.3166,54.7315
+nyc-311,160,8,1,AZP annealing from REDCAP,ok,54.5291,54.6736
+nyc-311,160,8,1,"AZP annealing from REDCAP, slow cooling",ok,55.9189,55.8396
+nyc-311,160,20,0,geoSEAM,ok,37.8522,39.8716
+nyc-311,160,20,0,SKATER,ok,46.2471,47.0536
+nyc-311,160,20,0,"REDCAP, average linkage",ok,44.5647,45.1468
+nyc-311,160,20,0,"REDCAP, Ward linkage",ok,43.5602,43.9799
+nyc-311,160,20,0,AZP greedy,ok,41.8159,42.5524
+nyc-311,160,20,0,AZP annealing,ok,40.5014,41.5829
+nyc-311,160,20,0,AZP tabu,invalid,,
+nyc-311,160,20,0,AZP annealing from REDCAP,ok,38.8776,39.9476
+nyc-311,160,20,0,"AZP annealing from REDCAP, slow cooling",ok,40.0966,41.1798
+nyc-311,160,20,1,geoSEAM,ok,38.7286,39.611
+nyc-311,160,20,1,SKATER,ok,47.7316,48.0222
+nyc-311,160,20,1,"REDCAP, average linkage",ok,46.8741,46.3451
+nyc-311,160,20,1,"REDCAP, Ward linkage",ok,43.3687,43.9151
+nyc-311,160,20,1,AZP greedy,ok,42.6122,43.033
+nyc-311,160,20,1,AZP annealing,invalid,,
+nyc-311,160,20,1,AZP tabu,ok,40.9394,41.9465
+nyc-311,160,20,1,AZP annealing from REDCAP,ok,39.6915,39.7703
+nyc-311,160,20,1,"AZP annealing from REDCAP, slow cooling",ok,40.569,41.3132
+phoenix-census,873,8,0,geoSEAM,ok,41.6549,44.0121
+phoenix-census,873,8,0,SKATER,ok,69.4657,70.5257
+phoenix-census,873,8,0,"REDCAP, average linkage",ok,56.9667,58.3655
+phoenix-census,873,8,0,"REDCAP, Ward linkage",ok,51.2532,53.1742
+phoenix-census,873,8,0,AZP greedy,ok,48.4197,51.0646
+phoenix-census,873,8,0,AZP annealing,ok,52.6128,54.5611
+phoenix-census,873,8,0,AZP tabu,ok,51.3049,53.8048
+phoenix-census,873,8,0,AZP annealing from REDCAP,ok,46.5924,48.3781
+phoenix-census,873,8,0,"AZP annealing from REDCAP, slow cooling",ok,51.028,52.9206
+phoenix-census,873,8,1,geoSEAM,ok,42.2352,43.517
+phoenix-census,873,8,1,SKATER,ok,65.0222,64.9923
+phoenix-census,873,8,1,"REDCAP, average linkage",ok,53.9896,53.976
+phoenix-census,873,8,1,"REDCAP, Ward linkage",ok,52.5419,52.2051
+phoenix-census,873,8,1,AZP greedy,ok,50.1546,50.8546
+phoenix-census,873,8,1,AZP annealing,no_answer,,
+phoenix-census,873,8,1,AZP tabu,ok,53.5955,53.0296
+phoenix-census,873,8,1,AZP annealing from REDCAP,ok,46.9137,47.6267
+phoenix-census,873,8,1,"AZP annealing from REDCAP, slow cooling",ok,52.4304,52.1826
+phoenix-census,873,20,0,geoSEAM,ok,31.4877,33.1896
+phoenix-census,873,20,0,SKATER,ok,48.3101,49.4
+phoenix-census,873,20,0,"REDCAP, average linkage",ok,42.198,42.9129
+phoenix-census,873,20,0,"REDCAP, Ward linkage",ok,40.3739,42.2636
+phoenix-census,873,20,0,AZP greedy,ok,39.0152,41.2396
+phoenix-census,873,20,0,AZP annealing,ok,34.9216,37.0194
+phoenix-census,873,20,0,AZP tabu,ok,39.2151,41.2802
+phoenix-census,873,20,0,AZP annealing from REDCAP,ok,35.0441,36.6996
+phoenix-census,873,20,0,"AZP annealing from REDCAP, slow cooling",ok,39.2256,41.1848
+phoenix-census,873,20,1,geoSEAM,ok,31.7714,32.6512
+phoenix-census,873,20,1,SKATER,ok,48.387,48.4936
+phoenix-census,873,20,1,"REDCAP, average linkage",ok,41.8798,42.2011
+phoenix-census,873,20,1,"REDCAP, Ward linkage",ok,43.1305,43.436
+phoenix-census,873,20,1,AZP greedy,ok,39.8045,40.5689
+phoenix-census,873,20,1,AZP annealing,ok,35.4019,36.3787
+phoenix-census,873,20,1,AZP tabu,ok,40.1393,41.109
+phoenix-census,873,20,1,AZP annealing from REDCAP,ok,37.3773,37.8192
+phoenix-census,873,20,1,"AZP annealing from REDCAP, slow cooling",ok,39.3939,39.4019
+philadelphia-census,933,8,0,geoSEAM,ok,42.6372,44.9802
+philadelphia-census,933,8,0,SKATER,ok,59.1378,61.5435
+philadelphia-census,933,8,0,"REDCAP, average linkage",ok,56.9537,59.335
+philadelphia-census,933,8,0,"REDCAP, Ward linkage",ok,54.9458,56.6252
+philadelphia-census,933,8,0,AZP greedy,ok,49.4953,50.8773
+philadelphia-census,933,8,0,AZP annealing,ok,49.6634,51.491
+philadelphia-census,933,8,0,AZP tabu,ok,48.9912,50.8125
+philadelphia-census,933,8,0,AZP annealing from REDCAP,ok,48.7839,50.5253
+philadelphia-census,933,8,0,"AZP annealing from REDCAP, slow cooling",ok,54.5482,56.1696
+philadelphia-census,933,8,1,geoSEAM,ok,43.1176,44.2745
+philadelphia-census,933,8,1,SKATER,ok,64.1248,63.9764
+philadelphia-census,933,8,1,"REDCAP, average linkage",ok,54.9775,54.8069
+philadelphia-census,933,8,1,"REDCAP, Ward linkage",ok,54.7116,55.2404
+philadelphia-census,933,8,1,AZP greedy,ok,49.8198,52.1808
+philadelphia-census,933,8,1,AZP annealing,ok,52.4452,53.5661
+philadelphia-census,933,8,1,AZP tabu,ok,51.8792,53.1881
+philadelphia-census,933,8,1,AZP annealing from REDCAP,ok,49.1578,50.0333
+philadelphia-census,933,8,1,"AZP annealing from REDCAP, slow cooling",ok,54.1526,54.7125
+philadelphia-census,933,20,0,geoSEAM,ok,34.9008,37.2133
+philadelphia-census,933,20,0,SKATER,ok,48.9863,50.8411
+philadelphia-census,933,20,0,"REDCAP, average linkage",ok,44.9447,47.6669
+philadelphia-census,933,20,0,"REDCAP, Ward linkage",ok,42.9423,45.4974
+philadelphia-census,933,20,0,AZP greedy,ok,41.45,43.2655
+philadelphia-census,933,20,0,AZP annealing,ok,39.0436,41.2915
+philadelphia-census,933,20,0,AZP tabu,ok,43.5727,45.3316
+philadelphia-census,933,20,0,AZP annealing from REDCAP,ok,38.1966,40.3649
+philadelphia-census,933,20,0,"AZP annealing from REDCAP, slow cooling",ok,42.4455,44.5523
+philadelphia-census,933,20,1,geoSEAM,ok,34.936,37.5799
+philadelphia-census,933,20,1,SKATER,ok,50.5712,50.873
+philadelphia-census,933,20,1,"REDCAP, average linkage",ok,44.8184,45.2867
+philadelphia-census,933,20,1,"REDCAP, Ward linkage",ok,43.4238,44.3599
+philadelphia-census,933,20,1,AZP greedy,ok,41.0896,42.7759
+philadelphia-census,933,20,1,AZP annealing,ok,39.8357,41.8552
+philadelphia-census,933,20,1,AZP tabu,ok,41.8572,43.9354
+philadelphia-census,933,20,1,AZP annealing from REDCAP,ok,38.0491,39.7076
+philadelphia-census,933,20,1,"AZP annealing from REDCAP, slow cooling",ok,42.9491,43.8668
+us-election,3105,8,0,geoSEAM,ok,56.588,61.7266
+us-election,3105,8,0,SKATER,ok,84.6793,86.3094
+us-election,3105,8,0,"REDCAP, average linkage",ok,77.1617,81.8963
+us-election,3105,8,0,"REDCAP, Ward linkage",ok,77.9194,80.0658
+us-election,3105,8,0,AZP greedy,ok,71.8081,74.7791
+us-election,3105,8,0,AZP annealing,no_answer,,
+us-election,3105,8,0,AZP tabu,no_answer,,
+us-election,3105,8,0,AZP annealing from REDCAP,ok,77.9194,80.0658
+us-election,3105,8,0,"AZP annealing from REDCAP, slow cooling",ok,77.9194,80.0658
+us-election,3105,8,1,geoSEAM,ok,59.6143,61.6486
+us-election,3105,8,1,SKATER,ok,86.6392,85.1571
+us-election,3105,8,1,"REDCAP, average linkage",ok,80.1047,79.7114
+us-election,3105,8,1,"REDCAP, Ward linkage",ok,75.57,75.0773
+us-election,3105,8,1,AZP greedy,ok,72.15,72.712
+us-election,3105,8,1,AZP annealing,no_answer,,
+us-election,3105,8,1,AZP tabu,no_answer,,
+us-election,3105,8,1,AZP annealing from REDCAP,ok,75.57,75.0773
+us-election,3105,8,1,"AZP annealing from REDCAP, slow cooling",ok,75.57,75.0773
+us-election,3105,20,0,geoSEAM,ok,50.9307,55.9767
+us-election,3105,20,0,SKATER,ok,73.1159,74.8722
+us-election,3105,20,0,"REDCAP, average linkage",ok,68.049,72.4488
+us-election,3105,20,0,"REDCAP, Ward linkage",ok,70.5441,74.1484
+us-election,3105,20,0,AZP greedy,ok,64.8773,68.9591
+us-election,3105,20,0,AZP annealing,no_answer,,
+us-election,3105,20,0,AZP tabu,invalid,,
+us-election,3105,20,0,AZP annealing from REDCAP,ok,70.5441,74.1484
+us-election,3105,20,0,"AZP annealing from REDCAP, slow cooling",ok,70.5441,74.1484
+us-election,3105,20,1,geoSEAM,ok,51.9616,53.8892
+us-election,3105,20,1,SKATER,ok,75.2224,73.4839
+us-election,3105,20,1,"REDCAP, average linkage",ok,71.03,69.5132
+us-election,3105,20,1,"REDCAP, Ward linkage",ok,66.0739,64.8862
+us-election,3105,20,1,AZP greedy,ok,63.5339,63.4765
+us-election,3105,20,1,AZP annealing,no_answer,,
+us-election,3105,20,1,AZP tabu,invalid,,
+us-election,3105,20,1,AZP annealing from REDCAP,ok,66.0739,64.8862
+us-election,3105,20,1,"AZP annealing from REDCAP, slow cooling",ok,66.0175,64.8667

@@ -1,0 +1,13 @@
+.venv/
+build/
+dist/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+python/geoseam/geoseam-solver
+src/geoseam
+src/selftest
+.DS_Store
+maps/raw/
+maps/built/
+benchmark/out/
