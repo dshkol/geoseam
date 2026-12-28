@@ -1,6 +1,6 @@
 // geoSEAM: the plain search, and the two ways of recombining: exact covers and overlays.
 #pragma once
-#include "pool.hpp"
+#include "core.hpp"
 struct Out {   // the best answer so far, written as it improves
   const Prob& P; std::string path; Best G; double lastW = -1;
   bool offer(const Best& b, bool force = false) { if (!b.ok || !better(P, b.k, b.cost, G)) return false; G = b; if (force || CLK.s() - lastW > 0.2) { writeLabels(path, P, G.lab); lastW = CLK.s(); } return true; }
@@ -10,6 +10,7 @@ inline void add(Stats& t, const Stats& s) { t.prop += s.prop; t.kept += s.kept; 
 // The plain search: one annealing from a random start, then single moves to a local optimum.
 static Best plainRun(const Prob& P, const Args& a, Rng& R, double tEnd, Stats* tot = nullptr) {
   Search S(P, R.next()); S.S.init(P, grow(P, kStart(P), R)); Best B; double u = 100.0 / P.N, len = tEnd - CLK.s();
+  S.consider(B);
   S.anneal(a.A, tEnd - 0.02 * len, B, a.A.T0 * u, a.A.T1 * u);
   if (B.ok) { S.S.init(P, B.lab); S.quench(B, tEnd); }
   if (tot) add(*tot, S.st), tot->secs += CLK.s() - (tEnd - len);
@@ -88,7 +89,6 @@ static double differ(const Prob& P, const vector<int>& a, const vector<int>& b) 
 // while the population has converged; all but the best make way for fresh runs, and so on.
 static void evolve(const Prob& P, const Args& a, Rng& R, double end, Out& O, Stats& st) {
   double t0 = CLK.s(), T = end - t0; int np = (int)a.par("pop", 24); vector<Best> pop; MixStats ms;
-  bool usePool = a.par("pool", 1) > 0; Pool pool(P, R, (int)a.par("poolcap", 3000)); PoolStats ps;
   // The first population gets `share` of the time. Runs of at least `msweeps` proposals a vertex, more for
   // large parts, come before a large population; runs are never longer than `rsweeps`.
   double rate = st.prop > 0 && st.secs > 0 ? st.prop / st.secs : 2e7, sz = std::max(1.0, P.n / 100.0 / std::max(1, O.G.ok ? O.G.k : kStart(P)));
@@ -97,20 +97,18 @@ static void evolve(const Prob& P, const Args& a, Rng& R, double end, Out& O, Sta
   double tRun = std::min(first / np, a.par("rsweeps", 20000) * sz * P.n / rate), step = std::min(a.par("child", 0.1) * tRun, 0.02 * T);
   auto place = [&](const Best& c) {   // the newcomer takes the place of the member most like it among those no better
     int out = -1; double bd = 1e300; for (int q = 0; q < (int)pop.size(); q++) { double e = differ(P, c.lab, pop[q].lab); if (e == 0) return false; if (!better(P, pop[q].k, pop[q].cost, c) && e < bd) { bd = e; out = q; } } if (out >= 0) pop[out] = c; return out >= 0; };
-  auto ask = [&] { if (!usePool || pop.empty()) return; Best c = pool.solve(O.G, 20000, ps); if (better(P, c.k, c.cost + 1e-9, O.G)) { O.offer(c); place(c); } };
-  auto fill = [&] { while ((int)pop.size() < np && CLK.s() < end - 0.2 * tRun) { Best b = plainRun(P, a, R, std::min(end, CLK.s() + tRun), &st); if (b.ok) { pop.push_back(b); O.offer(b); pool.add(b); } } ask(); };
-  double cs = a.par("coarse", 0.5); int nch = 0, dry = 0, gens = 1, every = (int)a.par("poolevery", 20), patience = (int)(a.par("patience", 3) * np);
+  auto fill = [&] { while ((int)pop.size() < np && CLK.s() < end - 0.2 * tRun) { Best b = plainRun(P, a, R, std::min(end, CLK.s() + tRun), &st); if (b.ok) { pop.push_back(b); O.offer(b); } } };
+  double cs = a.par("coarse", 0.5); int nch = 0, dry = 0, gens = 1, patience = (int)(a.par("patience", 3) * np);
   fill(); double init = O.G.cost; if (pop.empty()) { if (!O.G.ok) return; pop.push_back(O.G); }
   while (true) {
     double now = CLK.s(); if (now + 0.5 * step >= end) break; double d = std::min(step, end - now); int m = (int)pop.size();
-    if (m < 2 || dry >= patience) { gens++; dry = 0; ask(); pop.assign(1, O.G); fill(); if ((int)pop.size() < 2) { plainRun(P, a, R, end, &st); break; } continue; }
+    if (m < 2 || dry >= patience) { gens++; dry = 0; pop.assign(1, O.G); fill(); if ((int)pop.size() < 2) { O.offer(plainRun(P, a, R, end, &st)); break; } continue; }
     auto pick = [&] { int i = R.below(m), j = R.below(m); return better(P, pop[i].k, pop[i].cost, pop[j]) ? i : j; }; int i = pick(), j = pick(); while (j == i) j = R.below(m);
     double cs_ = cs; if (a.par("mate", 1) <= 0) j = i, cs_ = 0;   // the control: the same steps from one parent, nothing recombined
-    Best c = combine(P, a, R, pop[i], pop[j], {d * cs_, d * (1 - cs_)}, ms, R.u() < a.par("third", 0) ? &pop[R.below(m)] : nullptr); nch++; O.offer(c); pool.add(c);
+    Best c = combine(P, a, R, pop[i], pop[j], {d * cs_, d * (1 - cs_)}, ms, R.u() < a.par("third", 0) ? &pop[R.below(m)] : nullptr); nch++; O.offer(c);
     if (place(c)) dry = 0; else dry++;
-    if (nch % every == 0) ask();
   }
-  if (a.verbose) fprintf(stderr, "population %d run %.3fs child %.4fs; first best %.4f final %.4f populations %d children %d better than parents %ld; covers %ld new %ld; coarse gains %ld fine covers %ld; pieces %.0f; pool calls %ld better %ld proved %ld gain %.4f time %.3f columns %ld\n", np, tRun, step, init, O.G.cost, gens, nch, ms.better, ms.covers, ms.coverNew, ms.coarseGain, ms.fineCover, ms.pieces / std::max(1L, ms.n), ps.calls, ps.better, ps.proved, ps.gain, ps.secs, ps.cols), add(st, ms.fine);
+  if (a.verbose) fprintf(stderr, "population %d run %.3fs child %.4fs; first best %.4f final %.4f populations %d children %d better than parents %ld; covers %ld new %ld; coarse gains %ld fine covers %ld; pieces %.0f\n", np, tRun, step, init, O.G.cost, gens, nch, ms.better, ms.covers, ms.coverNew, ms.coarseGain, ms.fineCover, ms.pieces / std::max(1L, ms.n)), add(st, ms.fine);
 }
 
 // "As many parts as possible": ask for one part more than the best so far, the weight bounds at a
@@ -132,10 +130,7 @@ static Best run(const Prob& P, const Args& a, double end) {
   double t0 = CLK.s(); O.offer(plainRun(P, a, R, t0 + 0.03 * (end - t0), &st), true);
   t0 = CLK.s();
   if (a.method == "evolve") evolve(P, a, R, end, O, st);
-  else if (a.method == "cover") {   // many short runs and nothing but the best cover of all their parts
-    Pool pool(P, R, 20000); PoolStats ps; for (int i = 0; i < a.runs; i++) { Best b = plainRun(P, a, R, t0 + 0.93 * (end - t0) * (i + 1) / a.runs, &st); O.offer(b); pool.add(b); }
-    double b0 = O.G.cost; O.offer(pool.solve(O.G, 200000, ps), true); if (a.verbose) fprintf(stderr, "best run %.4f cover %.4f columns %ld proved %ld time %.3f\n", b0, O.G.cost, ps.cols, ps.proved, ps.secs);
-  } else for (int i = 0; i < a.runs; i++) { Best b = plainRun(P, a, R, t0 + (end - t0) * (i + 1) / a.runs, &st); if (a.verbose) fprintf(stderr, "run %d k %d cost %.4f\n", i, b.k, b.cost); O.offer(b, true);
+  else for (int i = 0; i < a.runs; i++) { Best b = plainRun(P, a, R, t0 + (end - t0) * (i + 1) / a.runs, &st); if (a.verbose) fprintf(stderr, "run %d k %d cost %.4f\n", i, b.k, b.cost); O.offer(b, true);
     if (D && b.ok) { fprintf(D, "[%.10f", b.cost); for (int l : b.lab) fprintf(D, ",%d", l); fprintf(D, "]\n"); } }
   if (D) fclose(D);
   if (a.verbose) fprintf(stderr, "proposals %.1fM kept %.1fM merges %llu/%llu splits %llu/%llu too few %.2f too many %.2f of %llu sweeps\n", st.prop / 1e6, st.kept / 1e6, st.mergeKept, st.merges, st.splitKept, st.splits, st.swLow / (double)st.sw, st.swHigh / (double)st.sw, st.sw);

@@ -50,7 +50,8 @@ struct Prob {
     for (int v = 0; v < n; v++) {
       if (off[v + 1] - off[v] > 64) continue;
       for (int e = off[v]; e < off[v + 1]; e++) at[nbr[e]] = e - off[v];
-      for (int e = off[v]; e < off[v + 1]; e++) { uint64_t m = 0; int u = nbr[e]; for (int g = off[u]; g < off[u + 1]; g++) if (at[nbr[g]] >= 0) m |= 1ull << at[nbr[g]]; nadj[e] = m; }
+      for (int e = off[v]; e < off[v + 1]; e++) { uint64_t m = 0; int u = nbr[e]; if (off[u+1] - off[u] > 64) continue; // omit hub shortcuts, BFS remains authoritative
+        for (int g = off[u]; g < off[u + 1]; g++) if (at[nbr[g]] >= 0) m |= 1ull << at[nbr[g]]; nadj[e] = m; }
       for (int e = off[v]; e < off[v + 1]; e++) at[nbr[e]] = -1;
     }
   }
@@ -116,7 +117,7 @@ struct State {
     if (mark.empty()) mark.assign(P->n, 0);
     if (stamp > 2000000000) { std::fill(mark.begin(), mark.end(), 0); stamp = 0; }
     int g = 0, base = stamp + 1;
-    for (int e = d0; e < d1; e++) { int u = P->nbr[e]; if (lab[u] != a) continue; if (g == 256) return false; if ((int)qs.size() <= g) { qs.emplace_back(); qh.push_back(0); } qs[g].clear(); qs[g].push_back(u); qh[g] = 0; uf[g] = g; mark[u] = base + g; g++; }
+    for (int e = d0; e < d1; e++) { int u = P->nbr[e]; if (lab[u] != a) continue; if (g == 256) { stamp = base + g; return false; } if ((int)qs.size() <= g) { qs.emplace_back(); qh.push_back(0); } qs[g].clear(); qs[g].push_back(u); qh[g] = 0; uf[g] = g; mark[u] = base + g; g++; }
     stamp = base + g; int groups = g; if (g <= 1) return true;
     bool alive[256]; int seen = 0;
     while (true) {
@@ -168,7 +169,14 @@ struct Search {
 
   double between(int r, int s) { if (!P.hasCut) return 0; if (S.mem[r].size() > S.mem[s].size()) std::swap(r, s); double b = 0; for (int v : S.mem[r]) for (int e = P.off[v]; e < P.off[v + 1]; e++) if (S.lab[P.nbr[e]] == s) b += P.ew[e]; return b; }
 
-  inline void consider(Best& B) { if (S.feasible() && better(P, S.k, S.cost(), B)) { B.lab = S.lab; B.cost = S.cost(); B.k = S.k; B.ok = true; } }
+  inline void consider(Best& B) { if (S.feasible() && better(P, S.k, S.cost(), B)) {
+      // Aggregate penalty is a search aid. Check actual sums against each bound.
+      if (P.hasW) for (const auto& part : S.mem) if (!part.empty()) {
+        double total = 0;
+        for (int v : part) total += P.w[v];
+        if (total < P.lo || total > P.hi) return;
+      }
+      B.lab = S.lab; B.cost = S.cost(); B.k = S.k; B.ok = true; } }
 
   // One proposal: vertex v to the part of a random neighbour. True if it was made.
   inline bool flip(double T_) {
@@ -256,7 +264,7 @@ struct Search {
     bool kOn = A.kEvery > 0;
     while (true) {
       for (int i = 0; i < BL; i++) flip(T_);
-      if (kOn) { kAcc += BL / A.kEvery; while (kAcc >= 1) { kAcc -= 1; if (rng.next() & 1024) merge(T_); else split(T_); } }
+      if (kOn) { kAcc += BL / A.kEvery; while (kAcc >= 1) { if (P.n >= 10000 && CLK.s() >= tEnd) break; kAcc -= 1; if (rng.next() & 1024) merge(T_); else split(T_); } }
       since += BL;
       if (since >= P.n) {
         since = 0; sweep++; consider(B);
@@ -264,7 +272,7 @@ struct Search {
         st.sw++; st.swLow += S.k < P.kmin; st.swHigh += S.k > P.kmax; if (kOn) { double eta = std::max(0.05 * T_, PULL * gain_) + 1e-12; gLo += eta * ((S.k < P.kmin ? 1.0 : 0.0) - A.stray); gHi += eta * ((S.k > P.kmax ? 1.0 : 0.0) - A.stray); }
         if (sweep % 2000 == 0) S.recount();
       }
-      if (++block % 8 == 0) { now = CLK.s(); if (now >= tEnd) break; T_ = Th * std::exp(r * (now - t0) / len); }
+      if (++block % 8 == 0 || P.n >= 10000) { now = CLK.s(); if (now >= tEnd) break; T_ = Th * std::exp(r * (now - t0) / len); }
     }
     S.recount(); consider(B);
   }
