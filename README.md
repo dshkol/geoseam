@@ -48,7 +48,7 @@ It starts from random connected regions and improves them by simulated annealing
 
 - **Exchange:** one place moves to a neighbouring region.
 - **Merge:** two neighbouring regions become one.
-- **Split:** one region is cut in two along a random spanning tree.
+- **Split:** one region is cut in two, at the best edge of a random spanning tree that favours links between similar places.
 
 The number of regions may be off by one during the search, at a price; the answer always has the number you asked for. Several searches are run, and their answers are then combined. On the real maps, combining added little once splits and merges were in place, and splits and merges added little once answers were combined. Without both, most of the lead below is lost.
 
