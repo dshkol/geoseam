@@ -36,9 +36,9 @@ struct Prob {
   vector<double> ew;          // cost of cutting each adjacency entry
   vector<double> x, xx, w, cnt;
   double base = 0;            // cost = base - sum |s|^2/count + cut
-  double lo = 0, hi = 1e300, wscale = 1;
+  double lo = 0, hi = 1e300, wscale = 1, loScale = 1, hiScale = 1;
   int kmin = 1, kmax = 1;
-  bool parts = false, hasCut = false, hasW = false;
+  bool parts = false, hasCut = false, hasW = false, infeasible = false;
   double N = 0;               // task vertices in all
   vector<int> orig;           // the task's number for each vertex
   vector<uint64_t> nadj;      // for degree <= 64: which neighbours of v are joined to its i-th neighbour
@@ -48,9 +48,16 @@ struct Prob {
     nadj.assign(nbr.size(), 0);
     vector<int> at(n, -1);
     for (int v = 0; v < n; v++) {
-      if (off[v + 1] - off[v] > 64) continue;
+      int dv = off[v + 1] - off[v];
+      if (dv <= 1 || dv > 64) continue;
       for (int e = off[v]; e < off[v + 1]; e++) at[nbr[e]] = e - off[v];
-      for (int e = off[v]; e < off[v + 1]; e++) { uint64_t m = 0; int u = nbr[e]; for (int g = off[u]; g < off[u + 1]; g++) if (at[nbr[g]] >= 0) m |= 1ull << at[nbr[g]]; nadj[e] = m; }
+      for (int e = off[v]; e < off[v + 1]; e++) {
+        int u = nbr[e];
+        if (off[u + 1] - off[u] > 64) continue;
+        int i = e - off[v]; uint64_t m = 0;
+        for (int g = off[u]; g < off[u + 1]; g++) { int j = at[nbr[g]]; if (j >= 0) { m |= 1ull << j; nadj[off[v] + j] |= 1ull << i; } }
+        nadj[e] |= m;
+      }
       for (int e = off[v]; e < off[v + 1]; e++) at[nbr[e]] = -1;
     }
   }
@@ -66,9 +73,14 @@ struct State {
   int k = 0;
   double F = 0, cut = 0, viol = 0;
 
-  double partViol(double W) const { return W < P->lo ? (P->lo - W) / P->wscale : W > P->hi ? (W - P->hi) / P->wscale : 0.0; }
+  double partViol(double W) const { return W < P->lo ? (P->lo - W) / P->loScale : W > P->hi ? (W - P->hi) / P->hiScale : 0.0; }
   double cost() const { return P->base - F + cut; }
-  bool feasible() const { return k >= P->kmin && k <= P->kmax && (!P->hasW || viol < 1e-10); }
+  bool weightsOk() const {
+    if (!P->hasW) return true;
+    for (int r = 0; r < (int)mem.size(); r++) if (!mem[r].empty() && (wt[r] < P->lo || wt[r] > P->hi)) return false;
+    return true;
+  }
+  bool feasible() const { return k >= P->kmin && k <= P->kmax && weightsOk(); }
 
   void init(const Prob& pr, const vector<int>& labels) {
     P = &pr; int n = pr.n, p = pr.p; lab.assign(n, 0); pos.assign(n, 0);
@@ -116,7 +128,7 @@ struct State {
     if (mark.empty()) mark.assign(P->n, 0);
     if (stamp > 2000000000) { std::fill(mark.begin(), mark.end(), 0); stamp = 0; }
     int g = 0, base = stamp + 1;
-    for (int e = d0; e < d1; e++) { int u = P->nbr[e]; if (lab[u] != a) continue; if (g == 256) return false; if ((int)qs.size() <= g) { qs.emplace_back(); qh.push_back(0); } qs[g].clear(); qs[g].push_back(u); qh[g] = 0; uf[g] = g; mark[u] = base + g; g++; }
+    for (int e = d0; e < d1; e++) { int u = P->nbr[e]; if (lab[u] != a) continue; if (g == 256) { stamp = base + g; return false; } if ((int)qs.size() <= g) { qs.emplace_back(); qh.push_back(0); } qs[g].clear(); qs[g].push_back(u); qh[g] = 0; uf[g] = g; mark[u] = base + g; g++; }
     stamp = base + g; int groups = g; if (g <= 1) return true;
     bool alive[256]; int seen = 0;
     while (true) {
@@ -168,7 +180,11 @@ struct Search {
 
   double between(int r, int s) { if (!P.hasCut) return 0; if (S.mem[r].size() > S.mem[s].size()) std::swap(r, s); double b = 0; for (int v : S.mem[r]) for (int e = P.off[v]; e < P.off[v + 1]; e++) if (S.lab[P.nbr[e]] == s) b += P.ew[e]; return b; }
 
-  inline void consider(Best& B) { if (S.feasible() && better(P, S.k, S.cost(), B)) { B.lab = S.lab; B.cost = S.cost(); B.k = S.k; B.ok = true; } }
+  inline void consider(Best& B) {
+    if (!S.feasible() || !better(P, S.k, S.cost(), B)) return;
+    S.recount();
+    if (S.feasible() && better(P, S.k, S.cost(), B)) { B.lab = S.lab; B.cost = S.cost(); B.k = S.k; B.ok = true; }
+  }
 
   // One proposal: vertex v to the part of a random neighbour. True if it was made.
   inline bool flip(double T_) {
@@ -228,6 +244,7 @@ struct Search {
       int v = M[i]; const double* xv = &P.x[(size_t)v * p];
       for (int e = P.off[v]; e < P.off[v + 1]; e++) { int u = P.nbr[e]; if (S.lab[u] != r) continue; int j = T.local[u]; if (in[j]) continue; double d = 1e-9; const double* xu = &P.x[(size_t)u * p]; for (int c = 0; c < p; c++) { double t = xv[c] / P.cnt[v] - xu[c] / P.cnt[u]; d += t * t; } d *= rng.u(); if (d < key[j]) { key[j] = d; from[j] = i; H.push_back({d, j}); std::push_heap(H.begin(), H.end(), cmp); } }
     }
+    if ((int)T.order.size() < m) return;
     for (int i = 0; i < m; i++) { int v = M[i]; for (int c = 0; c < p; c++) T.S[(size_t)i * p + c] = P.x[(size_t)v * p + c]; T.W[i] = P.w[v]; T.C[i] = P.cnt[v];
       if (P.hasCut) for (int e = P.off[v]; e < P.off[v + 1]; e++) { int u = P.nbr[e]; if (S.lab[u] != r) continue; int j = T.local[u]; T.X[i] += P.ew[e]; if (u > v) { int a = i, b = j; while (a != b) { if (depth[a] < depth[b]) std::swap(a, b); a = T.par[a]; } T.X[a] -= 2 * P.ew[e]; } } }
     double bd = 1e300, bF = 0, bX = 0, bV = 0; int bi = -1; double f0 = S.ss[r] / S.cnt[r], v0 = P.hasW ? S.partViol(S.wt[r]) : 0; const double* sr = &S.s[(size_t)r * p];
@@ -253,10 +270,10 @@ struct Search {
     double T_ = Th; int block = 0; double kAcc = 0; const int BL = 500;
     if (beta == 0) beta = 2 * Th;
     double r = std::log(Tl / Th), now = t0; uint64_t sweep = 0; int since = 0;
-    bool kOn = A.kEvery > 0;
+    bool kOn = A.kEvery > 0; int checkEvery = P.n >= 10000 ? 1 : 8;
     while (true) {
       for (int i = 0; i < BL; i++) flip(T_);
-      if (kOn) { kAcc += BL / A.kEvery; while (kAcc >= 1) { kAcc -= 1; if (rng.next() & 1024) merge(T_); else split(T_); } }
+      if (kOn) { kAcc += BL / A.kEvery; while (kAcc >= 1) { if (P.n >= 10000 && CLK.s() >= tEnd) break; kAcc -= 1; if (rng.next() & 1024) merge(T_); else split(T_); } }
       since += BL;
       if (since >= P.n) {
         since = 0; sweep++; consider(B);
@@ -264,14 +281,21 @@ struct Search {
         st.sw++; st.swLow += S.k < P.kmin; st.swHigh += S.k > P.kmax; if (kOn) { double eta = std::max(0.05 * T_, PULL * gain_) + 1e-12; gLo += eta * ((S.k < P.kmin ? 1.0 : 0.0) - A.stray); gHi += eta * ((S.k > P.kmax ? 1.0 : 0.0) - A.stray); }
         if (sweep % 2000 == 0) S.recount();
       }
-      if (++block % 8 == 0) { now = CLK.s(); if (now >= tEnd) break; T_ = Th * std::exp(r * (now - t0) / len); }
+      if (++block % checkEvery == 0) { now = CLK.s(); if (now >= tEnd) break; T_ = Th * std::exp(r * (now - t0) / len); }
     }
     S.recount(); consider(B);
   }
   // Single moves that improve, from a valid state, until none is left.
   void quench(Best& B, double tEnd) {
     double kb = beta, a = gLo, b = gHi; beta = gLo = gHi = 1e9; int dry = 0;
-    while (dry < 30 && CLK.s() < tEnd) { int kept = 0; for (int i = 0; i < P.n; i++) kept += flip(0); dry = kept ? 0 : dry + 1; }
+    while (dry < 30 && CLK.s() < tEnd) {
+      int kept = 0;
+      for (int i = 0; i < P.n; i++) {
+        if ((i & 511) == 0 && CLK.s() >= tEnd) break;
+        kept += flip(0);
+      }
+      dry = kept ? 0 : dry + 1;
+    }
     S.recount(); consider(B); beta = kb; gLo = a; gHi = b;
   }
 };

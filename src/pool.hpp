@@ -19,13 +19,17 @@ struct Pool {
       at[h] = (int)cols.size(); cols.push_back({q, c, 0, b.cost});
     }
     if ((int)cols.size() > cap) {   // drop the parts seen only in the worst answers
-      vector<double> f; for (auto& c : cols) f.push_back(c.from); std::nth_element(f.begin(), f.begin() + cap * 3 / 4, f.end()); double t = f[cap * 3 / 4]; vector<Col> k; for (auto& c : cols) if (c.from < t) k.push_back(std::move(c)); cols.swap(k);
+      int keep = std::max(1, cap * 3 / 4);
+      vector<int> ord(cols.size()); for (int i = 0; i < (int)cols.size(); i++) ord[i] = i;
+      std::nth_element(ord.begin(), ord.begin() + keep, ord.end(), [&](int a, int b) { return cols[a].from < cols[b].from; });
+      vector<Col> k; k.reserve(keep); for (int i = 0; i < keep; i++) k.push_back(std::move(cols[ord[i]])); cols.swap(k);
       at.clear(); for (int i = 0; i < (int)cols.size(); i++) { uint64_t h = 0; for (int v : cols[i].v) h ^= z[v]; at[h] = i; }
     }
   }
   // a cover better than `inc`, or inc itself
-  Best solve(const Best& inc, long nodeLimit, PoolStats& ps) {
-    double t0 = CLK.s(); ps.calls++; int nc = (int)cols.size(); ps.cols = nc; const double R = P.parts ? 1e3 : 0; Best out = inc;
+  Best solve(const Best& inc, long nodeLimit, PoolStats& ps, double deadline = 1e300) {
+    double t0 = CLK.s(), tl = std::min(t0 + 1.0, deadline); ps.calls++; int nc = (int)cols.size(); ps.cols = nc; const double R = P.parts ? 1e3 : 0; Best out = inc;
+    if (nc == 0 || t0 >= tl) return out;
     // rows: vertices held by exactly the same columns are one row
     vector<uint64_t> h(P.n, 0); Rng rr(12345); for (auto& c : cols) { uint64_t k = rr.next(); for (int v : c.v) h[v] ^= k; }
     std::unordered_map<uint64_t, int> id; vector<int> row(P.n); for (int v = 0; v < P.n; v++) { auto it = id.find(h[v]); if (it == id.end()) { row[v] = (int)id.size(); id[h[v]] = row[v]; } else row[v] = it->second; }
@@ -35,6 +39,7 @@ struct Pool {
     { vector<double> pc(P.n + 1, 0), sz(P.n + 1, 0); for (int j = 0; j < nc; j++) if (!cols[j].v.empty()) { int l = inc.lab[cols[j].v[0]]; bool same = true; for (int v : cols[j].v) if (inc.lab[v] != l) { same = false; break; } if (same) for (int v : cols[j].v) { double q = c[j] / cols[j].v.size(); pc[v] = std::max(pc[v], q); sz[v] = 1; } }
       std::fill(pi.begin(), pi.end(), 0); for (int v = 0; v < P.n; v++) pi[row[v]] += pc[v]; }   // start: the cost of the known answer's parts, spread over their vertices
     vector<int> g(m); vector<double> dir(m, 0); double dk = 0; for (int it = 0; it < 6000; it++) {
+      if ((it & 63) == 0 && CLK.s() > tl) break;
       double L = mu >= 0 ? mu * P.kmin : mu * P.kmax; for (double y : pi) L += y; std::fill(g.begin(), g.end(), 1); int cnt = 0;
       for (int j = 0; j < nc; j++) { double r = c[j] - mu; for (int i : a[j]) r -= pi[i]; if (r < 0) { L += r; cnt++; for (int i : a[j]) g[i]--; } }
       if (L > best + 1e-9) { if (L > best + 1e-4 * std::fabs(ub - best)) stall = 0; best = L; bp = pi; bm = mu; } else if (++stall > 40) { step *= 0.8; std::fill(dir.begin(), dir.end(), 0.0); dk = 0; stall = 0; pi = bp; mu = bm; if (step < 1e-3) break; continue; }
@@ -48,7 +53,7 @@ struct Pool {
       std::sort(S.begin(), S.end(), [&](int x, int y) { return rc[x] < rc[y]; });
       int W = (m + 63) / 64, s = (int)S.size(); vector<uint64_t> B((size_t)s * W, 0); for (int q = 0; q < s; q++) for (int i : a[S[q]]) B[(size_t)q * W + i / 64] |= 1ull << (i & 63);
       vector<vector<int>> by(m); for (int q = 0; q < s; q++) for (int i : a[S[q]]) by[i].push_back(q);
-      long nodes = 0; vector<int> path, bestPath; vector<uint64_t> cov(W, 0); double tl = t0 + 1.0; bool full = true;
+      long nodes = 0; vector<int> path, bestPath; vector<uint64_t> cov(W, 0); bool full = true;
       // depth first: the uncovered row with the fewest columns left; bound = chosen + duals of what is uncovered
       auto rec = [&](auto&& self, const vector<int>& live, double val, double left) -> void {
         if (++nodes > nodeLimit || ((nodes & 255) == 0 && CLK.s() > tl)) { full = false; return; }

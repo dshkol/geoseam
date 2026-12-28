@@ -9,7 +9,7 @@ inline void add(Stats& t, const Stats& s) { t.prop += s.prop; t.kept += s.kept; 
 
 // The plain search: one annealing from a random start, then single moves to a local optimum.
 static Best plainRun(const Prob& P, const Args& a, Rng& R, double tEnd, Stats* tot = nullptr) {
-  Search S(P, R.next()); S.S.init(P, grow(P, kStart(P), R)); Best B; double u = 100.0 / P.N, len = tEnd - CLK.s();
+  Search S(P, R.next()); S.S.init(P, grow(P, kStart(P), R)); Best B; S.consider(B); double u = 100.0 / P.N, len = tEnd - CLK.s();
   S.anneal(a.A, tEnd - 0.02 * len, B, a.A.T0 * u, a.A.T1 * u);
   if (B.ok) { S.S.init(P, B.lab); S.quench(B, tEnd); }
   if (tot) add(*tot, S.st), tot->secs += CLK.s() - (tEnd - len);
@@ -40,7 +40,9 @@ static Cover coverPair(const Prob& P, const Best& A, const Best& B) {
   int bj = -1; double bd = 1e300; for (int j = 0; j < W; j++) { int k = lo + j; if (k < P.kmin || k > P.kmax) continue; double d = D[(size_t)c * W + j]; if (d > 1e299) continue; if (bj < 0 || (P.parts ? j > bj : d < bd)) { bd = d; bj = j; } }
   if (bj < 0) return C;
   vector<char> take(c); int j = bj; for (int i = c - 1; i >= 0; i--) { take[i] = ch[(size_t)(i + 1) * W + j]; j -= num[(int)take[i]][i] - std::min(num[0][i], num[1][i]); }
-  C.b.lab.resize(n); for (int v = 0; v < n; v++) C.b.lab[v] = take[comp[v]] ? ka + B.lab[v] : A.lab[v];
+  C.b.lab.resize(n);
+  vector<int> remap(ka + kb, -1); int nextId = 0;
+  for (int v = 0; v < n; v++) { int raw = take[comp[v]] ? ka + B.lab[v] : A.lab[v]; if (remap[raw] < 0) remap[raw] = nextId++; C.b.lab[v] = remap[raw]; }
   C.b.cost = P.base + bd; C.b.k = lo + bj; C.b.ok = true;
   const Best& W1 = better(P, A.k, A.cost, B) ? A : B; C.isNew = better(P, C.b.k, C.b.cost - 0 + 1e-9, W1);
   return C;
@@ -52,7 +54,7 @@ static Cover coverPair(const Prob& P, const Best& A, const Best& B) {
 static void overlay(const Prob& P, const vector<const vector<int>*>& L, Prob& Q, vector<int>& piece) {
   int n = P.n; piece.assign(n, -1); vector<int> q; Q.n = 0;
   for (int v = 0; v < n; v++) if (piece[v] < 0) { int id = Q.n++; piece[v] = id; q.assign(1, v); for (size_t h = 0; h < q.size(); h++) { int u = q[h]; for (int e = P.off[u]; e < P.off[u + 1]; e++) { int t = P.nbr[e]; if (piece[t] >= 0) continue; bool same = true; for (auto l : L) if ((*l)[t] != (*l)[u]) { same = false; break; } if (same) { piece[t] = id; q.push_back(t); } } } }
-  int m = Q.n, p = Q.p = P.p; Q.x.assign((size_t)m * p, 0); Q.w.assign(m, 0); Q.cnt.assign(m, 0); Q.base = P.base; Q.lo = P.lo; Q.hi = P.hi; Q.wscale = P.wscale; Q.kmin = P.kmin; Q.kmax = std::min(m, P.kmax); Q.parts = P.parts; Q.hasCut = P.hasCut; Q.hasW = P.hasW; Q.N = P.N;
+  int m = Q.n, p = Q.p = P.p; Q.x.assign((size_t)m * p, 0); Q.w.assign(m, 0); Q.cnt.assign(m, 0); Q.base = P.base; Q.lo = P.lo; Q.hi = P.hi; Q.wscale = P.wscale; Q.loScale = P.loScale; Q.hiScale = P.hiScale; Q.kmin = P.kmin; Q.kmax = std::min(m, P.kmax); Q.parts = P.parts; Q.hasCut = P.hasCut; Q.hasW = P.hasW; Q.N = P.N;
   vector<vector<int>> mem(m); for (int v = 0; v < n; v++) { int g = piece[v]; mem[g].push_back(v); Q.w[g] += P.w[v]; Q.cnt[g] += P.cnt[v]; for (int c = 0; c < p; c++) Q.x[(size_t)g * p + c] += P.x[(size_t)v * p + c]; }
   Q.off.assign(1, 0); Q.nbr.clear(); Q.ew.clear(); vector<int> at(m, -1);
   for (int g = 0; g < m; g++) { int b = (int)Q.nbr.size(); for (int v : mem[g]) for (int e = P.off[v]; e < P.off[v + 1]; e++) { int h = piece[P.nbr[e]]; if (h == g) continue; if (at[h] < b) { at[h] = (int)Q.nbr.size(); Q.nbr.push_back(h); Q.ew.push_back(0); } Q.ew[at[h]] += P.ew[e]; } Q.off.push_back((int)Q.nbr.size()); }
@@ -97,13 +99,13 @@ static void evolve(const Prob& P, const Args& a, Rng& R, double end, Out& O, Sta
   double tRun = std::min(first / np, a.par("rsweeps", 20000) * sz * P.n / rate), step = std::min(a.par("child", 0.1) * tRun, 0.02 * T);
   auto place = [&](const Best& c) {   // the newcomer takes the place of the member most like it among those no better
     int out = -1; double bd = 1e300; for (int q = 0; q < (int)pop.size(); q++) { double e = differ(P, c.lab, pop[q].lab); if (e == 0) return false; if (!better(P, pop[q].k, pop[q].cost, c) && e < bd) { bd = e; out = q; } } if (out >= 0) pop[out] = c; return out >= 0; };
-  auto ask = [&] { if (!usePool || pop.empty()) return; Best c = pool.solve(O.G, 20000, ps); if (better(P, c.k, c.cost + 1e-9, O.G)) { O.offer(c); place(c); } };
+  auto ask = [&] { if (!usePool || pop.empty() || CLK.s() >= end) return; Best c = pool.solve(O.G, 20000, ps, end); if (better(P, c.k, c.cost + 1e-9, O.G)) { O.offer(c); place(c); } };
   auto fill = [&] { while ((int)pop.size() < np && CLK.s() < end - 0.2 * tRun) { Best b = plainRun(P, a, R, std::min(end, CLK.s() + tRun), &st); if (b.ok) { pop.push_back(b); O.offer(b); pool.add(b); } } ask(); };
   double cs = a.par("coarse", 0.5); int nch = 0, dry = 0, gens = 1, every = (int)a.par("poolevery", 20), patience = (int)(a.par("patience", 3) * np);
   fill(); double init = O.G.cost; if (pop.empty()) { if (!O.G.ok) return; pop.push_back(O.G); }
   while (true) {
     double now = CLK.s(); if (now + 0.5 * step >= end) break; double d = std::min(step, end - now); int m = (int)pop.size();
-    if (m < 2 || dry >= patience) { gens++; dry = 0; ask(); pop.assign(1, O.G); fill(); if ((int)pop.size() < 2) { plainRun(P, a, R, end, &st); break; } continue; }
+    if (m < 2 || dry >= patience) { gens++; dry = 0; ask(); pop.assign(1, O.G); fill(); if ((int)pop.size() < 2) { O.offer(plainRun(P, a, R, end, &st), true); break; } continue; }
     auto pick = [&] { int i = R.below(m), j = R.below(m); return better(P, pop[i].k, pop[i].cost, pop[j]) ? i : j; }; int i = pick(), j = pick(); while (j == i) j = R.below(m);
     double cs_ = cs; if (a.par("mate", 1) <= 0) j = i, cs_ = 0;   // the control: the same steps from one parent, nothing recombined
     Best c = combine(P, a, R, pop[i], pop[j], {d * cs_, d * (1 - cs_)}, ms, R.u() < a.par("third", 0) ? &pop[R.below(m)] : nullptr); nch++; O.offer(c); pool.add(c);
@@ -134,7 +136,7 @@ static Best run(const Prob& P, const Args& a, double end) {
   if (a.method == "evolve") evolve(P, a, R, end, O, st);
   else if (a.method == "cover") {   // many short runs and nothing but the best cover of all their parts
     Pool pool(P, R, 20000); PoolStats ps; for (int i = 0; i < a.runs; i++) { Best b = plainRun(P, a, R, t0 + 0.93 * (end - t0) * (i + 1) / a.runs, &st); O.offer(b); pool.add(b); }
-    double b0 = O.G.cost; O.offer(pool.solve(O.G, 200000, ps), true); if (a.verbose) fprintf(stderr, "best run %.4f cover %.4f columns %ld proved %ld time %.3f\n", b0, O.G.cost, ps.cols, ps.proved, ps.secs);
+    double b0 = O.G.cost; O.offer(pool.solve(O.G, 200000, ps, end), true); if (a.verbose) fprintf(stderr, "best run %.4f cover %.4f columns %ld proved %ld time %.3f\n", b0, O.G.cost, ps.cols, ps.proved, ps.secs);
   } else for (int i = 0; i < a.runs; i++) { Best b = plainRun(P, a, R, t0 + (end - t0) * (i + 1) / a.runs, &st); if (a.verbose) fprintf(stderr, "run %d k %d cost %.4f\n", i, b.k, b.cost); O.offer(b, true);
     if (D && b.ok) { fprintf(D, "[%.10f", b.cost); for (int l : b.lab) fprintf(D, ",%d", l); fprintf(D, "]\n"); } }
   if (D) fclose(D);
