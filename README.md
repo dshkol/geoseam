@@ -52,6 +52,8 @@ It starts from random connected regions and improves them by simulated annealing
 
 The number of regions may be off by one during the search, at a price; the answer always has the number you asked for. Several searches are run, and their answers are then combined. On the real maps, combining added little once splits and merges were in place, and splits and merges added little once answers were combined. Without both, most of the lead below is lost.
 
+The full description, meant to be enough to rebuild it from, is in [docs/algorithm.md](docs/algorithm.md).
+
 ## Results
 
 On 18 real maps of 160 to 10,849 places, each measured twice. Regions were made from one measurement and scored on the other, with equal time for every method. The solver was frozen and the pass mark written down before the first run.
