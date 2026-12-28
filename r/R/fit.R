@@ -31,6 +31,7 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
   used <- complete_places(x, weight, seams, na, call)
   k <- check_k(k, length(used), call)
 
+  all <- geometry
   if (!is.null(geometry)) geometry <- geometry[used]
   m <- length(used)
   if (is.null(nb)) {
@@ -46,15 +47,26 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
     keep <- pairs$from %in% used & pairs$to %in% used
     pairs <- lapply(pick_pairs(pairs, keep), match, table = used)
   }
-  joined <- join_islands(pairs, geometry, islands, used, call)
-  pairs <- joined$pairs
+  if (islands == "error") check_islands(pairs, used, call)
+  was_apart <- max(pieces(m, pairs)) > 1L
 
   seams <- lapply(seams, function(s) {
     if (!is.null(s$id)) s$id <- s$id[used]
     s
   })
   marks <- mark_pairs(seams, pairs, geometry, call)
-  tell_links(joined$links, rowSums(marks[, !priced, drop = FALSE]) > 0)
+  if (islands == "link") {
+    blocked <- rowSums(marks[, !priced, drop = FALSE]) > 0
+    links <- join_islands(pairs, blocked, seams[!priced], geometry, all, used, call)
+    marks <- rbind(marks, mark_pairs(seams, links, geometry, call))
+    pairs <- Map(c, pairs, links)
+    tell_links(links, pieces(m, pairs), used, any(!priced))
+    sorted <- order(pairs$from, pairs$to)
+    pairs <- pick_pairs(pairs, sorted)
+    marks <- marks[sorted, , drop = FALSE]
+  }
+  # a seam that kept pieces of the map apart does something, also when no pair of neighbours is on it
+  warn_seams(seams, marks, was_apart & !priced)
   list(
     x = x[used, , drop = FALSE],
     used = used,
@@ -64,6 +76,7 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
     marks = marks,
     strength = vapply(seams, function(s) s$strength, 0),
     never_cross = !priced,
+    islands = islands,
     k = k,
     weight = if (is.null(weight)) NULL else weight[used],
     min_size = min_size,
@@ -77,15 +90,17 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
   )
 }
 
-# Links that join islands, and those among them that a never_cross seam takes away again.
-tell_links <- function(links, blocked) {
-  blocked <- links[blocked[seq_along(links)] & links != ""]
-  kept <- setdiff(links, c(blocked, ""))
-  if (length(kept) + length(blocked) == 0L) return(invisible())
+# Says which rows were linked, and which pieces of the map are still apart.
+tell_links <- function(links, piece, rows, never) {
+  apart <- rows[piece != which.max(tabulate(piece))]
+  joined <- paste(rows[links$from], "to", rows[links$to])
+  if (length(links$from) == 0L) joined <- character()
+  if (length(joined) + length(apart) == 0L) return(invisible())
+  side <- if (never) " on the same side of the seams that are never crossed" else ""
   cli::cli_inform(
     c(
-      if (length(kept) > 0L) c("i" = "Joined separate pieces of the map to the nearest place, by row: {kept}."),
-      if (length(blocked) > 0L) c("!" = "Not joined, because a seam that is never crossed lies between them: {blocked}.")
+      if (length(joined) > 0L) c("i" = "Joined separate pieces of the map to the nearest place{side}, by row: {joined}."),
+      if (length(apart) > 0L) c("!" = "Not joined, because every link would cross a seam that is never crossed: {rows_text(apart)}.")
     ),
     class = "geoseam_message_islands"
   )
@@ -156,7 +171,7 @@ solve_problem <- function(problem, call) {
   n <- length(problem$used)
   blocked <- rowSums(problem$marks[, problem$never_cross, drop = FALSE]) > 0
   open <- pick_pairs(problem$pairs, !blocked)
-  if (any(blocked)) check_areas(problem, open, call)
+  check_areas(problem, open, call)
   answer <- solve_cpp(
     t(scaled_values(problem$x, problem$standardize)), open$from, open$to, border_prices(problem)[!blocked],
     problem$weight %||% numeric(), problem$min_size %||% -Inf, problem$max_size %||% Inf,
@@ -187,26 +202,57 @@ solve_problem <- function(problem, call) {
   )
 }
 
-# What never_cross leaves of the map: more areas than regions is an error, a place on its own is told.
+# What never_cross leaves of the map: more areas than regions, or one below min_size, is an error, and
+# a place on its own is told.
 check_areas <- function(problem, open, call) {
   piece <- pieces(length(problem$used), open)
   size <- tabulate(piece)
+  held <- if (is.null(problem$weight)) size else as.double(rowsum(problem$weight, piece))
+  # "rows 4, 5 (2 places)", for the smallest few
+  name <- function(some, most = 3L) {
+    some <- some[order(held[some])]
+    unit <- if (is.null(problem$weight)) ifelse(held == 1, " place", " places") else rep(" in weight", length(held))
+    texts <- vapply(utils::head(some, most), function(i) {
+      paste0(rows_text(problem$used[piece == i]), " (", plain(held[i]), unit[i], ")")
+    }, "")
+    paste0(paste(texts, collapse = "; "), if (length(some) > most) paste("; and", length(some) - most, "more"))
+  }
   alone <- problem$used[size[piece] == 1L]
   alone_text <- if (length(alone) > 0L) "{cli::qty(length(alone))}{rows_text(alone)} {?is/are} cut off from every neighbour."
+  link <- if (problem$islands == "error") {
+    c("i" = "{.code islands = \"link\"} joins a piece to the nearest place on its own side of the seam, if there is one.")
+  }
   if (max(piece) > problem$k[2]) {
     stop_geoseam(
       c(
         "{.code never_cross} leaves the map in {max(piece)} separate areas, more than the {problem$k[2]} region{?s} allowed by {.arg k}.",
+        "x" = if (length(alone) > 0L) alone_text else "The smallest: {name(seq_along(size))}.",
         "i" = "Every area needs at least one region: raise {.arg k} to {max(piece)} or more, or give the seam a {.arg strength} instead.",
-        if (length(alone) > 0L) c("x" = alone_text)
+        link
       ),
       "areas", call
+    )
+  }
+  small <- which(held < (problem$min_size %||% 0) * (1 - 5e-10))
+  if (length(small) > 0L && max(piece) > 1L) {
+    gaps <- problem$places - length(problem$used)
+    stop_geoseam(
+      c(
+        "{.code never_cross} leaves {length(small)} separate piece{?s} of the map below the {.arg min_size} of {plain(problem$min_size)}.",
+        "x" = "Too small: {name(small)}.",
+        "i" = "Lower {.arg min_size} to {plain(min(held))} or less, leave these rows out, or give the seam a {.arg strength} instead.",
+        link,
+        if (gaps > 0L) c("i" = "{gaps} place{?s} with missing values {?was/were} left out; filling the values may close the gap.")
+      ),
+      "impossible", call
     )
   }
   if (length(alone) > 0L) {
     cli::cli_inform(c("!" = paste("{.code never_cross}:", alone_text)), class = "geoseam_message_alone")
   }
 }
+
+plain <- function(v) format(v, big.mark = ",", scientific = FALSE, trim = TRUE)
 
 region_factor <- function(result, problem) {
   region <- rep(NA_integer_, problem$places)

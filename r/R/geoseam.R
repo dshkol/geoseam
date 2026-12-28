@@ -49,7 +49,9 @@
 #'   each place, if not those worked out from the polygons: an spdep `nb`
 #'   object, a list of row numbers, or a list column such as sfdep makes.
 #' @param islands What to do when the map is in separate pieces: stop and name
-#'   the rows, or `"link"` each piece to its nearest one.
+#'   the rows, or `"link"` each piece to the nearest place. With a seam that is
+#'   never crossed, a piece is linked to the nearest place on its own side, also
+#'   when it is cut off only there. A message names the rows.
 #' @param na What to do about missing values: stop, or `"omit"` those places
 #'   and give them the region `NA`.
 #' @param standardize Give every variable the same spread first?

@@ -7,7 +7,7 @@
       Variables: a, b
       Variance explained: #%
       Borders cut: #%, #% of them along seams
-      Seam row > #: strength #, on # of # pairs of neighbours
+      Seam row > #: strength #, on # of # pairs of neighbours, #% of them used
       Region sizes: # to #
       Search: effort #, seed #
 

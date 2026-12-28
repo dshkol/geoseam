@@ -113,8 +113,8 @@ test_that("the price of a border is what the documentation says", {
   strength <- pmax(0.5 * marks[, 1], 3 * marks[, 2])
   expect_equal(price, 50 / nrow(marks) * (1 - strength))
   expect_lt(min(price), 0)
-  expect_named(glance(fit)$seam_pairs[[1]], c("side", "row > 2", "col > 1"))
-  expect_identical(unname(glance(fit)$seam_pairs[[1]]), c(10L, 16L, 10L))
+  expect_identical(glance(fit)$seam_pairs[[1]]$seam, c("side", "row > 2", "col > 1"))
+  expect_identical(pairs_marked(fit), c(10L, 16L, 10L))
 })
 
 test_that("seams without a price are an error, unless they are never crossed", {
@@ -155,6 +155,54 @@ test_that("linking islands does not lead across a seam that is never crossed", {
     fit <- quick(data, c(a, b), k = 4, islands = "link", seams = seam(road, never_cross = TRUE))
   })
   expect_true(all(tapply(data$col > 3, fit$region, function(v) length(unique(v))) == 1))
+})
+
+test_that("a piece cut off inside its own area is linked within it", {
+  data <- squares(6, 6)
+  data$county <- ifelse(data$col <= 3, "west", "east")
+  data$a[data$row == 3 & data$col <= 3] <- NA # rows 13 to 15: the west falls into two pieces
+  county <- seam(county, never_cross = TRUE)
+  told <- testthat::capture_messages(fit <- quick(data, a, k = 2, min_size = 9, na = "omit", islands = "link", seams = county))
+  expect_match(told, "same side.*by row: 7 to 19|same side.*by row: [789] to (19|20|21)", all = FALSE)
+  expect_identical(as.vector(table(fit$region)), c(15L, 18L))
+  expect_true(all(tapply(data$county, fit$region, function(v) length(unique(v))) == 1))
+  expect_error(
+    quick(data, a, k = 4, min_size = 9, na = "omit", seams = county),
+    "min_size.*rows 1, 2, 3, 4, 5, 6.*7, 8, 9|rows 1, 2, 3, 7, 8, 9 \\(6 places\\).*min_size.* to 6.*link.*3 places with missing",
+    class = "geoseam_error_impossible"
+  )
+  # nothing else on its side: it stays apart, and the message says what to do
+  data$county[c(1, 2)] <- "corner"
+  expect_error(
+    quick(data, a, k = 4, weight = row * 1000, min_size = 9000, na = "omit", islands = "link", seams = county),
+    "rows 1, 2 \\(2,000 in weight\\)", class = "geoseam_error_impossible"
+  ) |> suppressMessages()
+})
+
+test_that("a piece is linked past the end of a barrier, not across it", {
+  data <- squares(5, 5)
+  data <- data[!(data$row == 2 | (data$row == 1 & data$col == 5)), ] # row 1, columns 1 to 4, is apart
+  wall <- line(c(-1, 1.5), c(3.2, 1.5)) # over columns 1 to 3
+  expect_message(fit <- quick(data, a, k = 1, islands = "link", seams = seam(wall, never_cross = TRUE)), "by row: 4 to 8")
+  expect_identical(glance(fit)$k, 1L)
+  wall <- line(c(-1, 1.5), c(9, 1.5))
+  expect_message(
+    fit <- quick(data, a, k = 2, islands = "link", seams = seam(wall, never_cross = TRUE)),
+    "Not joined.*rows 1, 2, 3, 4", class = "geoseam_message_islands"
+  )
+  expect_identical(as.vector(table(fit$region)), c(4L, 15L))
+  # two sides of a map are not joined round the outside, however short the wall falls at the edge
+  bay <- squares(4, 5)
+  bay <- bay[bay$col < 3 | bay$row != 2, ] # columns 3 to 5 of row 2 are water
+  bay$a[3] <- NA # row 1, column 3; columns 4 and 5 are cut off from their side
+  shore <- line(c(-1, 1), c(2, 1))
+  expect_message(fit <- quick(bay, a, k = 2, na = "omit", islands = "link", seams = seam(shore, never_cross = TRUE)), "by row: 2 to 4\\.")
+  expect_identical(which(fit$region == fit$region[1]), c(1L, 2L, 4L, 5L))
+  # both at once: the nearest place in the area is behind the wall
+  data$half <- data$col <= 3
+  both <- list(seam(half, never_cross = TRUE), seam(line(c(-1, 1.5), c(2.2, 1.5)), never_cross = TRUE))
+  expect_message(fit <- quick(data, a, k = 2, islands = "link", seams = both), "by row: 3 to 7 and 4 to 8|by row: 4 to 8 and 3 to 7")
+  expect_true(all(tapply(data$half, fit$region, function(v) length(unique(v))) == 1))
 })
 
 test_that("a layer that marks nothing, or most pairs, gives a warning", {

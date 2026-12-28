@@ -33,4 +33,4 @@ connected <- function(region, nb) {
   }, NA))
 }
 
-pairs_marked <- function(fit) unname(glance(fit)$seam_pairs[[1]])
+pairs_marked <- function(fit) glance(fit)$seam_pairs[[1]]$pairs

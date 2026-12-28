@@ -80,6 +80,21 @@ test_that("glance() is one row", {
   expect_named(glance(fit), c("k", "variance_explained", "borders_cut", "along_seams", "seam_pairs"))
   expect_identical(nrow(glance(fit)), 1L)
   expect_identical(glance(fit)$along_seams, NA_real_)
+  expect_identical(nrow(glance(fit)$seam_pairs[[1]]), 0L)
+})
+
+test_that("glance() counts the pairs on each seam and those used as borders", {
+  data <- squares(4, 6)
+  data$side <- data$col > 3
+  fit <- quick(data, c(a, b), k = 4, compactness = 0.5, seams = list(seam(side, strength = 2), seam(row > 2)))
+  nb <- sf::st_intersects(data)
+  pairs <- cbind(rep(seq_along(nb), lengths(nb)), unlist(nb))
+  pairs <- pairs[pairs[, 1] < pairs[, 2], ]
+  differ <- function(v) v[pairs[, 1]] != v[pairs[, 2]]
+  on <- glance(fit)$seam_pairs[[1]]
+  expect_identical(on$seam, c("side", "row > 2"))
+  expect_identical(on$pairs, c(sum(differ(data$side)), sum(differ(data$row > 2))))
+  expect_identical(on$used, c(sum(differ(data$side) & differ(fit$region)), sum(differ(data$row > 2) & differ(fit$region))))
 })
 
 test_that("the result goes on through dplyr and ggplot2", {

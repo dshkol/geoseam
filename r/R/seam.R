@@ -25,6 +25,13 @@
 #' network nearly every pair of places is separated, which says nothing; keep
 #' the main roads.
 #'
+#' **Seams that are never crossed** can leave places cut off from the rest of
+#' their side, for instance where others were left out for missing values. Each
+#' such piece needs a region of its own, unless `islands = "link"` in
+#' [geoseam()] joins it to the nearest place on the same side. For a barrier
+#' that is the nearest place a straight link reaches without crossing it or
+#' leaving the map; only real islands are linked over open water.
+#'
 #' Layers are moved to the CRS of the data. For longitude and latitude, lines
 #' are taken as straight between coordinates, whether or not
 #' [sf::sf_use_s2()] is on, so the answer is the same either way. Layers that
@@ -198,14 +205,19 @@ mark_pairs <- function(seams, pairs, geometry, call) {
   ways <- NULL
   marks <- vapply(seams, function(s) {
     if (!is.null(s$id)) return(s$id[pairs$from] != s$id[pairs$to])
-    if (is.null(ways)) ways <<- segments_between(pairs, geometry, call)
+    if (is.null(ways)) ways <<- segments_between(pairs, inner_points(geometry, call))
     crossed(ways, s$layer)
   }, logical(count))
-  marks <- matrix(marks, nrow = count, dimnames = list(NULL, vapply(seams, function(s) s$label, "")))
+  matrix(marks, nrow = count, ncol = length(seams), dimnames = list(NULL, vapply(seams, function(s) s$label, "")))
+}
+
+# A layer that separates nothing, or nearly everything, is probably not the one that was meant.
+warn_seams <- function(seams, marks, busy) {
+  count <- nrow(marks)
   for (j in which(vapply(seams, function(s) s$from_layer, NA))) {
     label <- colnames(marks)[j]
     hit <- sum(marks[, j])
-    if (hit == 0L && count > 0L) {
+    if (hit == 0L && count > 0L && !busy[j]) {
       cli::cli_warn("Seam {.code {label}} separates no neighbouring places, so it changes nothing.", class = "geoseam_warning_seam")
     } else if (hit > count / 2) {
       cli::cli_warn(
@@ -214,21 +226,24 @@ mark_pairs <- function(seams, pairs, geometry, call) {
       )
     }
   }
-  marks
 }
 
-segments_between <- function(pairs, geometry, call) {
+# A point well inside each place. All move together by a millionth of the map's size, askew. On a
+# regular grid a line can run exactly through the inner points; this way each of them is on one side
+# of it, and the same side.
+inner_points <- function(geometry, call) {
   shape <- flat(geometry)
-  at <- sf::st_coordinates(suppressWarnings(sf::st_point_on_surface(shape)))
-  # All points move together by a millionth of the map's size, askew. On a regular grid a line can run
-  # exactly through the inner points; this way each of them is on one side of it, and the same side.
-  box <- sf::st_bbox(shape)
-  hair <- 1e-6 * max(box[["xmax"]] - box[["xmin"]], box[["ymax"]] - box[["ymin"]])
-  at <- cbind(at[, 1] + 0.83 * hair, at[, 2] + 0.55 * hair)
-  ends <- cbind(at[pairs$from, 1], at[pairs$from, 2], at[pairs$to, 1], at[pairs$to, 2])
-  if (anyNA(ends)) {
+  if (any(sf::st_is_empty(shape))) {
     stop_geoseam("A layer cannot be laid between places with an empty geometry.", "seam", call)
   }
+  at <- sf::st_coordinates(suppressWarnings(sf::st_point_on_surface(shape)))
+  box <- sf::st_bbox(shape)
+  hair <- 1e-6 * max(box[["xmax"]] - box[["xmin"]], box[["ymax"]] - box[["ymin"]])
+  unname(cbind(at[, 1] + 0.83 * hair, at[, 2] + 0.55 * hair))
+}
+
+segments_between <- function(pairs, points) {
+  ends <- cbind(points[pairs$from, , drop = FALSE], points[pairs$to, , drop = FALSE])
   sf::st_sfc(lapply(seq_len(nrow(ends)), function(i) sf::st_linestring(matrix(ends[i, ], 2, byrow = TRUE))))
 }
 

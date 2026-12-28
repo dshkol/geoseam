@@ -50,8 +50,10 @@ Together with the variance explained these add up to 100.
 \item \code{borders_cut}, the percent of all borders between neighbours that separate
 regions, by count or by length as chosen in \code{border}.
 \item \code{along_seams}, the percent of those that lie on a seam.
-\item \code{seam_pairs}, a list with the number of neighbouring pairs that each seam
-separates.
+\item \code{seam_pairs}, a list column with a tibble that has a row for each \code{seam}: how
+many \code{pairs} of neighbours it separates, and how many of those are \code{used}
+as borders between regions. \code{tidyr::unnest(glance(fit), seam_pairs)} gives
+them as columns.
 }
 }
 \description{

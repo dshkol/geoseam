@@ -44,7 +44,7 @@ def main():
             subprocess.run([solver, "--task", f, "--out", f + ".out", "--effort", repr(work(n, a) / work(n, 0)), "--seed", str(s + 1)], check=True)
             return q, cost(e, X, json.loads(Path(f + ".out").read_text()), price)
         todo = [(n, s, k, price, a) for n in SIZES[::-1] for s in seeds for k in KS if k <= n / 2 for price in PRICES for a in [0.0] + arms]
-        with ThreadPoolExecutor(12) as ex: D = dict(ex.map(one, todo))
+        with ThreadPoolExecutor(10) as ex: D = dict(ex.map(one, todo))
     print("Mean cost above the present amount, points (standard error), and the largest mean over any k and price")
     for a in arms:
         ok = True

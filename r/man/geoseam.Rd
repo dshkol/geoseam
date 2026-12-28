@@ -55,7 +55,9 @@ each place, if not those worked out from the polygons: an spdep \code{nb}
 object, a list of row numbers, or a list column such as sfdep makes.}
 
 \item{islands}{What to do when the map is in separate pieces: stop and name
-the rows, or \code{"link"} each piece to its nearest one.}
+the rows, or \code{"link"} each piece to the nearest place. With a seam that is
+never crossed, a piece is linked to the nearest place on its own side, also
+when it is cut off only there. A message names the rows.}
 
 \item{na}{What to do about missing values: stop, or \code{"omit"} those places
 and give them the region \code{NA}.}

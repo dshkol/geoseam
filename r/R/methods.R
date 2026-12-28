@@ -29,8 +29,10 @@
 #' * `borders_cut`, the percent of all borders between neighbours that separate
 #'   regions, by count or by length as chosen in `border`.
 #' * `along_seams`, the percent of those that lie on a seam.
-#' * `seam_pairs`, a list with the number of neighbouring pairs that each seam
-#'   separates.
+#' * `seam_pairs`, a list column with a tibble that has a row for each `seam`: how
+#'   many `pairs` of neighbours it separates, and how many of those are `used`
+#'   as borders between regions. `tidyr::unnest(glance(fit), seam_pairs)` gives
+#'   them as columns.
 #'
 #' @name geoseam-methods
 #' @examples
@@ -98,7 +100,7 @@ glance.geoseam <- function(x, ...) {
     variance_explained = x$result$variance_explained,
     borders_cut = x$result$borders_cut,
     along_seams = x$result$along_seams,
-    seam_pairs = list(marked_pairs(x$problem))
+    seam_pairs = list(seam_pairs(x))
   )
 }
 
@@ -112,10 +114,12 @@ print.geoseam <- function(x, ...) {
   line("Variables: ", paste(colnames(p$x), collapse = ", "))
   line("Variance explained: ", percent(r$variance_explained))
   line("Borders cut: ", percent(r$borders_cut), if (!is.na(r$along_seams)) paste0(", ", percent(r$along_seams), " of them along seams"))
-  for (j in seq_len(ncol(p$marks))) {
+  on <- seam_pairs(x)
+  for (j in seq_len(nrow(on))) {
     line(
-      "Seam ", colnames(p$marks)[j], ": ", if (p$never_cross[j]) "never crossed" else paste("strength", format(p$strength[j])),
-      ", on ", sum(p$marks[, j]), " of ", nrow(p$marks), " pairs of neighbours"
+      "Seam ", on$seam[j], ": ", if (p$never_cross[j]) "never crossed" else paste("strength", format(p$strength[j])),
+      ", on ", on$pairs[j], " of ", nrow(p$marks), " pairs of neighbours",
+      if (on$pairs[j] > 0L) paste0(", ", percent(100 * on$used[j] / on$pairs[j]), " of them used")
     )
   }
   if (!is.null(p$min_size) || !is.null(p$max_size)) {
@@ -161,6 +165,9 @@ plot.geoseam <- function(x, ...) {
   invisible(x)
 }
 
-marked_pairs <- function(problem) {
-  rlang::set_names(as.integer(colSums(problem$marks)), colnames(problem$marks))
+seam_pairs <- function(x) {
+  marks <- x$problem$marks
+  pairs <- x$problem$pairs
+  cut <- x$result$labels[pairs$from] != x$result$labels[pairs$to]
+  tibble::tibble(seam = as.character(colnames(marks)), pairs = as.integer(colSums(marks)), used = as.integer(colSums(marks & cut)))
 }

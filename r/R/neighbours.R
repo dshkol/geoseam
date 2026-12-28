@@ -60,23 +60,78 @@ pairs_from_nb <- function(nb, n, call) {
 
 pieces <- function(n, pairs) pieces_cpp(n, pairs$from, pairs$to)
 
-# A map in several pieces: an error that names the rows, or each piece joined to its nearest. Returns
-# the pairs and, if any were added, a name for each added one and "" for the others.
-join_islands <- function(pairs, geometry, islands, rows, call) {
-  n <- length(rows)
-  piece <- pieces(n, pairs)
-  if (max(piece) == 1L) return(list(pairs = pairs, links = character()))
+# A map in several pieces is an error that names the rows, unless they are to be linked.
+check_islands <- function(pairs, rows, call) {
+  piece <- pieces(length(rows), pairs)
+  if (max(piece) == 1L) return(invisible())
   apart <- which(piece != which.max(tabulate(piece)))
-  if (islands == "error") {
-    stop_geoseam(
-      c(
-        "The map is in {max(piece)} separate pieces.",
-        "x" = "Apart from the largest piece: {rows_text(rows[apart])}.",
-        "i" = "Use {.code islands = \"link\"} to join each piece to its nearest one, or give the links in {.arg nb}."
-      ),
-      "islands", call
-    )
+  stop_geoseam(
+    c(
+      "The map is in {max(piece)} separate pieces.",
+      "x" = "Apart from the largest piece: {rows_text(rows[apart])}.",
+      "i" = "Use {.code islands = \"link\"} to join each piece to its nearest one, or give the links in {.arg nb}."
+    ),
+    "islands", call
+  )
+}
+
+# The links that join each piece to the nearest place on the same side of every seam in `never`: the
+# same area, or for barriers a link that does not cross them. `blocked` are the pairs such a seam
+# separates, so a piece can also be cut off inside its own area. One with nowhere to go stays apart.
+# A link past the end of a barrier has to stay on the map, `all` with the places left out; otherwise it
+# would go round the outside and join the two sides. Only pieces apart without the barrier can leave it.
+join_islands <- function(pairs, blocked, never, geometry, all, rows, call) {
+  n <- length(rows)
+  links <- list(from = integer(), to = integer())
+  open <- pick_pairs(pairs, !blocked)
+  if (max(pieces(n, open)) == 1L) return(links)
+  area <- rep("", n)
+  for (s in never) if (!is.null(s$id)) area <- paste(area, match(s$id, unique(s$id)))
+  near <- pick_pairs(pairs, area[pairs$from] == area[pairs$to]) # as if there were no barriers
+  walls <- lapply(Filter(function(s) !is.null(s$layer), never), function(s) s$layer)
+  if (length(walls) > 0L) {
+    points <- inner_points(geometry, call)
+    land <- outline_of(all)
+    part <- parts_of(land, walls, points)
   }
+  shape <- NULL
+  hopeless <- character()
+  repeat {
+    piece <- pieces(n, Map(c, open, links))
+    whole <- pieces(n, Map(c, near, links))
+    found <- list()
+    for (here in split(seq_len(n), area)) {
+      size <- table(piece[here])
+      if (length(size) == 1L) next
+      if (is.null(shape)) shape <- link_shapes(geometry, rows, call)
+      for (p in as.integer(names(size))[-which.max(size)]) {
+        inside <- here[piece[here] == p]
+        outside <- here[piece[here] != p]
+        free <- NULL
+        if (length(walls) > 0L) {
+          outside <- outside[part[outside] %in% part[inside] | whole[outside] != whole[inside[1]]]
+          free <- function(from, to) {
+            ways <- segments_between(list(from = from, to = to), points)
+            on_land <- seq_along(from) %in% unlist(sf::st_covers(land, ways))
+            (on_land | whole[from] != whole[to]) & !Reduce(`|`, lapply(walls, function(wall) crossed(ways, wall)))
+          }
+        }
+        key <- paste(inside[1], length(inside), length(outside))
+        if (length(outside) == 0L || key %in% hopeless) next
+        link <- nearest_link(inside, outside, shape, free)
+        if (is.null(link)) hopeless <- c(hopeless, key) else found <- c(found, list(link))
+      }
+    }
+    if (length(found) == 0L) return(links)
+    found <- do.call(rbind, found)
+    # one at a time with barriers: each link decides what counts as an island for the next
+    if (length(walls) > 0L) found <- found[which.min(found[, 3]), , drop = FALSE]
+    links <- new_pairs(c(links$from, found[, 1]), c(links$to, found[, 2]), n)
+  }
+}
+
+# The geometry to measure the distance between pieces on.
+link_shapes <- function(geometry, rows, call) {
   if (is.null(geometry)) {
     stop_geoseam("{.code islands = \"link\"} needs the geometry of the places to find the nearest ones.", "islands", call)
   }
@@ -89,27 +144,47 @@ join_islands <- function(pairs, geometry, islands, rows, call) {
     box <- sf::st_bbox(shape)
     shape <- shape * matrix(c(cospi((box[["ymin"]] + box[["ymax"]]) / 360), 0, 0, 1), 2)
   }
-  before <- length(pairs$from)
-  repeat {
-    piece <- pieces(n, pairs)
-    count <- max(piece)
-    if (count == 1L) break
-    links <- vapply(setdiff(seq_len(count), which.max(tabulate(piece))), function(p) {
-      inside <- which(piece == p)
-      outside <- which(piece != p)
-      near <- outside[sf::st_nearest_feature(shape[inside], shape[outside])]
-      best <- which.min(sf::st_distance(shape[inside], shape[near], by_element = TRUE))
-      c(inside[best], near[best])
-    }, integer(2))
-    pairs <- list(from = c(pairs$from, links[1, ]), to = c(pairs$to, links[2, ]))
+  shape
+}
+
+# The shortest link from one set of places to another, and its length; NULL if none of them is free.
+nearest_link <- function(inside, outside, shape, free) {
+  near <- outside[sf::st_nearest_feature(shape[inside], shape[outside])]
+  far <- sf::st_distance(shape[inside], shape[near], by_element = TRUE)
+  best <- which.min(far)
+  if (is.null(free) || free(inside[best], near[best])) return(cbind(inside[best], near[best], far[best]))
+  far <- sf::st_distance(shape[inside], shape[outside])
+  ways <- order(far)
+  for (some in split(ways, ceiling(seq_along(ways) / 1000))) {
+    from <- inside[(some - 1) %% length(inside) + 1]
+    to <- outside[(some - 1) %/% length(inside) + 1]
+    first <- which(free(from, to))[1]
+    if (!is.na(first)) return(cbind(from[first], to[first], far[some[first]]))
   }
-  new <- seq_along(pairs$from) > before
-  link <- (as.double(pmin(pairs$from, pairs$to)) - 1) * n + pmax(pairs$from, pairs$to)
-  all <- new_pairs(pairs$from, pairs$to, n)
-  names <- character(length(all$from))
-  names[match(link[new], (as.double(all$from) - 1) * n + all$to)] <-
-    paste(pmin(rows[pairs$from[new]], rows[pairs$to[new]]), "to", pmax(rows[pairs$from[new]], rows[pairs$to[new]]))
-  list(pairs = all, links = names)
+  NULL
+}
+
+# The land the places cover, without its holes.
+outline_of <- function(geometry) {
+  shape <- flat(geometry)
+  shape <- shape[!sf::st_is_empty(shape)]
+  if (!all(sf::st_dimension(shape) == 2L)) return(sf::st_buffer(sf::st_convex_hull(sf::st_union(shape)), 1e-6))
+  land <- tryCatch(sf::st_union(shape), error = function(e) sf::st_union(sf::st_make_valid(shape)))
+  land <- sf::st_cast(sf::st_cast(land, "MULTIPOLYGON"), "POLYGON")
+  sf::st_union(sf::st_sfc(lapply(land, function(p) sf::st_polygon(p[1]))))
+}
+
+# Which part of the land each point is in, once the walls cut it up. No link on the land leads from one
+# part to another, which saves trying them all.
+parts_of <- function(land, walls, points) {
+  lines <- lapply(walls, function(wall) {
+    wall <- wall[lengths(sf::st_intersects(wall, land)) > 0L]
+    solid <- sf::st_dimension(wall) == 2L
+    c(sf::st_boundary(wall[solid]), wall[!solid])
+  })
+  at <- sf::st_sfc(lapply(seq_len(nrow(points)), function(i) sf::st_point(points[i, ])))
+  parts <- sf::st_collection_extract(sf::st_polygonize(sf::st_union(do.call(c, c(list(sf::st_boundary(land)), lines)))), "POLYGON")
+  vapply(sf::st_within(at, parts), function(v) if (length(v) > 0L) v[1] else 0L, 0L)
 }
 
 # The length each pair of neighbours shares, in metres for longitude and latitude, else in map units.

@@ -49,6 +49,13 @@ passes between. In a dense street
 network nearly every pair of places is separated, which says nothing; keep
 the main roads.
 
+\strong{Seams that are never crossed} can leave places cut off from the rest of
+their side, for instance where others were left out for missing values. Each
+such piece needs a region of its own, unless \code{islands = "link"} in
+\code{\link[=geoseam]{geoseam()}} joins it to the nearest place on the same side. For a barrier
+that is the nearest place a straight link reaches without crossing it or
+leaving the map; only real islands are linked over open water.
+
 Layers are moved to the CRS of the data. For longitude and latitude, lines
 are taken as straight between coordinates, whether or not
 \code{\link[sf:s2]{sf::sf_use_s2()}} is on, so the answer is the same either way. Layers that
