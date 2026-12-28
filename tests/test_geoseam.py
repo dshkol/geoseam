@@ -1,4 +1,4 @@
-import json, os, shutil, subprocess, itertools
+import json, os, subprocess, itertools
 from pathlib import Path
 import numpy as np, pytest
 from scipy.sparse import coo_matrix
@@ -69,20 +69,31 @@ def test_says_what_is_wrong():
     with pytest.raises(RuntimeError, match="no valid"): geoseam.regions(X, e, 5, lower=20, seconds=.3)
 
 
-def test_running_totals_inside_the_solver(tmp_path):
-    """Costs, weights and connections kept up to date move by move, against a full recount."""
-    b = tmp_path / "selftest"; subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2", "-o", b, ROOT / "src/selftest.cpp", "-lz"], check=True)
-    for seed, (k, lo) in enumerate(((8, None), ([5, 12], None), (8, 20.0))):
-        t = tmp_path / f"{seed}.json"; X = noisy(15, 20, seed)
-        t.write_text(json.dumps({"problem": {"k": k, "lower": lo, "lambda": .5}, "instance": {"n": 300, "edges": grid(15, 20).tolist(), "x": X.tolist()}}))
-        r = subprocess.run([b, t, str(seed)], capture_output=True, text=True); assert r.returncode == 0 and r.stdout.startswith("ok"), r.stdout
+@pytest.fixture(scope="session")
+def core_test(tmp_path_factory):
+    exe = tmp_path_factory.mktemp("core") / "core_test"
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++14", "-O2", "-pthread", "-o", exe, ROOT / "tests/core_test.cpp", ROOT / "src/geoseam.cpp"], check=True)
+    return exe
 
 
-@pytest.mark.skipif(not shutil.which("Rscript"), reason="R is not installed")
-def test_from_r(tmp_path):
-    e, X = grid(12, 12), noisy(12, 12, 3); np.savetxt(tmp_path / "x.csv", X, delimiter=","); np.savetxt(tmp_path / "e.csv", e + 1, fmt="%d", delimiter=",")
-    s = tmp_path / "t.R"; s.write_text(f'''source("{ROOT / 'r' / 'geoseam.R'}"); X <- as.matrix(read.csv("{tmp_path}/x.csv", header = FALSE)); e <- as.matrix(read.csv("{tmp_path}/e.csv", header = FALSE))
-nb <- lapply(1:144, function(i) c(e[e[, 1] == i, 2], e[e[, 2] == i, 1])); l <- geoseam(X, nb, 6, seconds = 1); cat(format(geoseam_cost(X, l), digits = 12), l)
-if (!inherits(try(geoseam(X, nb[-1], 6), silent = TRUE), "try-error")) stop("wrong input was accepted")''')
-    r = subprocess.run(["Rscript", s], capture_output=True, text=True, env={**os.environ, "GEOSEAM_BIN": geoseam._binary()}); assert r.returncode == 0, r.stderr
-    c, *l = r.stdout.split(); assert geoseam.check(e, [int(v) for v in l], 6) == [] and float(c) == pytest.approx(geoseam.cost(X, l), abs=1e-8)
+@pytest.mark.parametrize("name", ["totals", "hub", "start", "small", "answers", "same", "stop", "refused"])
+def test_core(core_test, name):
+    """What each one checks is written in core_test.cpp."""
+    r = subprocess.run([core_test, name], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.endswith("ok\n"), r.stdout
+
+
+def test_effort_gives_the_same_answer_each_time(tmp_path):
+    e, X = grid(15, 15), noisy(15, 15, 4); t = tmp_path / "t.json"
+    t.write_text(json.dumps({"problem": {"k": 7, "lambda": 0.1}, "instance": {"n": 225, "edges": e.tolist(), "x": X.tolist()}})); got = set()
+    for i in range(3):
+        subprocess.run([geoseam._binary(), "--task", t, "--out", tmp_path / f"{i}.json", "--effort", "0.1", "--seed", "3"], check=True); got.add((tmp_path / f"{i}.json").read_text())
+    assert len(got) == 1 and geoseam.check(e, json.loads(got.pop()), 7) == []
+
+
+def test_the_r_package_holds_the_same_core():
+    """r/ must build alone, so it keeps a copy, made by r/tools/copy-core.sh."""
+    want = {f.name: f.read_bytes() for f in (ROOT / "src").iterdir() if f.suffix in (".hpp", ".cpp")}
+    assert want and all((ROOT / "r/src" / name).read_bytes() == text for name, text in want.items()), "run: sh r/tools/copy-core.sh"
+    ours = {"glue.cpp", "RcppExports.cpp"}
+    assert {f.name for f in (ROOT / "r/src").iterdir() if f.suffix in (".hpp", ".cpp")} == set(want) | ours

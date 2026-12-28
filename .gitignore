@@ -5,9 +5,15 @@ dist/
 __pycache__/
 .pytest_cache/
 python/geoseam/geoseam-solver
-src/geoseam
-src/selftest
+cli/geoseam
 .DS_Store
 maps/raw/
 maps/built/
 benchmark/out/
+*.o
+*.so
+*.Rcheck/
+r/inst/doc/
+r/doc/
+r/Meta/
+geoseam_*.tar.gz

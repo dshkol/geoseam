@@ -1,2 +1,3 @@
 include setup.py
-recursive-include src *.hpp *.cpp *.sh
+recursive-include src *.hpp *.cpp
+recursive-include cli *.hpp *.cpp *.sh

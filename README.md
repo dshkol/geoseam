@@ -6,7 +6,7 @@ The name is the search: **s**plit, **e**xchange, **a**nneal, **m**erge.
 
 ## Install
 
-You need a C++17 compiler, zlib and Python 3.10 or later. Tested on macOS with Apple silicon; Linux has not been tried yet.
+You need a C++14 compiler, zlib and Python 3.10 or later. Tested on macOS with Apple silicon; Linux has not been tried yet.
 
 ```sh
 git clone https://github.com/dshkol/geoseam
@@ -82,8 +82,8 @@ None of the parts is new.
 
 ## Formalizing it
 
-Everything here is an experiment, not a proof. If you want to analyse the method, extend it or write it up, please do. The solver is about 560 lines in [src/](src), and [maps/](maps/README.md) and [benchmark/](benchmark/run.py) rebuild the test.
+Everything here is an experiment, not a proof. If you want to analyse the method, extend it or write it up, please do. The solver is in [src/](src), its command line in [cli/](cli), and [maps/](maps/README.md) and [benchmark/](benchmark/run.py) rebuild the test.
 
 ## Who made it
 
-Dmitry Shkolnik directed the project, set its aims and chose the name. The original `v0.1.0` code was written by Claude, Anthropic's AI model, under that direction. Google Gemini reviewed `v0.1.0`, fixed confirmed faults, and simplified the solver on branch `v2-gemini`.
+Dmitry Shkolnik directed the project, set its aims and chose the name. The code was written by Claude, Anthropic's AI model, under that direction.

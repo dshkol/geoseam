@@ -1,105 +1,254 @@
-// geoSEAM: the plain search, and two-parent recombination (exact covers and overlays).
+// The whole search: single runs from random starts, then pairs of answers combined.
 #pragma once
-#include "core.hpp"
-struct Out {   // the best answer so far, written as it improves
-  const Prob& P; std::string path; Best G; double lastW = -1;
-  bool offer(const Best& b, bool force = false) { if (!b.ok || !better(P, b.k, b.cost, G)) return false; G = b; if (force || CLK.s() - lastW > 0.2) { writeLabels(path, P, G.lab); lastW = CLK.s(); } return true; }
+#include "search.hpp"
+
+namespace geoseam {
+namespace detail {
+
+struct Solver {
+  const Graph& P;
+  Meter& meter;
+  Rng rng;
+  double every;         // exchanges between attempts to split or merge
+  Best best;            // the best answer so far
+
+  // A split costs time in proportion to the region, so there are fewer of them where regions are large.
+  Solver(const Graph& graph, Meter& m, uint64_t seed)
+      : P(graph), meter(m), rng(seed), every(8 * std::max(5.0, P.n / static_cast<double>(startCount(P)))) {}
+
+  static int startCount(const Graph& P) {
+    int lo = P.kmin, hi = P.kmax;
+    if (hi >= P.n) hi = std::max(lo, std::min(P.n, std::max(2, P.n / 50)));
+    return std::max(1, std::min(P.n, (lo + hi) / 2));
+  }
+
+  bool offer(const Best& b) {
+    if (!b.ok || !better(P, b.k, b.cost, best)) return false;
+    best = b;
+    return true;
+  }
+
+  // k regions grown side by side from random places, the lightest first; every separate piece of the map gets one.
+  vector<int> grow(int k) {
+    int n = P.n;
+    vector<int> lab(n, -1), cursor(P.off.begin(), P.off.begin() + n);
+    vector<vector<int>> queue(k);
+    vector<size_t> head(k, 0);
+    vector<double> wt(k, 0);
+    vector<std::pair<double, int>> heap;
+    auto later = [](const std::pair<double, int>& a, const std::pair<double, int>& b) { return a.first > b.first; };
+    for (int r = 0; r < k; r++) {
+      int v, first = 0, count = n;
+      if (P.pieces() > 1 && r < P.pieces()) { first = P.piece[r]; count = P.piece[r + 1] - first; }
+      do v = first + rng.below(count); while (lab[v] >= 0);
+      lab[v] = r; wt[r] = P.w[v]; queue[r].push_back(v); heap.push_back({wt[r], r});
+    }
+    std::make_heap(heap.begin(), heap.end(), later);
+    while (!heap.empty()) {
+      std::pop_heap(heap.begin(), heap.end(), later);
+      int r = heap.back().second;
+      heap.pop_back();
+      bool got = false;
+      while (head[r] < queue[r].size() && !got) {
+        int u = queue[r][head[r]];
+        for (int& e = cursor[u]; e < P.off[u + 1];) {
+          int t = P.nbr[e++];
+          if (lab[t] >= 0) continue;
+          lab[t] = r; wt[r] += P.w[t] + 1e-9; queue[r].push_back(t); got = true;
+          break;
+        }
+        if (!got) head[r]++;
+      }
+      if (got) { heap.push_back({wt[r], r}); std::push_heap(heap.begin(), heap.end(), later); }
+    }
+    meter.work.scanned += 8 * static_cast<uint64_t>(n);
+    meter.poll();
+    return lab;
+  }
+
+  // One annealing from a random start, then single moves to a local optimum.
+  Best singleRun(double end) {
+    double unit = 100.0 / P.places;
+    Search s(P, meter, rng.next(), every);
+    s.begin(grow(startCount(P)));
+    Best b;
+    s.consider(b);
+    double t0 = meter.now();
+    uint64_t before = meter.work.proposals;
+    s.anneal(end - 0.02 * (end - t0), b, Search::kStart * unit, Search::kEnd * unit);
+    if (b.ok) { s.begin(b.lab); s.polish(b, end); }
+    proposals_ += static_cast<double>(meter.work.proposals - before);
+    time_ += meter.now() - t0;
+    return b;
+  }
+
+  // Places together in every parent become one vertex: the connected bits of the parents laid over each
+  // other. The cost on these pieces equals the cost on places, whatever the sign of the prices.
+  void overlay(const vector<int>& A, const vector<int>& B, Graph& Q, vector<int>& pieceOf) const {
+    int n = P.n, p = P.p;
+    vector<int> order, start;
+    pieceOf.assign(n, -1); order.reserve(n);
+    for (int v = 0; v < n; v++) if (pieceOf[v] < 0) {
+      int id = static_cast<int>(start.size());
+      size_t h = order.size();
+      start.push_back(static_cast<int>(h));
+      pieceOf[v] = id; order.push_back(v);
+      for (; h < order.size(); h++) {
+        int u = order[h];
+        for (int e = P.off[u]; e < P.off[u + 1]; e++) {
+          int t = P.nbr[e];
+          if (pieceOf[t] < 0 && A[t] == A[u] && B[t] == B[u]) { pieceOf[t] = id; order.push_back(t); }
+        }
+      }
+    }
+    int m = Q.n = static_cast<int>(start.size());
+    start.push_back(n);
+    Q.p = p; Q.base = P.base; Q.places = P.places; Q.mostRegions = P.mostRegions;
+    Q.lo = P.lo; Q.hi = P.hi; Q.loScale = P.loScale; Q.hiScale = P.hiScale; Q.hasLimits = P.hasLimits; Q.hasPrice = P.hasPrice;
+    Q.kmin = P.kmin; Q.kmax = std::min(m, P.kmax);
+    Q.x.assign(static_cast<size_t>(m) * p, 0); Q.w.assign(m, 0); Q.cnt.assign(m, 0);
+    Q.off.assign(1, 0); Q.nbr.clear(); Q.price.clear();
+    vector<int> at(m, -1);
+    for (int g = 0; g < m; g++) {
+      int first = static_cast<int>(Q.nbr.size());
+      double* xg = &Q.x[static_cast<size_t>(g) * p];
+      for (int i = start[g]; i < start[g + 1]; i++) {
+        int v = order[i];
+        Q.w[g] += P.w[v]; Q.cnt[g] += P.cnt[v];
+        for (int c = 0; c < p; c++) xg[c] += P.row(v)[c];
+        for (int e = P.off[v]; e < P.off[v + 1]; e++) {
+          int h = pieceOf[P.nbr[e]];
+          if (h == g) continue;
+          if (at[h] < first) { at[h] = static_cast<int>(Q.nbr.size()); Q.nbr.push_back(h); Q.price.push_back(0); }
+          Q.price[at[h]] += P.price[e];
+        }
+      }
+      Q.off.push_back(static_cast<int>(Q.nbr.size()));
+    }
+    meter.work.scanned += 6 * static_cast<uint64_t>(n);
+    Q.prepare(meter);
+  }
+
+  // A child of two answers: a search on the pieces of their overlay, then one on places.
+  Best combine(const Best& A, const Best& B, double time) {
+    const Best& parent = better(P, A.k, A.cost, B) ? A : B;
+    Best child = parent;
+    double unit = 100.0 / P.places, half = 0.5 * time;
+    {
+      Graph Q;
+      vector<int> pieceOf;
+      overlay(A.lab, B.lab, Q, pieceOf);
+      vector<int> labels(Q.n);
+      for (int v = 0; v < P.n; v++) labels[pieceOf[v]] = child.lab[v];
+      Search s(Q, meter, rng.next(), every);
+      s.begin(labels);
+      Best c;
+      s.consider(c);
+      double u = unit * P.n / Q.n, t0 = meter.now();
+      s.anneal(t0 + 0.95 * half, c, 0.5 * u, 0.03 * u);
+      if (c.ok) { s.begin(c.lab); s.polish(c, t0 + half); }
+      if (c.ok && better(P, c.k, c.cost + 1e-9, child)) {
+        child.cost = c.cost; child.k = c.k;
+        for (int v = 0; v < P.n; v++) child.lab[v] = c.lab[pieceOf[v]];
+      }
+    }
+    Search s(P, meter, rng.next(), every);
+    s.begin(child.lab);
+    Best f;
+    double t0 = meter.now();
+    s.anneal(t0 + 0.95 * half, f, 0.2 * unit, Search::kEnd * unit);
+    if (f.ok) { s.begin(f.lab); s.polish(f, t0 + half); }
+    return f.ok && better(P, f.k, f.cost, child) ? f : child;
+  }
+
+  double differ(const vector<int>& a, const vector<int>& b) const {   // borders in one and not in the other
+    long d = 0;
+    for (int v = 0; v < P.n; v++) for (int e = P.off[v]; e < P.off[v + 1]; e++)
+      d += (a[v] == a[P.nbr[e]]) != (b[v] == b[P.nbr[e]]);
+    meter.work.scanned += P.n;
+    return d / 2.0;
+  }
+
+  // The newcomer takes the place of the member most like it among those no better than it is.
+  bool place(vector<Best>& population, const Best& c) const {
+    int out = -1;
+    double nearest = 1e300;
+    for (size_t q = 0; q < population.size(); q++) {
+      double d = differ(c.lab, population[q].lab);
+      if (d == 0) return false;
+      if (!better(P, population[q].k, population[q].cost, c) && d < nearest) { nearest = d; out = static_cast<int>(q); }
+    }
+    if (out >= 0) population[out] = c;
+    return out >= 0;
+  }
+
+  // A population of short runs, then children of two members. When nothing new has come for a while all
+  // but the best make way for fresh runs, and so on.
+  void evolve(double end) {
+    double total = end - meter.now(), rate = proposals_ > 0 && time_ > 0 ? proposals_ / time_ : 2e7;
+    double size = std::max(1.0, P.n / 100.0 / std::max(1, best.ok ? best.k : startCount(P)));
+    double wanted = 10000 * size * P.n / rate, share = 0.4 * total;   // time for a run of 10,000 sweeps, more for large regions
+    int members = std::max(5, std::min(24, static_cast<int>(std::min(1e6, share / wanted))));
+    if (share / members < 0.3 * wanted) { members = 3; share = 0.85 * total; }   // too little time even for five
+    double run = std::min(share / members, 2 * wanted), step = std::min(0.1 * run, 0.02 * total);
+    vector<Best> population;
+    auto fill = [&] {
+      while (static_cast<int>(population.size()) < members && meter.now() < end - 0.2 * run) {
+        Best b = singleRun(std::min(end, meter.now() + run));
+        if (b.ok) { population.push_back(b); offer(b); }
+      }
+    };
+    fill();
+    if (population.empty()) { if (!best.ok) return; population.push_back(best); }
+    int dry = 0;
+    while (true) {
+      double now = meter.now();
+      if (now + 0.5 * step >= end) break;
+      int m = static_cast<int>(population.size());
+      if (m < 2 || dry >= 3 * members) {
+        dry = 0; population.assign(1, best);
+        fill();
+        if (population.size() < 2) { offer(singleRun(end)); break; }
+        continue;
+      }
+      auto pick = [&] {
+        int i = rng.below(m), j = rng.below(m);
+        return better(P, population[i].k, population[i].cost, population[j]) ? i : j;
+      };
+      int i = pick(), j = pick();
+      while (j == i) j = rng.below(m);
+      Best c = combine(population[i], population[j], std::min(step, end - now));
+      offer(c);
+      if (place(population, c)) dry = 0; else dry++;
+    }
+  }
+
+  void solve(double end) {
+    offer(singleRun(meter.now() + 0.03 * (end - meter.now())));   // a pilot: a first answer, and the speed
+    evolve(end);
+  }
+
+ private:
+  double proposals_ = 0, time_ = 0;   // of single runs
 };
-inline void add(Stats& t, const Stats& s) { t.prop += s.prop; t.kept += s.kept; t.merges += s.merges; t.splits += s.splits; t.mergeKept += s.mergeKept; t.splitKept += s.splitKept; t.sw += s.sw; t.swLow += s.swLow; t.swHigh += s.swHigh; }
 
-// The plain search: one annealing from a random start, then single moves to a local optimum.
-static Best plainRun(const Prob& P, const Args& a, Rng& R, double tEnd, Stats* tot = nullptr) {
-  Search S(P, R.next()); S.S.init(P, grow(P, kStart(P), R)); Best B; S.consider(B); double u = 100.0 / P.N, len = tEnd - CLK.s();
-  S.anneal(a.A, tEnd - 0.02 * len, B, a.A.T0 * u, a.A.T1 * u);
-  if (B.ok) { S.S.init(P, B.lab); S.quench(B, tEnd); }
-  if (tot) add(*tot, S.st), tot->secs += CLK.s() - (tEnd - len);
-  return B;
-}
-
-// ---- overlay ----------------------------------------------------------------------------------------
-// Vertices together in every parent become one; the pieces are the connected bits of the common
-// refinement. The cost on pieces equals the cost on vertices.
-static void overlay(const Prob& P, const vector<const vector<int>*>& L, Prob& Q, vector<int>& piece) {
-  int n = P.n; piece.assign(n, -1); vector<int> q; Q.n = 0;
-  for (int v = 0; v < n; v++) if (piece[v] < 0) { int id = Q.n++; piece[v] = id; q.assign(1, v); for (size_t h = 0; h < q.size(); h++) { int u = q[h]; for (int e = P.off[u]; e < P.off[u + 1]; e++) { int t = P.nbr[e]; if (piece[t] >= 0) continue; bool same = true; for (auto l : L) if ((*l)[t] != (*l)[u]) { same = false; break; } if (same) { piece[t] = id; q.push_back(t); } } } }
-  int m = Q.n, p = Q.p = P.p; Q.x.assign((size_t)m * p, 0); Q.w.assign(m, 0); Q.cnt.assign(m, 0); Q.base = P.base; Q.lo = P.lo; Q.hi = P.hi; Q.wscale = P.wscale; Q.loScale = P.loScale; Q.hiScale = P.hiScale; Q.kmin = P.kmin; Q.kmax = std::min(m, P.kmax); Q.parts = P.parts; Q.hasCut = P.hasCut; Q.hasW = P.hasW; Q.N = P.N;
-  vector<vector<int>> mem(m); for (int v = 0; v < n; v++) { int g = piece[v]; mem[g].push_back(v); Q.w[g] += P.w[v]; Q.cnt[g] += P.cnt[v]; for (int c = 0; c < p; c++) Q.x[(size_t)g * p + c] += P.x[(size_t)v * p + c]; }
-  Q.off.assign(1, 0); Q.nbr.clear(); Q.ew.clear(); vector<int> at(m, -1);
-  for (int g = 0; g < m; g++) { int b = (int)Q.nbr.size(); for (int v : mem[g]) for (int e = P.off[v]; e < P.off[v + 1]; e++) { int h = piece[P.nbr[e]]; if (h == g) continue; if (at[h] < b) { at[h] = (int)Q.nbr.size(); Q.nbr.push_back(h); Q.ew.push_back(0); } Q.ew[at[h]] += P.ew[e]; } Q.off.push_back((int)Q.nbr.size()); }
-  Q.prep();
-}
-
-struct Mix { double tCoarse, tFine; };
-struct MixStats { long n = 0, coarseGain = 0, better = 0; double pieces = 0; Stats fine, coarse; };
-
-static Best combine(const Prob& P, const Args& a, Rng& R, const Best& A, const Best& B, Mix M, MixStats& ms, const Best* X = nullptr) {
-  const Best* W = better(P, A.k, A.cost, B) ? &A : &B; Best cur = *W; double u = 100.0 / P.N; ms.n++;
-  if (M.tCoarse > 0) {
-    Prob Q; vector<int> piece; if (X) overlay(P, {&A.lab, &B.lab, &X->lab}, Q, piece); else overlay(P, {&A.lab, &B.lab}, Q, piece); ms.pieces += Q.n; if (a.par("csweeps", 0) > 0) M.tCoarse = std::min(M.tCoarse, a.par("csweeps", 0) * Q.n / 3e7);
-    Search S(Q, R.next()); vector<int> l(Q.n); for (int v = 0; v < P.n; v++) l[piece[v]] = cur.lab[v]; S.S.init(Q, l); Best c; S.consider(c);
-    double g = u * std::pow((double)P.n / Q.n, a.par("cpow", 1)), t0 = CLK.s(); S.anneal(a.A, t0 + 0.95 * M.tCoarse, c, a.par("c0", 0.5) * g, a.par("c1", 0.03) * g);
-    if (c.ok) { S.S.init(Q, c.lab); S.quench(c, t0 + M.tCoarse); } add(ms.coarse, S.st);
-    if (c.ok && better(P, c.k, c.cost + 1e-9, cur)) { ms.coarseGain++; cur.cost = c.cost; cur.k = c.k; for (int v = 0; v < P.n; v++) cur.lab[v] = c.lab[piece[v]]; }
+// As many regions as possible: ask for one more than the best so far, for half of the time; then the
+// lowest cost at the number reached.
+inline Best mostRegions(Graph P, Meter& meter, uint64_t seed, double end) {
+  int lo = P.kmin, hi = P.kmax, k = std::max(lo, std::min(hi, static_cast<int>(0.7 * hi)));
+  P.mostRegions = false;
+  double t0 = meter.now(), half = t0 + 0.5 * (end - t0), step = 0.02 * (end - t0);
+  Solver s(P, meter, seed);
+  while (meter.now() < half && k <= hi) {
+    P.kmin = P.kmax = k;
+    Best b = s.singleRun(std::min(half, meter.now() + step));
+    if (b.ok) { s.best = b; k++; }
+    else if (!s.best.ok && k > lo) k = std::max(lo, std::min(k - 1, static_cast<int>(0.9 * k)));
+    else step *= 1.5;
   }
-  if (M.tFine > 0) {
-    Search S(P, R.next()); S.S.init(P, cur.lab); Best f; double t0 = CLK.s();
-    S.anneal(a.A, t0 + 0.95 * M.tFine, f, a.par("f0", 0.2) * u, a.A.T1 * u); if (f.ok) { S.S.init(P, f.lab); S.quench(f, t0 + M.tFine); } add(ms.fine, S.st);
-    if (f.ok && better(P, f.k, f.cost, cur)) cur = f;
-  }
-  if (better(P, cur.k, cur.cost + 1e-9, *W)) ms.better++;
-  return cur;
+  if (s.best.ok) { P.kmin = P.kmax = s.best.k; s.evolve(end); }
+  return s.best;
 }
 
-static double differ(const Prob& P, const vector<int>& a, const vector<int>& b) { long d = 0; for (int v = 0; v < P.n; v++) for (int e = P.off[v]; e < P.off[v + 1]; e++) d += (a[v] == a[P.nbr[e]]) != (b[v] == b[P.nbr[e]]); return d / 2.0; }
-
-// A population: short runs first, then children of two members. When nothing new has come for a
-// while the population has converged; all but the best make way for fresh runs, and so on.
-static void evolve(const Prob& P, const Args& a, Rng& R, double end, Out& O, Stats& st) {
-  double t0 = CLK.s(), T = end - t0; int np = (int)a.par("pop", 24); vector<Best> pop; MixStats ms;
-  // The first population gets `share` of the time. Runs of at least `msweeps` proposals a vertex, more for
-  // large parts, come before a large population; runs are never longer than `rsweeps`.
-  double rate = st.prop > 0 && st.secs > 0 ? st.prop / st.secs : 2e7, sz = std::max(1.0, P.n / 100.0 / std::max(1, O.G.ok ? O.G.k : kStart(P)));
-  double least = a.par("msweeps", 10000) * sz * P.n / rate, first = a.par("share", 0.4) * T; np = std::max((int)a.par("popmin", 5), std::min(np, (int)(first / least)));
-  if (first / np < 0.3 * least) { np = 3; first = 0.85 * T; }   // too little time even for five runs: spend it on three, and recombine at the end
-  double tRun = std::min(first / np, a.par("rsweeps", 20000) * sz * P.n / rate), step = std::min(a.par("child", 0.1) * tRun, 0.02 * T);
-  auto place = [&](const Best& c) {   // the newcomer takes the place of the member most like it among those no better
-    int out = -1; double bd = 1e300; for (int q = 0; q < (int)pop.size(); q++) { double e = differ(P, c.lab, pop[q].lab); if (e == 0) return false; if (!better(P, pop[q].k, pop[q].cost, c) && e < bd) { bd = e; out = q; } } if (out >= 0) pop[out] = c; return out >= 0; };
-  auto fill = [&] { while ((int)pop.size() < np && CLK.s() < end - 0.2 * tRun) { Best b = plainRun(P, a, R, std::min(end, CLK.s() + tRun), &st); if (b.ok) { pop.push_back(b); O.offer(b); } } };
-  double cs = a.par("coarse", 0.5); int nch = 0, dry = 0, gens = 1, patience = (int)(a.par("patience", 3) * np);
-  fill(); double init = O.G.cost; if (pop.empty()) { if (!O.G.ok) return; pop.push_back(O.G); }
-  while (true) {
-    double now = CLK.s(); if (now + 0.5 * step >= end) break; double d = std::min(step, end - now); int m = (int)pop.size();
-    if (m < 2 || dry >= patience) { gens++; dry = 0; pop.assign(1, O.G); fill(); if ((int)pop.size() < 2) { O.offer(plainRun(P, a, R, end, &st), true); break; } continue; }
-    auto pick = [&] { int i = R.below(m), j = R.below(m); return better(P, pop[i].k, pop[i].cost, pop[j]) ? i : j; }; int i = pick(), j = pick(); while (j == i) j = R.below(m);
-    double cs_ = cs; if (a.par("mate", 1) <= 0) j = i, cs_ = 0;   // the control: the same steps from one parent, nothing recombined
-    Best c = combine(P, a, R, pop[i], pop[j], {d * cs_, d * (1 - cs_)}, ms, R.u() < a.par("third", 0) ? &pop[R.below(m)] : nullptr); nch++; O.offer(c);
-    if (place(c)) dry = 0; else dry++;
-  }
-  if (a.verbose) fprintf(stderr, "population %d run %.3fs child %.4fs; first best %.4f final %.4f populations %d children %d better than parents %ld; coarse gains %ld; pieces %.0f\n", np, tRun, step, init, O.G.cost, gens, nch, ms.better, ms.coarseGain, ms.pieces / std::max(1L, ms.n)), add(st, ms.fine);
-}
-
-// "As many parts as possible": ask for one part more than the best so far, the weight bounds at a
-// price, for half of the time; then the best cost at the number reached.
-static Best mostParts(Prob P, const Args& a, Rng& R, double end, Stats& st) {
-  int kLo = P.kmin, kHi = P.kmax; P.parts = false; double t0 = CLK.s(), half = t0 + 0.5 * (end - t0), step = 0.02 * (end - t0); Out O{P, a.out, {}, -1};
-  int k = std::max(kLo, std::min(kHi, (int)(0.7 * kHi))); 
-  while (CLK.s() < half && k <= kHi) {
-    P.kmin = P.kmax = k; Best b = plainRun(P, a, R, std::min(half, CLK.s() + step), &st);
-    if (b.ok) { O.G = Best(); O.offer(b, true); k++; } else if (!O.G.ok && k > kLo) k = std::max(kLo, (int)(0.9 * k) == k ? k - 1 : (int)(0.9 * k)); else step *= 1.5;
-  }
-  if (O.G.ok) { P.kmin = P.kmax = O.G.k; if (a.method == "evolve") evolve(P, a, R, end, O, st); else while (end - CLK.s() > 0.05) O.offer(plainRun(P, a, R, std::min(end, CLK.s() + (end - half) / std::max(1, a.runs)), &st), true); }
-  return O.G;
-}
-
-static Best run(const Prob& P, const Args& a, double end) {
-  Out O{P, a.out, {}, -1}; Rng R(a.seed); Stats st; FILE* D = a.dump.empty() ? nullptr : fopen(a.dump.c_str(), "w");
-  if (P.parts) return mostParts(P, a, R, end, st);
-  double t0 = CLK.s(); O.offer(plainRun(P, a, R, t0 + 0.03 * (end - t0), &st), true);
-  t0 = CLK.s();
-  if (a.method == "evolve") evolve(P, a, R, end, O, st);
-  else for (int i = 0; i < a.runs; i++) { Best b = plainRun(P, a, R, t0 + (end - t0) * (i + 1) / a.runs, &st); if (a.verbose) fprintf(stderr, "run %d k %d cost %.4f\n", i, b.k, b.cost); O.offer(b, true);
-    if (D && b.ok) { fprintf(D, "[%.10f", b.cost); for (int l : b.lab) fprintf(D, ",%d", l); fprintf(D, "]\n"); } }
-  if (D) fclose(D);
-  if (a.verbose) fprintf(stderr, "proposals %.1fM kept %.1fM merges %llu/%llu splits %llu/%llu too few %.2f too many %.2f of %llu sweeps\n", st.prop / 1e6, st.kept / 1e6, st.mergeKept, st.merges, st.splitKept, st.splits, st.swLow / (double)st.sw, st.swHigh / (double)st.sw, st.sw);
-  return O.G;
-}
+}  // namespace detail
+}  // namespace geoseam

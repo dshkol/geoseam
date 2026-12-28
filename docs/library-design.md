@@ -39,7 +39,14 @@ tracts |> group_by(state) |> mutate(region = geoseam_vec(pick(income, rent), geo
 - **`k`**: a number or `c(fewest, most)`.
 - **`weight`**: a column by data masking (`weight = pop`); `min_size`, `max_size` are then in its units, else in places.
 - **`compactness`**: price of the borders in points of variance explained, default 0. `border = "count"` or `"length"`.
-- **`seams`**: a `seam()` or a list of them. `seam(x, strength = 1, never_cross = FALSE)`: `x` is evaluated with the data as a mask, so it is a column (`county`), a vector as long as the data, or an sf/sfc polygon layer. Layers are put in the data's CRS and each place goes to the polygon that covers most of it; say so when many places straddle a line. A border on a seam costs (1 - strength) of an ordinary one; the strongest seam wins; strength may pass 1. Seams with `compactness = 0` are an error that explains why. `never_cross` removes the links, and an impossible request (more areas than k) says so. Lines are refused for now, with a message.
+- **`seams`**: a `seam()` or a list of them. `seam(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier"))`: `x` is evaluated with the data as a mask, so it is a column (`county`), a vector as long as the data, or an sf/sfc layer of polygons or lines. Layers are put in the data's CRS and cut to its extent.
+  - **Areas** (polygons): each place goes to the polygon that covers most of it; say so when many places straddle a line. A border between two areas is on the seam.
+  - **Barriers** (lines, such as rivers and roads): a pair of neighbours is on the seam when the straight segment between the two places' inner points (`st_point_on_surface`) crosses the layer at least once. Not an odd number of times: divided highways are often drawn as two parallel lines. There is no tolerance to set. With `as = "barrier"` polygons, such as wide rivers or lakes, use the same rule, and touching or crossing the polygon counts.
+  - `"auto"` takes lines as barriers and polygons as areas. Lines and polygons mixed are an error unless `as` settles it; points are an error.
+  - The same with s2 on and off for longitude/latitude data, or the documentation says where not.
+  - A border on a seam costs (1 - strength) of an ordinary one; the strongest seam wins; strength may pass 1. Seams with `compactness = 0` are an error that explains why.
+  - `never_cross` removes the links. More separate pieces than k, or a place cut off, is said in the error. `islands = "link"` never reconnects places across such a seam.
+  - `glance()` reports how many pairs of neighbours each seam marked. Warn when a layer marks none, or most of them: a dense street network makes nearly every border a seam.
 - **`nb`**: NULL (worked out from the polygons, sharing an edge or a point), an spdep `nb`, a list of integers, or a list column such as sfdep's (`nb = nb`).
 - **Islands**: by default an error naming the rows; `islands = "link"` joins each separate piece to its nearest one and says so.
 - **Missing values**: by default an error naming the columns and how many rows; `na = "omit"` leaves those places out and gives them `NA`.
@@ -51,7 +58,7 @@ tracts |> group_by(state) |> mutate(region = geoseam_vec(pick(income, rent), geo
 
 Imports: Rcpp, sf, rlang, tidyselect, generics, tibble, cli. All of them are already there for anyone using sf with the tidyverse. LinkingTo: Rcpp. Rcpp lives in one small file.
 
-Not in this round: lines as seams, long data, sfnetworks, parallel runs, a website.
+Not in this round: long data, sfnetworks, parallel runs, a website.
 
 ## Checks fixed before building
 1. **Core against the tested build** (b39e088), same time budget, the lab's 28 maps, no border price and 0.1, two seeds: mean cost no more than 0.1 points worse overall, no map more than 0.5 worse on average. `effort = 1` meets the same bar.
@@ -60,3 +67,4 @@ Not in this round: lines as seams, long data, sfnetworks, parallel runs, a websi
 4. Every answer: connected, k right, limits kept, `never_cross` kept, the reported cost equal to one worked out separately.
 5. `R CMD check --as-cran` clean without network; tests skip nothing silently.
 6. The tidy contract above has a test for each line, including grouped data, renamed geometry columns, s2 on and off, and an sf that is not a tibble.
+7. The line rule on the lab's Philadelphia map (2,743 pairs, 184 on a county line), with the county lines simplified and shifted: at least 95% of the true pairs found and at least 90% of the marked pairs right, at each of the three offsets.

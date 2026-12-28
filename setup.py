@@ -1,4 +1,4 @@
-"""Compiles src/ into the package as `geoseam-solver`."""
+"""Compiles cli/ and src/ into the package as `geoseam-solver`."""
 import subprocess
 from pathlib import Path
 from setuptools import setup
@@ -14,7 +14,7 @@ class Build(build_py):
         where = ROOT / "python" if self.editable_mode else Path(self.build_lib).resolve()
         out = where / "geoseam" / "geoseam-solver"
         out.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["sh", str(ROOT / "src" / "build.sh"), str(out)], check=True)
+        subprocess.run(["sh", str(ROOT / "cli" / "build.sh"), str(out)], check=True)
 
 
 class Compiled(Distribution):          # the wheel holds a program for one kind of machine
