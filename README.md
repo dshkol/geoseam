@@ -6,7 +6,7 @@ The name is the search: **s**plit, **e**xchange, **a**nneal, **m**erge.
 
 ## Install
 
-You need a C++17 compiler, zlib and Python 3.10 or later, on macOS or Linux.
+You need a C++17 compiler, zlib and Python 3.10 or later. Tested on macOS with Apple silicon; Linux has not been tried yet.
 
 ```sh
 git clone https://github.com/dshkol/geoseam
