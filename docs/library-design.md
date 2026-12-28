@@ -1,0 +1,62 @@
+# Library design: one core, R first, Python after
+
+Dmitry's rule for the R package: "maximize compatibilty with sf+tidy workflows".
+
+## Layout
+- `src/`: the C++ core. Numbers in, numbers out. No files, JSON, zlib, printing, exits, global state or machine-specific settings.
+- `cli/`: the present command line (JSON, gzip) on top of the core, kept for the benchmark and the lab.
+- `r/`: the R package `geoseam`. It must build alone, so it holds a copy of the core made by a script; a test fails if the copies differ.
+- `python/`: unchanged for now, still working through the command line.
+
+## Core
+One call: values, neighbour pairs, a price per pair, place weights, limits, k or a range, seed, and how long to search. Back: labels, cost, moves tried, or a reason for failure.
+- **Search length** is an amount of work (`effort`, 1 = about what the time rule 5 + 5n/1000 s gave on the lab machine) or a time limit in seconds. With `effort`, the same seed gives the same answer on the same build, however busy the machine is. All internal shares of time become shares of work.
+- **Prices may be negative** (seams stronger than 1). Everything that assumed otherwise is checked, contraction and "is this region worth merging" included.
+- An interrupt callback, polled at least every 0.1 s or so. Two calls at once in one process must not touch each other.
+
+## R, as a user meets it
+
+```r
+library(sf); library(dplyr); library(geoseam)
+set.seed(1)
+
+fit <- tracts |>
+  geoseam(c(income, rent, starts_with("age")), k = 8,
+          compactness = 0.4, min_size = 20,
+          seams = list(seam(county, strength = 2), seam(rivers_basin, strength = 1)))
+
+augment(fit)                      # tracts, same class, order and columns, plus .region
+tidy(fit)                         # sf, one row per region: size, share of variation, mean of each variable, geometry
+glance(fit)                       # one row: k, variance explained, borders cut, share along seams
+augment(fit) |> ggplot() + geom_sf(aes(fill = .region))
+augment(fit) |> group_by(.region) |> summarise(pop = sum(pop))   # geometry unions as usual
+
+tracts |> mutate(region = geoseam_vec(pick(income, rent), geometry, k = 8))
+tracts |> group_by(state) |> mutate(region = geoseam_vec(pick(income, rent), geometry, k = 5))
+```
+
+- **`geoseam(data, vars, k, ...)`**: `vars` is tidyselect; geometry is sticky and never a variable. Name, position, helpers and `all_of(chr)` all work. The data comes back untouched: class (tbl_sf, sf over data.frame, grouped), row order, row names, geometry column name, CRS, agr. Plain data frames work when `nb` is given.
+- **`k`**: a number or `c(fewest, most)`.
+- **`weight`**: a column by data masking (`weight = pop`); `min_size`, `max_size` are then in its units, else in places.
+- **`compactness`**: price of the borders in points of variance explained, default 0. `border = "count"` or `"length"`.
+- **`seams`**: a `seam()` or a list of them. `seam(x, strength = 1, never_cross = FALSE)`: `x` is evaluated with the data as a mask, so it is a column (`county`), a vector as long as the data, or an sf/sfc polygon layer. Layers are put in the data's CRS and each place goes to the polygon that covers most of it; say so when many places straddle a line. A border on a seam costs (1 - strength) of an ordinary one; the strongest seam wins; strength may pass 1. Seams with `compactness = 0` are an error that explains why. `never_cross` removes the links, and an impossible request (more areas than k) says so. Lines are refused for now, with a message.
+- **`nb`**: NULL (worked out from the polygons, sharing an edge or a point), an spdep `nb`, a list of integers, or a list column such as sfdep's (`nb = nb`).
+- **Islands**: by default an error naming the rows; `islands = "link"` joins each separate piece to its nearest one and says so.
+- **Missing values**: by default an error naming the columns and how many rows; `na = "omit"` leaves those places out and gives them `NA`.
+- **`.region`** is a factor, so maps get a discrete scale; levels in order of first appearance.
+- **Randomness**: `seed = NULL` draws from R's own generator, so `set.seed()` works; the core never touches R's state otherwise.
+- **`geoseam_vec(x, geometry, k, ...)`** returns the factor alone, for `mutate()`, and works by group.
+- **`augment`, `tidy`, `glance`** come from `generics` and are re-exported. `print`, `summary` and a plain `plot` exist. `dplyr` and `ggplot2` are only suggested.
+- **`compare_options(fit)`**: reruns without each option in turn and gives a tibble of variance explained and what changed. Separate, because it costs more runs.
+
+Imports: Rcpp, sf, rlang, tidyselect, generics, tibble, cli. All of them are already there for anyone using sf with the tidyverse. LinkingTo: Rcpp. Rcpp lives in one small file.
+
+Not in this round: lines as seams, long data, sfnetworks, parallel runs, a website.
+
+## Checks fixed before building
+1. **Core against the tested build** (b39e088), same time budget, the lab's 28 maps, no border price and 0.1, two seeds: mean cost no more than 0.1 points worse overall, no map more than 0.5 worse on average. `effort = 1` meets the same bar.
+2. Same seed and effort: identical labels ten times, also with the machine loaded and with two calls at once.
+3. Small maps where every answer can be listed (n up to 12, with limits, positive and negative prices): the best one is found.
+4. Every answer: connected, k right, limits kept, `never_cross` kept, the reported cost equal to one worked out separately.
+5. `R CMD check --as-cran` clean without network; tests skip nothing silently.
+6. The tidy contract above has a test for each line, including grouped data, renamed geometry columns, s2 on and off, and an sf that is not a tibble.
