@@ -16,38 +16,6 @@ static Best plainRun(const Prob& P, const Args& a, Rng& R, double tEnd, Stats* t
   return B;
 }
 
-// ---- exact covers from two partitions ------------------------------------------------------------
-// Parts of A and B that overlap are joined; each connected component covers the same vertices in
-// both, and every edge between two components is cut in both. So each component can take
-// either side, and only the number of parts ties them together: a dynamic programme over it.
-struct Cover { Best b; int comps = 0; bool isNew = false; };
-static Cover coverPair(const Prob& P, const Best& A, const Best& B) {
-  int n = P.n, ka = 0, kb = 0; for (int v = 0; v < n; v++) { ka = std::max(ka, A.lab[v] + 1); kb = std::max(kb, B.lab[v] + 1); }
-  vector<int> uf(ka + kb); for (int i = 0; i < ka + kb; i++) uf[i] = i; auto root = [&](int i) { while (uf[i] != i) i = uf[i] = uf[uf[i]]; return i; };
-  for (int v = 0; v < n; v++) { int x = root(A.lab[v]), y = root(ka + B.lab[v]); if (x != y) uf[x] = y; }
-  vector<int> cid(ka + kb, -1); Cover C; vector<int> comp(n); for (int v = 0; v < n; v++) { int r = root(A.lab[v]); if (cid[r] < 0) cid[r] = C.comps++; comp[v] = cid[r]; }
-  if (C.comps < 2) return C;
-  int c = C.comps, p = P.p; vector<double> val[2]; vector<int> num[2];
-  for (int side = 0; side < 2; side++) {
-    const vector<int>& L = side ? B.lab : A.lab; int K = side ? kb : ka; vector<double> s((size_t)K * p, 0), cn(K, 0); vector<int> of(K, -1); val[side].assign(c, 0); num[side].assign(c, 0);
-    for (int v = 0; v < n; v++) { int r = L[v]; of[r] = comp[v]; cn[r] += P.cnt[v]; for (int q = 0; q < p; q++) s[(size_t)r * p + q] += P.x[(size_t)v * p + q]; }
-    for (int r = 0; r < K; r++) if (of[r] >= 0) { double t = 0; for (int q = 0; q < p; q++) t += s[(size_t)r * p + q] * s[(size_t)r * p + q]; val[side][of[r]] -= t / cn[r]; num[side][of[r]]++; }
-    if (P.hasCut) for (int v = 0; v < n; v++) for (int e = P.off[v]; e < P.off[v + 1]; e++) if (L[P.nbr[e]] != L[v]) val[side][comp[v]] += 0.5 * P.ew[e];
-  }
-  int lo = 0, hi = 0; for (int i = 0; i < c; i++) { lo += std::min(num[0][i], num[1][i]); hi += std::max(num[0][i], num[1][i]); }
-  int W = hi - lo + 1; if ((double)W * c > 5e7) return C; vector<double> D((size_t)(c + 1) * W, 1e300); vector<char> ch((size_t)(c + 1) * W, 0); D[0] = 0;
-  for (int i = 0; i < c; i++) { int m = std::min(num[0][i], num[1][i]); for (int j = 0; j < W; j++) { double d = D[(size_t)i * W + j]; if (d > 1e299) continue; for (int s = 0; s < 2; s++) { int q = j + num[s][i] - m; double z = d + val[s][i]; if (z < D[(size_t)(i + 1) * W + q]) { D[(size_t)(i + 1) * W + q] = z; ch[(size_t)(i + 1) * W + q] = (char)s; } } } }
-  int bj = -1; double bd = 1e300; for (int j = 0; j < W; j++) { int k = lo + j; if (k < P.kmin || k > P.kmax) continue; double d = D[(size_t)c * W + j]; if (d > 1e299) continue; if (bj < 0 || (P.parts ? j > bj : d < bd)) { bd = d; bj = j; } }
-  if (bj < 0) return C;
-  vector<char> take(c); int j = bj; for (int i = c - 1; i >= 0; i--) { take[i] = ch[(size_t)(i + 1) * W + j]; j -= num[(int)take[i]][i] - std::min(num[0][i], num[1][i]); }
-  C.b.lab.resize(n);
-  vector<int> remap(ka + kb, -1); int nextId = 0;
-  for (int v = 0; v < n; v++) { int raw = take[comp[v]] ? ka + B.lab[v] : A.lab[v]; if (remap[raw] < 0) remap[raw] = nextId++; C.b.lab[v] = remap[raw]; }
-  C.b.cost = P.base + bd; C.b.k = lo + bj; C.b.ok = true;
-  const Best& W1 = better(P, A.k, A.cost, B) ? A : B; C.isNew = better(P, C.b.k, C.b.cost - 0 + 1e-9, W1);
-  return C;
-}
-
 // ---- overlay ----------------------------------------------------------------------------------------
 // Vertices together in every parent become one; the pieces are the connected bits of the common
 // refinement. The cost on pieces equals the cost on vertices.
@@ -62,11 +30,10 @@ static void overlay(const Prob& P, const vector<const vector<int>*>& L, Prob& Q,
 }
 
 struct Mix { double tCoarse, tFine; };
-struct MixStats { long n = 0, fineCover = 0, coarseGain = 0, covers = 0, coverNew = 0, better = 0; double pieces = 0; Stats fine, coarse; };
+struct MixStats { long n = 0, coarseGain = 0, better = 0; double pieces = 0; Stats fine, coarse; };
 
 static Best combine(const Prob& P, const Args& a, Rng& R, const Best& A, const Best& B, Mix M, MixStats& ms, const Best* X = nullptr) {
   const Best* W = better(P, A.k, A.cost, B) ? &A : &B; Best cur = *W; double u = 100.0 / P.N; ms.n++;
-  if (a.par("covers", 1) > 0) { Cover c = coverPair(P, A, B); if (c.comps > 1) ms.covers++; if (c.isNew) { ms.coverNew++; cur = c.b; } }
   if (M.tCoarse > 0) {
     Prob Q; vector<int> piece; if (X) overlay(P, {&A.lab, &B.lab, &X->lab}, Q, piece); else overlay(P, {&A.lab, &B.lab}, Q, piece); ms.pieces += Q.n; if (a.par("csweeps", 0) > 0) M.tCoarse = std::min(M.tCoarse, a.par("csweeps", 0) * Q.n / 3e7);
     Search S(Q, R.next()); vector<int> l(Q.n); for (int v = 0; v < P.n; v++) l[piece[v]] = cur.lab[v]; S.S.init(Q, l); Best c; S.consider(c);
@@ -77,7 +44,6 @@ static Best combine(const Prob& P, const Args& a, Rng& R, const Best& A, const B
   if (M.tFine > 0) {
     Search S(P, R.next()); S.S.init(P, cur.lab); Best f; double t0 = CLK.s();
     S.anneal(a.A, t0 + 0.95 * M.tFine, f, a.par("f0", 0.2) * u, a.A.T1 * u); if (f.ok) { S.S.init(P, f.lab); S.quench(f, t0 + M.tFine); } add(ms.fine, S.st);
-    if (f.ok && a.par("fcover", 1) > 0) { Cover c = coverPair(P, cur, f); if (c.isNew) { ms.fineCover++; f = c.b; } }   // keep each region's change on its own merits
     if (f.ok && better(P, f.k, f.cost, cur)) cur = f;
   }
   if (better(P, cur.k, cur.cost + 1e-9, *W)) ms.better++;
@@ -109,7 +75,7 @@ static void evolve(const Prob& P, const Args& a, Rng& R, double end, Out& O, Sta
     Best c = combine(P, a, R, pop[i], pop[j], {d * cs_, d * (1 - cs_)}, ms, R.u() < a.par("third", 0) ? &pop[R.below(m)] : nullptr); nch++; O.offer(c);
     if (place(c)) dry = 0; else dry++;
   }
-  if (a.verbose) fprintf(stderr, "population %d run %.3fs child %.4fs; first best %.4f final %.4f populations %d children %d better than parents %ld; covers %ld new %ld; coarse gains %ld fine covers %ld; pieces %.0f\n", np, tRun, step, init, O.G.cost, gens, nch, ms.better, ms.covers, ms.coverNew, ms.coarseGain, ms.fineCover, ms.pieces / std::max(1L, ms.n)), add(st, ms.fine);
+  if (a.verbose) fprintf(stderr, "population %d run %.3fs child %.4fs; first best %.4f final %.4f populations %d children %d better than parents %ld; coarse gains %ld; pieces %.0f\n", np, tRun, step, init, O.G.cost, gens, nch, ms.better, ms.coarseGain, ms.pieces / std::max(1L, ms.n)), add(st, ms.fine);
 }
 
 // "As many parts as possible": ask for one part more than the best so far, the weight bounds at a

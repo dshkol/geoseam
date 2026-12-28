@@ -23,12 +23,11 @@ int main(int c, char** v) {
     CHECK(kills > 0 || P.n < 20, "no cut vertex was ever met");
     Best b = plainRun(P, a, R, CLK.s() + 0.02); if (b.ok) pool.push_back(b);
   }
-  int covers = 0;
+  int overlays = 0;
   for (auto& x : pool) for (auto& y : pool) {
     if (&x == &y) continue; Prob Q; vector<int> piece; overlay(P, {&x.lab, &y.lab}, Q, piece); vector<int> l(Q.n); for (int q = 0; q < P.n; q++) l[piece[q]] = x.lab[q];
     State T; T.init(Q, l); CHECK(std::fabs(T.cost() - x.cost) < 1e-7, "cost on pieces %.10g, on vertices %.10g", T.cost(), x.cost);
-    Cover C = coverPair(P, x, y); if (C.comps < 2) continue; covers++; CHECK(C.b.ok, "a cover of two answers must exist"); State Z; Z.init(P, C.b.lab);
-    CHECK(std::fabs(Z.cost() - C.b.cost) < 1e-7 && Z.k == C.b.k && Z.feasible(), "cover cost %.10g, from labels %.10g, k %d %d", C.b.cost, Z.cost(), C.b.k, Z.k); CHECK(P.parts || C.b.cost <= std::min(x.cost, y.cost) + 1e-9, "cover above both parents");
+    overlays++;
   }
-  printf("ok pool %zu covers %d\n", pool.size(), covers); return 0;
+  printf("ok pool %zu overlays %d\n", pool.size(), overlays); return 0;
 }

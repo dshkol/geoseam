@@ -1,102 +1,51 @@
 # How geoSEAM works
 
-Written so that someone could rebuild it without reading the code. The settings are collected at the end.
+This describes the `v2-gemini` search (`--method evolve`, used by Python and R) in enough detail to rebuild it without reading the code. Because a wall clock stops the search, even the same seed can give slightly different boundaries.
 
-## The problem
+## Problem and preprocessing
 
-There are *n* places on a map, some of them neighbours, each with a list of values. Divide them into *k* regions so that every region is in one piece and places in the same region are as alike as possible.
+Partition a connected undirected graph of *n* places into connected regions. The number of regions must lie in the requested inclusive range `[kmin, kmax]` (fixed when equal, `[1, n]` if omitted). Each place carries attribute values and a non-negative weight (default 1); each region's total weight must lie within any requested `[lower, upper]` limits. Weights constrain totals only and do not weight observations.
 
-"Alike" is measured by the **cost**: for every place, the squared distance between its values and the average values of its region, added up and given as a percentage of the same sum with the whole map as one region. A cost of 0 means all places in a region are identical; 100 means the regions explain nothing.
+**Objective.** Minimize within-region sum of squared distances from region means, expressed as a percentage of total squared distance for one region. Python and R first zero exact constant columns (`min == max`), center each remaining column using max-abs prescaling (avoiding overflow/underflow), and by default divide each by its population standard deviation (`ddof = 0`). The C++ solver centers columns again with max-abs prescaling and multiplies all coordinates by `sqrt(100 / T)` where `T` is total squared norm (0 if constant), so total squared length `base` is 100 (or 0). For region coordinate sums *s* and place counts *m*, dissimilarity is `base - sum(|s|^2 / m)`. When the lab supplies `lambda > 0` and positive edge weights, add `100 * lambda * (cut weight / total edge weight)` to every score. For the lab's `"parts"` objective (maximize region count, then minimize cost), spend the first half of the budget testing increasing fixed counts from `floor(0.7 * kmax)` (backing off by `0.9` if no feasible answer exists yet, increasing trial length by `1.5x` once one is found), then run `evolve` at the highest feasible count reached for the second half.
 
-Places can also carry a weight, such as population, with a lower and an upper limit on the total weight of a region.
+**Bound tightening and ordering.** Reject tasks where `lower > upper * (1 + 1e-9)`, `upper == 0` with positive total weight `Wt`, or `lower > 0` with `Wt == 0`. Relax active bounds outward to `lo = lower * (1 - 5e-10)` and `hi = upper * (1 + 5e-10)`. Drop `lo` if `lower <= min(w)` and drop `hi` if `hi >= Wt`. Tighten `kmax = min(kmax, floor(Wt / lo + 1e-9))` when `lo > 0` and `kmin = max(kmin, ceil(Wt / hi - 1e-9))` when `hi` is active; reject immediately if `kmax < kmin`. Define starting count `kStart = floor((kmin + hi') / 2)` where `hi' = kmax` except when `kmax >= n`, in which case `hi' = max(kmin, min(n, max(2, floor(n / 50))))`.
 
-## The idea
+Renumber vertices by breadth-first search from the last vertex reached by a BFS from vertex 0 (so neighbours lie close in memory); map labels back to compact `0..k-1` on output.
 
-Start with a rough map, change it a little at a time, and keep the changes that help. Two things make this work better than it sounds.
+## Starting map and one run
 
-First, a change that makes the map worse is sometimes kept too. Early on this is common, later it is rare. This is **simulated annealing**, and it is how the search gets out of maps that no single small change can improve.
+**Growth.** Pick `kStart` distinct uniform random seeds and keep a min-heap of regions keyed by total weight. Repeatedly pop the lightest region and scan neighbours of its oldest queue vertex using a per-vertex edge cursor (input adjacency order) until claiming one unassigned neighbour, adding `w + 1e-9` to its heap key and pushing it back; retire exhausted regions.
 
-Second, the changes are not all small. Moving one place at a time can shift a border, but it cannot take a region from one corner of the map and put it in another. Joining two regions, and cutting another in two, can.
+**One run.** Record the grown map if feasible. Anneal for 98% of the time left after growth, then restore the best feasible map found and spend the remaining 2% polishing with single-place moves. Discard a run that finds no feasible map.
 
-## The three changes
+## Annealing
 
-**Exchange.** Take a place and one of its neighbours at random. If they are in different regions, propose moving the place into its neighbour's region. If they are in the same region nothing happens, but the draw still counts as a proposal wherever this text counts proposals. The move is refused if it would leave the old region in more than one piece. To check that, search outward from the place's neighbours in the old region until the searches meet. If they have not met after looking at 40 places, refuse the move: a rare good move is lost, and a lot of time is saved. If the place was the only one in its region, the region disappears and the count falls by one.
+Temperature falls geometrically in wall-clock time from `T0 = 100 / N` (`N` = original place count) to `T1 = 0.03 * T0`. Accept any move with penalized cost change `d <= 0`, and any `d > 0` with probability `exp(-d / T)` (treated as 0 in exchanges when `d / T > 30`). Region count stays within `[max(1, kmin - 1), min(n, kmax + 1)]`.
 
-**Merge.** Take a random place and a random neighbour, again until they are in different regions. Propose joining those two regions.
+- **Exchange:** Pick 8 consecutive places cyclically from each uniform random start, and a uniform neighbour of each place (internal pairs do nothing but still count as proposals). Propose moving the place to the neighbour's region. If it is the last place in its region, the region disappears; otherwise check that its remaining same-region neighbours stay connected without it: for degree ≤ 64 first run bitmask reachability over precomputed triangle adjacencies (skipping scans of hubs with degree > 64); if inconclusive, run simultaneous multi-source BFS (one queue per same-region neighbour, advancing one pop per queue per round and uniting on contact), refusing when there are ≥ 256 same-region neighbours, after 40 pops, or when a component runs dry.
+- **Merge:** Try up to 50 independent `(uniform place, uniform neighbour)` pairs until finding two different regions, and propose joining them.
+- **Split:** Pick the region of a uniform random place (skipping singletons). Grow a Prim spanning tree from a uniform member with edge keys `(squared distance between vertex means + 1e-9) * U[0, 1)`. Accumulate subtree sums bottom-up, score cutting every tree edge including weight prices, and propose the first strict minimum cut.
 
-**Split.** Take the region of a random place, so large regions are chosen more often. Draw a random tree that connects all its places: grow it from a random place, always adding the cheapest link to a place not yet reached, where a link costs the squared distance between the two places' values times a fresh random number between 0 and 1. Links between similar places tend to be used, but the tree is different every time. Cutting any one link of a tree leaves two connected halves. Score all of these cuts, with the price for broken weight limits included, and propose the best one.
+Exchanges run in batches of `BL = 500`. After each batch add `500 / kEvery` to a credit starting at 0, where `kEvery = 8 * max(5, n / kStart)`. Spend each whole credit immediately on a fair coin toss between merge and split (a forbidden choice wastes the credit). Check the clock and update temperature every 8 batches (every batch, and before compound moves, when `n >= 10,000`).
 
-Nearly all proposals are exchanges. After every 8 × (n / k) of them, and at least 40, one merge or one split is proposed, on the toss of a coin. If the count of regions does not allow the one that comes up, nothing happens. A split takes time in proportion to the size of a region, so this keeps the two kinds of work in balance.
+A sweep ends once `since >= vertex count` (i.e., `ceil(n / 500) * 500` proposals). At each sweep end and on exit, if the state is feasible (`k in [kmin, kmax]` and every region weight in `[lo, hi]`) and beats the best unpenalized cost by `> 1e-10`, recount all region sums from labels and re-verify feasibility and improvement before saving. Also recount every 2,000 sweeps.
 
-## Which changes are kept
+## Prices and polish
 
-A change that lowers the cost is kept. A change that raises it by *d* is kept with probability exp(−*d* / *T*), where *T* is the **temperature**. It starts at 100 / *n*, the average cost of one place when the whole map is one region, and falls by a constant factor per second to 3% of that.
+Reset all prices at the start of each annealing; update after each sweep.
 
-Two prices are added to the cost while searching. The answer itself never pays them.
+- **Region count:** Separate prices `gLo` (for `k < kmin`) and `gHi` (for `k > kmax`), both starting at 0 and allowed to go negative. Add `0.85 * eta` when on that side and subtract `0.15 * eta` otherwise, where `eta = max(0.05 * T, 0.002 * gain) + 1e-12`. `gain` starts at 0 and moves 5% toward `|best split change before count price|` on every scored split.
+- **Weight limits:** Sum `(lo - W) / lo` for regions under `lo` plus `(W - hi) / hi` for regions over `hi`, multiplied by `beta` starting at `2 * T_start`. Multiply `beta` by `1.02` when violation `> 1e-10` and divide by `1.02` otherwise; clamp to `[0.01 * T, 1e6]`.
 
-**The number of regions** may be one too low or one too high, never more. Merges and splits therefore do not have to come in pairs. Being one too low has a price and so has being one too high. Both start at zero in every annealing. After every *n* proposals, a price goes up by 0.85 of a step if the search is on that side at that moment, and down by 0.15 of a step if it is not. That balances when the search spends 15% of its time on each side. The step is the larger of 5% of the current temperature and 0.2% of the usual size of the cost change from a split, which is a running average over every split tried, each new one counting for 5%. A price may go below zero.
+**Polish (`quench`).** From the best feasible state, run exchanges at `T = 0` with `beta = gLo = gHi = 1e9`, accepting only `d <= -1e-11`, stopping after 30 consecutive blocks of `n` proposals without improvement or at time (checking the clock every 512 proposals). Recount and verify feasibility before saving.
 
-**Weight limits** may be broken during the search. A region outside its limits is charged for the distance outside, as a share of the middle of the two limits (or of the one limit, if there is only one). The price starts at twice the starting temperature of the annealing in hand. After every *n* proposals it is raised by 2% if any limit is broken, and lowered by 2% if none is. It is never let below 1% of the current temperature or above one million. The ceiling matters: without it the price can grow without end when the limits cannot be met.
+## Population and recombination
 
-After every *n* proposals the map is compared with the best one so far. Only maps with the right number of regions and every limit met count.
+Reserve `max(0.12, 0.01 * deadline) + n * 1e-6` seconds for output.
 
-## One run
-
-1. Choose *k* random places as seeds. Let the regions grow side by side, one place at a time, the lightest region first, until the map is full. A region takes the free neighbours of its oldest places first.
-2. Anneal for 98% of the run's time.
-3. Go back to the best map found, and make exchanges that lower the cost until none is left. These may not break a limit or change the number of regions.
-
-A run that never meets the limits is thrown away.
-
-## Combining runs
-
-Different runs get different parts of the map right. Most of the time goes to a few runs, and the rest to combining their answers.
-
-**The group.** One short run, 3% of the time, gives a first answer and shows how fast the computer is. It does not join the group. Call what is left of the time *R*.
-
-- A run should last long enough for 10,000 × *n* × *s* proposals, where *s* is the average region size divided by 100, but never less than 1. Call that the wanted length.
-- Give 40% of *R* to the group. It has as many runs as fit at the wanted length, but at least 5 and at most 24, all equally long. No run is longer than twice the wanted length; time left over goes to the children.
-- If 5 runs would each get under 30% of the wanted length, make 3 runs instead and give them 85% of *R*.
-
-**A child** is made from two different members of the group. Each is the better of two drawn at random; if both draws give the same member, the second is drawn again. The child gets a tenth of the time of a run, or 2% of *R* if that is less.
-
-1. *Take the better half of each.* Where a set of regions in one parent covers exactly the same places as a set in the other, the two sets can be swapped freely. Find all such sets and take the best choice for each that gives the right number of regions in total. If the result is no better than the better parent, go on with the better parent. When the parents differ a lot there is often only one such set, the whole map, and this step does nothing.
-2. *Search where the parents disagree.* Connected places that are together in both parents are glued into one piece. Anneal on the pieces, as if each were a place, for half of the child's time, starting from the map of step 1, which itself counts as an answer. The temperature runs from 50% to 3% of the usual starting temperature, times the number of places over the number of pieces.
-   - "After every *n* proposals" and the 40 places of the connection check now count pieces. The spacing of merges and splits stays as it was on places.
-   - Averages and costs still count places. The length of a link in a split's tree is measured between the averages of two pieces.
-3. *Search everywhere, gently.* Anneal on the places for the other half, from 20% to 3% of the usual starting temperature. The best map this annealing finds may be worse than the one it started from. Apply step 1 to those two, so that each local change is kept only if it helped, and go on with the better.
-
-Both annealings spend their last 5% on exchanges that lower the cost, as in a run.
-
-The child replaces the member most like it among those that are no better than it. How unlike two maps are is the number of neighbouring pairs of places that are together in one and apart in the other. A child identical to a member, or worse than all of them, is dropped.
-
-**The best of all regions seen.** Every region of the final map of every run and child is stored once, except those of the first short run. When there are more than 3,000, the quarter seen only in the most costly maps is dropped. After the first runs, and after every 20 children, look for the set of stored regions that covers each place exactly once, has the right number of regions, and costs less than the best answer so far. This is a set partitioning problem. Any exact method will do, stopped after one second. A better map found this way joins the group as a child would.
-
-**Starting over.** When 3 children per member of the group have come in a row without one getting in, keep the best answer, replace the rest with new runs, and go on. At the end of the time, return the best answer seen.
-
-## What matters and what does not
-
-We switched parts off, one or two at a time, on 16 real maps.
-
-- Splits and merges, or combining: **either one** gives nearly all of the lead over established methods. Without both, most of it is gone.
-- Letting the number of regions stray by one gives nothing by itself. It is a simple way to have splits and merges.
-- With splits and merges in place, combining lowers the cost by a further 0.2 to 0.3 points.
-
-## Settings
-
-| Setting | Value |
-|---|--:|
-| Temperature, start and end | 100 / *n*, 3 / *n* |
-| Exchanges per merge or split | 8 × *n* / *k*, at least 40 |
-| Places searched before an exchange is refused | 40 |
-| Share of time wanted at one region too few, and at one too many | 15% each |
-| Price of a broken weight limit | from 2 × the starting temperature, ± 2%, kept between 1% of the temperature and 1,000,000 |
-| First short run | 3% of the time |
-| Share of the rest for the first group | 40% |
-| Runs in the group | 5 to 24 |
-| Time for a child | 10% of a run, at most 2% of the whole |
-| Stored regions | 3,000 |
-| Children between searches of the stored regions | 20 |
-| Children without success before starting over | 3 per member |
-
-One thing that affects speed and not the method: places are numbered so that neighbours have nearby numbers, and exchanges are tried on eight places in a row before jumping to another part of the map. Computers read nearby memory much faster.
+1. **Pilot:** Spend 3% of available time on one run outside the population to get an initial answer and estimate `rate = proposals / seconds` (fallback `2e7`). Set target run length `L = 10,000 * n * max(1, n / (100 * k_ref)) / rate` (`k_ref` = pilot region count, or `kStart` if pilot failed).
+2. **Population:** From remaining time `R`, allocate `0.4 * R` to `np = clamp(floor(0.4 * R / L), 5, 24)` runs. If `0.4 * R / np < 0.3 * L`, use `np = 3` and `0.85 * R` instead. Cap each run at `2 * L`. Retry failed runs while at least `0.2 * tRun` remains.
+3. **Children:** Each child gets `step = min(0.1 * tRun, 0.02 * R)` (clipped to remaining time); stop when `< 0.5 * step` remains. Select two parents by 2-tournament (redrawing the second uniformly if identical to the first).
+   - **Overlay search (first half of child time):** Contract connected components of places that share a region in both parents into *m* pieces, summing counts, weights, coordinates, and parallel edge costs. Starting from the better parent (recording it as an answer), anneal on pieces from `0.5 * T0 * (n / m)` to `0.03 * T0 * (n / m)` (last 5% polish), using `m` for sweeps and connectivity while keeping `kEvery` from places. Expand to places if improved by `> 1.1e-9`.
+   - **Refinement (second half of child time):** Anneal on places from `0.2 * T0` to `0.03 * T0` (last 5% polish) without pre-recording the start, and keep the result if it improves.
+4. **Replacement and restart:** Distance between two maps is the count of edges cut in one map but not the other. Drop a child at distance 0 from any member; otherwise replace the closest member no better than the child. After `3 * np` consecutive rejections, keep only the global best and refill the population; if fewer than 2 members exist after refill, spend the remaining time on one final run and offer its answer.

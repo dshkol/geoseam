@@ -24,7 +24,7 @@ geoseam.cost(X, labels)         # variation left inside regions, % of all there 
 geoseam.cost(X_again, labels)   # the same regions, judged on a second measurement of the same places
 ```
 
-`X` has one row per place and one column per variable. `neighbours` can be pairs of row numbers, a square matrix, a libpysal `W`, or a list of each row's neighbours. Columns are given equal spread unless you pass `standardize=False`.
+`X` has one row per place and one column per variable. `neighbours` can be pairs of row numbers, a square matrix, a libpysal `W`, a dict keyed by row number, or a list of each row's neighbours. Columns are given equal spread unless you pass `standardize=False`. Square arrays and square nested lists are treated as adjacency matrices (including 2 by 2). For a plain list of exactly *n* edge pairs pass a two-column NumPy array; for a 2-regular neighbour list pass a dict. Masked arrays, non-finite values, and DataFrames are rejected. Both Python and R validate inputs and verify the returned region count, connectivity, and weight limits.
 
 With a minimum population, and somewhere between 8 and 15 regions:
 
@@ -54,7 +54,9 @@ The number of regions may be off by one during the search, at a price; the answe
 
 The full description, meant to be enough to rebuild it from, is in [docs/algorithm.md](docs/algorithm.md).
 
-## Results
+## Results (frozen v0.1.0)
+
+The table below was measured on frozen tag `v0.1.0`. Branch `v2-gemini` fixes confirmed solver and interface faults and simplifies recombination by removing the global region pool and exact-cover DP while keeping overlay recombination.
 
 On 18 real maps of 160 to 10,849 places, each measured twice. Regions were made from one measurement and scored on the other, with equal time for every method. The solver was frozen and the pass mark written down before the first run.
 
@@ -84,4 +86,4 @@ Everything here is an experiment, not a proof. If you want to analyse the method
 
 ## Who made it
 
-Dmitry Shkolnik directed the project, set its aims and chose the name. The code was written by Claude, Anthropic's AI model, under that direction.
+Dmitry Shkolnik directed the project, set its aims and chose the name. The original `v0.1.0` code was written by Claude, Anthropic's AI model, under that direction. Google Gemini reviewed `v0.1.0`, fixed confirmed faults, and simplified the solver on branch `v2-gemini`.
