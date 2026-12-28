@@ -42,8 +42,10 @@ small, and places outside every polygon count as an area of their own.
 \strong{Barriers.} A layer of lines separates two neighbours when the straight
 line between a point well inside one and a point well inside the other (see
 \code{\link[sf:geos_unary]{sf::st_point_on_surface()}}) crosses the layer at least once. The layer does
-not have to follow the borders of the places exactly. A line that ends
-halfway separates only the places it passes between. In a dense street
+not have to follow the borders of the places exactly. Where a
+line runs through the middle of places, each of them counts to the side its
+inner point is on. A line that ends halfway separates only the places it
+passes between. In a dense street
 network nearly every pair of places is separated, which says nothing; keep
 the main roads.
 

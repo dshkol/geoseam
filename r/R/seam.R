@@ -18,8 +18,10 @@
 #' **Barriers.** A layer of lines separates two neighbours when the straight
 #' line between a point well inside one and a point well inside the other (see
 #' [sf::st_point_on_surface()]) crosses the layer at least once. The layer does
-#' not have to follow the borders of the places exactly. A line that ends
-#' halfway separates only the places it passes between. In a dense street
+#' not have to follow the borders of the places exactly. Where a
+#' line runs through the middle of places, each of them counts to the side its
+#' inner point is on. A line that ends halfway separates only the places it
+#' passes between. In a dense street
 #' network nearly every pair of places is separated, which says nothing; keep
 #' the main roads.
 #'
@@ -216,7 +218,13 @@ mark_pairs <- function(seams, pairs, geometry, call) {
 }
 
 segments_between <- function(pairs, geometry, call) {
-  at <- sf::st_coordinates(suppressWarnings(sf::st_point_on_surface(flat(geometry))))
+  shape <- flat(geometry)
+  at <- sf::st_coordinates(suppressWarnings(sf::st_point_on_surface(shape)))
+  # All points move together by a millionth of the map's size, askew. On a regular grid a line can run
+  # exactly through the inner points; this way each of them is on one side of it, and the same side.
+  box <- sf::st_bbox(shape)
+  hair <- 1e-6 * max(box[["xmax"]] - box[["xmin"]], box[["ymax"]] - box[["ymin"]])
+  at <- cbind(at[, 1] + 0.83 * hair, at[, 2] + 0.55 * hair)
   ends <- cbind(at[pairs$from, 1], at[pairs$from, 2], at[pairs$to, 1], at[pairs$to, 2])
   if (anyNA(ends)) {
     stop_geoseam("A layer cannot be laid between places with an empty geometry.", "seam", call)

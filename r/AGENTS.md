@@ -38,6 +38,7 @@ For agents working on this package, not for people using it.
 - Topology is worked out with the CRS taken off, so that the answer does not depend on `sf_use_s2()`. With s2 on, sf refuses many real layers as invalid, and with it off it prints a message each time. Lengths alone go through s2, which is switched on for that call and put back.
 - `augment()` rebuilds the attributes by hand. `$<-` methods for sf, grouped and other classes may reorder or recompute what they are given.
 - sf's `agr` names leave out the active geometry column and possibly others: copy them, do not derive them from `names(data)`.
+- `segments_between()` shifts all inner points by a millionth of the map's size. Without it, a line exactly through the centres of a grid marks both sides of the column and the pairs within it.
 - `st_intersects(x, y)` prepares and indexes `x`. Put the layer with the long lines first.
 - `pick(everything())` in a mutate on sf data contains the geometry; `as_values()` drops all sfc columns.
 - Without `devtools::clean_dll()`, `R CMD INSTALL .` reuses the unoptimised objects of `devtools::load_all()`. Build the tarball when timing anything.

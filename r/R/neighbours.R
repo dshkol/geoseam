@@ -60,11 +60,12 @@ pairs_from_nb <- function(nb, n, call) {
 
 pieces <- function(n, pairs) pieces_cpp(n, pairs$from, pairs$to)
 
-# A map in several pieces: an error that names the rows, or each piece joined to its nearest.
+# A map in several pieces: an error that names the rows, or each piece joined to its nearest. Returns
+# the pairs and, if any were added, a name for each added one and "" for the others.
 join_islands <- function(pairs, geometry, islands, rows, call) {
   n <- length(rows)
   piece <- pieces(n, pairs)
-  if (max(piece) == 1L) return(pairs)
+  if (max(piece) == 1L) return(list(pairs = pairs, links = character()))
   apart <- which(piece != which.max(tabulate(piece)))
   if (islands == "error") {
     stop_geoseam(
@@ -103,9 +104,12 @@ join_islands <- function(pairs, geometry, islands, rows, call) {
     pairs <- list(from = c(pairs$from, links[1, ]), to = c(pairs$to, links[2, ]))
   }
   new <- seq_along(pairs$from) > before
-  told <- unique(paste(pmin(rows[pairs$from[new]], rows[pairs$to[new]]), "to", pmax(rows[pairs$from[new]], rows[pairs$to[new]])))
-  cli::cli_inform(c("i" = "Joined separate pieces of the map to the nearest place, by row: {told}."), class = "geoseam_message_islands")
-  new_pairs(pairs$from, pairs$to, n)
+  link <- (as.double(pmin(pairs$from, pairs$to)) - 1) * n + pmax(pairs$from, pairs$to)
+  all <- new_pairs(pairs$from, pairs$to, n)
+  names <- character(length(all$from))
+  names[match(link[new], (as.double(all$from) - 1) * n + all$to)] <-
+    paste(pmin(rows[pairs$from[new]], rows[pairs$to[new]]), "to", pmax(rows[pairs$from[new]], rows[pairs$to[new]]))
+  list(pairs = all, links = names)
 }
 
 # The length each pair of neighbours shares, in metres for longitude and latitude, else in map units.

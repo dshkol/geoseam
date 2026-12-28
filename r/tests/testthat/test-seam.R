@@ -25,6 +25,15 @@ test_that("a line through the middle of a column separates the inner points on i
   expect_between(marked(map(), line(c(3.55, -1), c(3.55, 5))), map(), 4) # just east of them
 })
 
+test_that("a line exactly through the inner points puts them all on one side of it", {
+  got <- marked(map(), line(c(3.5, -1), c(3.5, 5)))
+  expect_identical(sum(got$on), 10L)
+  expect_between(got, map(), 3)
+  level <- marked(map(), line(c(-1, 2.5), c(9, 2.5)))
+  expect_identical(sum(level$on), 16L)
+  expect_identical(level$on, map()$row[level$from] <= 2 & map()$row[level$to] > 2)
+})
+
 test_that("a double line counts once, not as crossed and crossed back", {
   road <- c(line(c(2.95, -1), c(2.95, 5)), line(c(3.05, -1), c(3.05, 5)))
   expect_between(marked(map(), road), map(), 3)
@@ -142,6 +151,7 @@ test_that("linking islands does not lead across a seam that is never crossed", {
   road <- line(c(2.5, -1), c(2.5, 5))
   suppressMessages({
     expect_error(quick(data, a, k = 1, islands = "link", seams = seam(road, never_cross = TRUE)), class = "geoseam_error_areas")
+    expect_message(quick(data, a, k = 4, islands = "link", seams = seam(road, never_cross = TRUE)), "Not joined")
     fit <- quick(data, c(a, b), k = 4, islands = "link", seams = seam(road, never_cross = TRUE))
   })
   expect_true(all(tapply(data$col > 3, fit$region, function(v) length(unique(v))) == 1))

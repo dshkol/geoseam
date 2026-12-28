@@ -46,19 +46,22 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
     keep <- pairs$from %in% used & pairs$to %in% used
     pairs <- lapply(pick_pairs(pairs, keep), match, table = used)
   }
-  pairs <- join_islands(pairs, geometry, islands, used, call)
+  joined <- join_islands(pairs, geometry, islands, used, call)
+  pairs <- joined$pairs
 
   seams <- lapply(seams, function(s) {
     if (!is.null(s$id)) s$id <- s$id[used]
     s
   })
+  marks <- mark_pairs(seams, pairs, geometry, call)
+  tell_links(joined$links, rowSums(marks[, !priced, drop = FALSE]) > 0)
   list(
     x = x[used, , drop = FALSE],
     used = used,
     places = n,
     pairs = pairs,
     border = if (border == "length") border_lengths(pairs, geometry, call) else rep(1, length(pairs$from)),
-    marks = mark_pairs(seams, pairs, geometry, call),
+    marks = marks,
     strength = vapply(seams, function(s) s$strength, 0),
     never_cross = !priced,
     k = k,
@@ -71,6 +74,20 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
     effort = effort,
     seconds = seconds,
     seed = new_seed(seed, call)
+  )
+}
+
+# Links that join islands, and those among them that a never_cross seam takes away again.
+tell_links <- function(links, blocked) {
+  blocked <- links[blocked[seq_along(links)] & links != ""]
+  kept <- setdiff(links, c(blocked, ""))
+  if (length(kept) + length(blocked) == 0L) return(invisible())
+  cli::cli_inform(
+    c(
+      if (length(kept) > 0L) c("i" = "Joined separate pieces of the map to the nearest place, by row: {kept}."),
+      if (length(blocked) > 0L) c("!" = "Not joined, because a seam that is never crossed lies between them: {blocked}.")
+    ),
+    class = "geoseam_message_islands"
   )
 }
 

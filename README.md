@@ -53,7 +53,7 @@ tidy(fit)       # one row per region
 glance(fit)     # one row for the fit
 ```
 
-`seam()` draws the borders of the regions towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. `vignette("geoseam")` has more. In R the search stops after a fixed amount of work, so the same seed gives the same answer.
+`seam()` draws the borders of the regions towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. The [vignette](r/vignettes/geoseam.Rmd) has more. In R the search stops after a fixed amount of work, so the same seed gives the same answer.
 
 ### How long it searches
 
