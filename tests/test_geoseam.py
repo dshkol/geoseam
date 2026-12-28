@@ -93,7 +93,7 @@ def test_effort_gives_the_same_answer_each_time(tmp_path):
 
 def test_the_r_package_holds_the_same_core():
     """r/ must build alone, so it keeps a copy, made by r/tools/copy-core.sh."""
-    want = {f.name: f.read_bytes() for f in (ROOT / "src").iterdir() if f.suffix in (".hpp", ".cpp")}
+    want = {f.name: f.read_bytes() for f in (ROOT / "src").iterdir() if f.suffix in (".h", ".cpp")}
     assert want and all((ROOT / "r/src" / name).read_bytes() == text for name, text in want.items()), "run: sh r/tools/copy-core.sh"
     ours = {"glue.cpp", "RcppExports.cpp"}
-    assert {f.name for f in (ROOT / "r/src").iterdir() if f.suffix in (".hpp", ".cpp")} == set(want) | ours
+    assert {f.name for f in (ROOT / "r/src").iterdir() if f.suffix in (".h", ".cpp")} == set(want) | ours

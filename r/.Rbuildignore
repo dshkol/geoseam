@@ -1,0 +1,9 @@
+^AGENTS\.md$
+^CLAUDE\.md$
+^\.claude$
+^tools$
+^doc$
+^Meta$
+^.*\.Rcheck$
+^.*\.tar\.gz$
+^src/.*\.(o|so)$

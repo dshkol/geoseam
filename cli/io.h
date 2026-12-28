@@ -9,7 +9,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
-#include "../src/geoseam.hpp"
+#include "../src/geoseam.h"
 using std::vector;
 
 struct Json {   // just enough JSON for a task file: walks the text once, keeps numbers in flat arrays

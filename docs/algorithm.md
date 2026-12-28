@@ -1,6 +1,6 @@
 # How geoSEAM works
 
-This describes the search in enough detail to rebuild it without reading the code. The search is told how long to go on in one of two ways: seconds, in which case the same seed can give slightly different boundaries, or an amount of work, in which case it gives the same answer every time on the same build. Everything below that speaks of time or seconds means that measure. Work is counted as it is done (exchanges proposed, scored and made, places visited for connectivity, places in split regions, places passed over in set-up) and turned into seconds of one reference machine with fixed weights, which are in `src/meter.hpp`. `effort = 1` is `5 + 5n / 1000` such seconds.
+This describes the search in enough detail to rebuild it without reading the code. The search is told how long to go on in one of two ways: seconds, in which case the same seed can give slightly different boundaries, or an amount of work, in which case it gives the same answer every time on the same build. Everything below that speaks of time or seconds means that measure. Work is counted as it is done (exchanges proposed, scored and made, places visited for connectivity, places in split regions, places passed over in set-up) and turned into seconds of one reference machine with fixed weights, which are in `src/meter.h`. `effort = 1` is `5 + 5n / 1000` such seconds.
 
 ## Problem and preprocessing
 

@@ -6,7 +6,7 @@ The name is the search: **s**plit, **e**xchange, **a**nneal, **m**erge.
 
 ## Install
 
-You need a C++14 compiler, zlib and Python 3.10 or later. Tested on macOS with Apple silicon; Linux has not been tried yet.
+For Python you need a C++14 compiler, zlib and Python 3.10 or later. Tested on macOS with Apple silicon; Linux has not been tried yet.
 
 ```sh
 git clone https://github.com/dshkol/geoseam
@@ -24,7 +24,7 @@ geoseam.cost(X, labels)         # variation left inside regions, % of all there 
 geoseam.cost(X_again, labels)   # the same regions, judged on a second measurement of the same places
 ```
 
-`X` has one row per place and one column per variable. `neighbours` can be pairs of row numbers, a square matrix, a libpysal `W`, a dict keyed by row number, or a list of each row's neighbours. Columns are given equal spread unless you pass `standardize=False`. Square arrays and square nested lists are treated as adjacency matrices (including 2 by 2). For a plain list of exactly *n* edge pairs pass a two-column NumPy array; for a 2-regular neighbour list pass a dict. Masked arrays, non-finite values, and DataFrames are rejected. Both Python and R validate inputs and verify the returned region count, connectivity, and weight limits.
+`X` has one row per place and one column per variable. `neighbours` can be pairs of row numbers, a square matrix, a libpysal `W`, a dict keyed by row number, or a list of each row's neighbours. Columns are given equal spread unless you pass `standardize=False`. Square arrays and square nested lists are treated as adjacency matrices (including 2 by 2). For a plain list of exactly *n* edge pairs pass a two-column NumPy array; for a 2-regular neighbour list pass a dict. Masked arrays, non-finite values, and DataFrames are rejected. Inputs are checked, and so are the region count, connections and weight limits of the answer.
 
 With a minimum population, and somewhere between 8 and 15 regions:
 
@@ -32,15 +32,32 @@ With a minimum population, and somewhere between 8 and 15 regions:
 labels = geoseam.regions(X, neighbours, k=(8, 15), weights=population, lower=50_000)
 ```
 
-From R, with neighbours from `spdep::poly2nb` (build the solver first with `sh src/build.sh`):
+### R
+
+The R package is in [r/](r) and needs only sf and packages that come with the tidyverse:
 
 ```r
-source("r/geoseam.R")
-labels <- geoseam(X, nb, k = 12)
-geoseam_cost(X, labels)
+# install.packages("remotes")
+remotes::install_local("r")
 ```
 
-The search stops by the clock, after 5 seconds plus 5 for every 1,000 places unless you set `seconds`. The same seed can therefore give a slightly different answer each time.
+```r
+library(sf); library(dplyr); library(geoseam)
+
+fit <- tracts |>
+  geoseam(c(income, rent), k = 8, compactness = 0.4,
+          seams = list(seam(county, strength = 2), seam(rivers)))
+
+augment(fit)    # the tracts, with a column .region
+tidy(fit)       # one row per region
+glance(fit)     # one row for the fit
+```
+
+`seam()` draws the borders of the regions towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. `vignette("geoseam")` has more. In R the search stops after a fixed amount of work, so the same seed gives the same answer.
+
+### How long it searches
+
+In Python, the search stops by the clock, after 5 seconds plus 5 for every 1,000 places unless you set `seconds`. The same seed can therefore give a slightly different answer each time.
 
 ## How it searches
 

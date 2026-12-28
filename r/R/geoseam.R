@@ -1,0 +1,179 @@
+#' Divide a map into connected regions of similar places
+#'
+#' `geoseam()` groups the rows of an sf object, such as counties or census
+#' tracts, into `k` connected regions that are as alike inside as possible on
+#' the variables you choose. `augment()` returns the data with the regions,
+#' `tidy()` one row per region, and `glance()` one row for the whole fit.
+#'
+#' @details
+#' The search looks for the division that explains the most variation, less
+#' the price of its borders. Variance explained runs from 0, for one region, to
+#' 100, for every place on its own. With `compactness = 0.4`, a division that
+#' puts borders on one percent more of all neighbouring pairs must explain 0.4
+#' points more variation to be preferred. Higher values give smoother, more
+#' compact regions; try 0.1 to 1.
+#'
+#' **Which division you get.** The search is random, and longer searches find
+#' slightly better answers. It stops after a fixed amount of work, so the same
+#' seed and `effort` give the same regions on the same installation, however
+#' busy the computer is. With `seconds` it stops by the clock instead, and
+#' answers can vary. `effort = 1` takes about 5 seconds plus 5 for every 1,000
+#' places on a recent laptop. Lower it while exploring.
+#'
+#' **A caution.** Some division always comes out, also from data without any
+#' regions in it. A high share of variance explained does not show that the
+#' regions are real.
+#'
+#' Neighbours are places whose polygons share an edge or a point. For longitude
+#' and latitude this is judged on the coordinates as they stand, so the answer
+#' does not depend on [sf::sf_use_s2()], and places are not joined across the
+#' antimeridian. Give `nb` for anything else.
+#'
+#' @param data An sf object with one row per place, or a data frame if `nb` is
+#'   given. Groups are ignored; see [geoseam_vec()] for regions within groups.
+#' @param vars <[`tidy-select`][tidyselect::language]> The variables to compare
+#'   places on. They must be numeric. Geometry is never one of them.
+#' @param k The number of regions, or `c(fewest, most)`.
+#' @param ... Not used; the arguments that follow must be named.
+#' @param weight <[`data-masking`][rlang::args_data_masking]> A column such as
+#'   population, in whose units `min_size` and `max_size` are given. Without
+#'   it they count places. It has no part in the comparison of places.
+#' @param min_size,max_size The least and most a region may hold.
+#' @param compactness The price of borders, in points of variance explained
+#'   for each percent of all borders that is cut. 0 or more.
+#' @param border `"count"` prices every pair of neighbours alike, `"length"` in
+#'   proportion to the border they share.
+#' @param seams Where borders should preferably run: a [seam()] or a list of
+#'   them. Needs `compactness` above 0, unless the seam is never crossed.
+#' @param nb <[`data-masking`][rlang::args_data_masking]> The neighbours of
+#'   each place, if not those worked out from the polygons: an spdep `nb`
+#'   object, a list of row numbers, or a list column such as sfdep makes.
+#' @param islands What to do when the map is in separate pieces: stop and name
+#'   the rows, or `"link"` each piece to its nearest one.
+#' @param na What to do about missing values: stop, or `"omit"` those places
+#'   and give them the region `NA`.
+#' @param standardize Give every variable the same spread first?
+#' @param effort How much work to put into the search. See Details.
+#' @param seconds Search for this long instead.
+#' @param seed A whole number that decides the random choices. By default it is
+#'   drawn from R's generator, so [set.seed()] works.
+#'
+#' @returns A `geoseam` object, for `augment()`, `tidy()`, `glance()`,
+#'   [summary()], [plot()] and [compare_options()].
+#' @seealso [seam()] for borders along rivers, roads and counties.
+#' @export
+#' @examples
+#' library(sf)
+#' nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
+#' nc$sids <- 1000 * nc$SID74 / nc$BIR74
+#' nc$nonwhite <- nc$NWBIR74 / nc$BIR74
+#'
+#' fit <- nc |>
+#'   geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.02, seed = 1)
+#' fit
+#' glance(fit)
+#' tidy(fit)
+#'
+#' regions <- augment(fit)
+#' plot(regions[".region"])
+#'
+#' # between 4 and 8 regions with at least 20,000 births each
+#' nc |>
+#'   geoseam(c(sids, nonwhite), k = c(4, 8), weight = BIR74, min_size = 20000,
+#'     effort = 0.02, seed = 1) |>
+#'   glance()
+geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0,
+                    border = c("count", "length"), seams = NULL, nb = NULL, islands = c("error", "link"),
+                    na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL) {
+  call <- rlang::current_env()
+  rlang::check_dots_empty()
+  if (!is.data.frame(data)) {
+    stop_geoseam("{.arg data} must be an sf object or a data frame, not {.obj_type_friendly {data}}.", "input", call)
+  }
+  rlang::check_required(vars)
+  rlang::check_required(k)
+  if (nrow(data) == 0L) stop_geoseam("{.arg data} has no rows.", "input", call)
+  if (".region" %in% names(data)) {
+    stop_geoseam(
+      c("{.arg data} already has a column {.field .region}, where the new regions go.", "i" = "Rename it to keep it, or drop it."),
+      "input", call
+    )
+  }
+  geometry <- if (inherits(data, "sf")) sf::st_geometry(data)
+  mask <- as.list(data)
+  at <- tidyselect::eval_select(enquo(vars), structure(mask, class = "data.frame", row.names = .set_row_names(nrow(data))), error_call = call)
+  x <- as_values(rlang::set_names(mask[at], names(at)), call)
+  problem <- new_problem(
+    x = x, geometry = geometry, k = k, weight = rlang::eval_tidy(enquo(weight), mask), min_size = min_size,
+    max_size = max_size, compactness = compactness, border = rlang::arg_match(border),
+    seams = evaluate_seams(seams, mask, geometry, nrow(data), call), nb = rlang::eval_tidy(enquo(nb), mask),
+    islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize,
+    effort = effort, seconds = seconds, seed = seed, call = call
+  )
+  result <- solve_problem(problem, call)
+  structure(
+    list(data = data, region = region_factor(result, problem), result = result, problem = problem),
+    class = "geoseam"
+  )
+}
+
+#' Regions as a column
+#'
+#' The same as [geoseam()], for use inside `dplyr::mutate()`: it takes columns
+#' and returns the regions as a factor. On grouped data it makes regions within
+#' each group.
+#'
+#' @details
+#' Each group is a search of its own, and with `effort = 1` each takes 5 seconds
+#' or more. Lower `effort` when there are many groups.
+#'
+#' `weight`, `nb` and the columns named in [seam()] are found in the data as
+#' anywhere in `mutate()`. In grouped data `nb` would have to count rows within
+#' the group.
+#'
+#' @param x The variables: a data frame, such as `dplyr::pick()` returns, a
+#'   matrix or one numeric vector. Geometry columns are left out.
+#' @param geometry The geometry column, or `NULL` if `nb` is given.
+#' @param weight A number for each place, such as its population.
+#' @param nb The neighbours of each place, if not those worked out from the
+#'   polygons.
+#' @inheritParams geoseam
+#'
+#' @returns A factor with a region for each place, with levels `"1"` to `k` in
+#'   order of first appearance.
+#' @export
+#' @examplesIf requireNamespace("dplyr", quietly = TRUE)
+#' library(sf)
+#' library(dplyr, warn.conflicts = FALSE)
+#' nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
+#'
+#' nc |>
+#'   mutate(region = geoseam_vec(pick(BIR74, SID74), geometry, k = 5, effort = 0.02)) |>
+#'   group_by(region) |>
+#'   summarise(births = sum(BIR74))
+geoseam_vec <- function(x, geometry, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0,
+                        border = c("count", "length"), seams = NULL, nb = NULL, islands = c("error", "link"),
+                        na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL) {
+  call <- rlang::current_env()
+  rlang::check_dots_empty()
+  rlang::check_required(x)
+  rlang::check_required(k)
+  rlang::check_required(geometry)
+  mask <- if (is.data.frame(x)) as.list(x) else list()
+  x <- as_values(x, call)
+  if (nrow(x) == 0L) return(factor(character()))
+  if (inherits(geometry, "sf")) geometry <- sf::st_geometry(geometry)
+  if (!is.null(geometry) && !inherits(geometry, "sfc")) {
+    stop_geoseam("{.arg geometry} must be a geometry column, not {.obj_type_friendly {geometry}}.", "input", call)
+  }
+  if (!is.null(geometry) && length(geometry) != nrow(x)) {
+    stop_geoseam("{.arg geometry} has {length(geometry)} place{?s} and {.arg x} has {nrow(x)}.", "input", call)
+  }
+  problem <- new_problem(
+    x = x, geometry = geometry, k = k, weight = weight, min_size = min_size, max_size = max_size,
+    compactness = compactness, border = rlang::arg_match(border),
+    seams = evaluate_seams(seams, mask, geometry, nrow(x), call), nb = nb, islands = rlang::arg_match(islands),
+    na = rlang::arg_match(na), standardize = standardize, effort = effort, seconds = seconds, seed = seed, call = call
+  )
+  region_factor(solve_problem(problem, call), problem)
+}

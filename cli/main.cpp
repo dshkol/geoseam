@@ -1,7 +1,7 @@
 // The command line: geoseam --task FILE --out FILE [--seed N] [--deadline SECONDS | --effort AMOUNT]
 // Exit codes: 0 an answer was written, 2 the arguments or the task cannot be read, 3 no valid answer.
 #include <chrono>
-#include "io.hpp"
+#include "io.h"
 
 int main(int argc, char** argv) {
   auto start = std::chrono::steady_clock::now();

@@ -1,6 +1,6 @@
 // The whole search: single runs from random starts, then pairs of answers combined.
 #pragma once
-#include "search.hpp"
+#include "search.h"
 
 namespace geoseam {
 namespace detail {

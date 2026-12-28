@@ -1,0 +1,166 @@
+#' Get results out of a fit
+#'
+#' @description
+#' * `augment()` returns the data as it was given, with the region of each
+#'   place in a new column, `.region`.
+#' * `tidy()` returns one row per region.
+#' * `glance()` returns one row for the whole fit.
+#'
+#' @param x,object A fit from [geoseam()].
+#' @param ... Not used. For `plot()`, passed on to the sf method.
+#'
+#' @returns
+#' `augment()`: the data with its class, groups, row order and columns
+#' unchanged, and `.region`, a factor, at the end.
+#'
+#' `tidy()`: a tibble, or an sf object if the data was one, with a row for each
+#' region and columns
+#' * `.region`, the region.
+#' * `.places`, how many places it has.
+#' * `.size`, the sum of `weight` in it, or the number of places again.
+#' * `.variation`, the variation left inside it, in percent of all variation.
+#'   Together with the variance explained these add up to 100.
+#' * the mean of each variable, in its own units.
+#' * the outline of the region.
+#'
+#' `glance()`: a tibble with one row and columns
+#' * `k`, the number of regions.
+#' * `variance_explained`, in percent.
+#' * `borders_cut`, the percent of all borders between neighbours that separate
+#'   regions, by count or by length as chosen in `border`.
+#' * `along_seams`, the percent of those that lie on a seam.
+#' * `seam_pairs`, a list with the number of neighbouring pairs that each seam
+#'   separates.
+#'
+#' @name geoseam-methods
+#' @examples
+#' library(sf)
+#' nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
+#' fit <- geoseam(nc, c(BIR74, SID74), k = 4, effort = 0.02, seed = 1)
+#' augment(fit)[, ".region"]
+#' tidy(fit)
+#' glance(fit)
+#' plot(fit)
+NULL
+
+#' @rdname geoseam-methods
+#' @export
+augment.geoseam <- function(x, ...) {
+  # Through the attributes and not `$<-`, whose methods may rebuild or reorder what they are given.
+  data <- x$data
+  kept <- attributes(data)
+  out <- c(as.list(data), list(.region = x$region))
+  kept$names <- names(out)
+  if (!is.null(kept$agr)) {
+    known <- c(names(kept$agr), ".region")
+    kept$agr <- rlang::set_names(factor(c(as.character(kept$agr), NA), levels = levels(kept$agr)), known)
+  }
+  attributes(out) <- kept
+  out
+}
+
+#' @rdname geoseam-methods
+#' @export
+tidy.geoseam <- function(x, ...) {
+  problem <- x$problem
+  labels <- x$result$labels
+  places <- tabulate(labels, x$result$k)
+  by_region <- function(v) unname(rowsum(v, labels, reorder = TRUE))
+  z <- scaled_values(problem$x, problem$standardize)
+  left <- rowSums(by_region(z^2)) - rowSums(by_region(z)^2) / places
+  total <- sum(z^2)
+  means <- by_region(problem$x) / places
+  colnames(means) <- colnames(problem$x)
+  out <- tibble::new_tibble(
+    c(
+      list(
+        .region = factor(seq_len(x$result$k), levels = levels(x$region)),
+        .places = places,
+        .size = if (is.null(problem$weight)) as.double(places) else as.double(by_region(problem$weight)),
+        .variation = if (total > 0) 100 * pmax(left, 0) / total else rep(NA_real_, length(places))
+      ),
+      lapply(seq_len(ncol(means)), function(j) means[, j]) |> rlang::set_names(colnames(means))
+    ),
+    nrow = x$result$k
+  )
+  if (!inherits(x$data, "sf")) return(out)
+  shapes <- sf::st_geometry(x$data)[problem$used]
+  column <- attr(x$data, "sf_column")
+  out[[column]] <- do.call(c, lapply(split(seq_along(labels), labels), function(i) sf::st_union(shapes[i])) |> unname())
+  sf::st_as_sf(out, sf_column_name = column)
+}
+
+#' @rdname geoseam-methods
+#' @export
+glance.geoseam <- function(x, ...) {
+  tibble::tibble(
+    k = x$result$k,
+    variance_explained = x$result$variance_explained,
+    borders_cut = x$result$borders_cut,
+    along_seams = x$result$along_seams,
+    seam_pairs = list(marked_pairs(x$problem))
+  )
+}
+
+#' @rdname geoseam-methods
+#' @export
+print.geoseam <- function(x, ...) {
+  p <- x$problem
+  r <- x$result
+  line <- function(...) cat(..., "\n", sep = "")
+  line("<geoseam> ", r$k, " regions from ", length(p$used), " places")
+  line("Variables: ", paste(colnames(p$x), collapse = ", "))
+  line("Variance explained: ", percent(r$variance_explained))
+  line("Borders cut: ", percent(r$borders_cut), if (!is.na(r$along_seams)) paste0(", ", percent(r$along_seams), " of them along seams"))
+  for (j in seq_len(ncol(p$marks))) {
+    line(
+      "Seam ", colnames(p$marks)[j], ": ", if (p$never_cross[j]) "never crossed" else paste("strength", format(p$strength[j])),
+      ", on ", sum(p$marks[, j]), " of ", nrow(p$marks), " pairs of neighbours"
+    )
+  }
+  if (!is.null(p$min_size) || !is.null(p$max_size)) {
+    size <- range(tidy_sizes(x))
+    line("Region sizes: ", format(size[1], big.mark = ","), " to ", format(size[2], big.mark = ","))
+  }
+  if (length(p$used) < p$places) line("Left out for missing values: ", p$places - length(p$used), " places")
+  line("Search: ", if (is.null(p$seconds)) paste("effort", format(p$effort)) else paste(format(p$seconds), "seconds"), ", seed ", format(p$seed, scientific = FALSE))
+  invisible(x)
+}
+
+percent <- function(v) if (is.na(v)) "not defined" else paste0(format(round(v, 1), nsmall = 1), "%")
+
+tidy_sizes <- function(x) {
+  weight <- x$problem$weight %||% rep(1, length(x$result$labels))
+  as.double(rowsum(weight, x$result$labels))
+}
+
+#' @rdname geoseam-methods
+#' @export
+summary.geoseam <- function(object, ...) {
+  regions <- tidy(object)
+  if (inherits(regions, "sf")) regions <- sf::st_drop_geometry(regions)
+  structure(list(fit = object, regions = regions), class = "summary.geoseam")
+}
+
+#' @export
+print.summary.geoseam <- function(x, ...) {
+  print(x$fit)
+  cat("\n")
+  print(x$regions, ...)
+  invisible(x)
+}
+
+#' @rdname geoseam-methods
+#' @export
+plot.geoseam <- function(x, ...) {
+  if (!inherits(x$data, "sf")) {
+    stop_geoseam("There is nothing to draw: the data has no geometry.", "input", rlang::current_env())
+  }
+  shapes <- sf::st_sf(region = x$region, geometry = sf::st_geometry(x$data))
+  plot(shapes["region"], ...)
+  invisible(x)
+}
+
+marked_pairs <- function(problem) {
+  rlang::set_names(as.integer(colSums(problem$marks)), colnames(problem$marks))
+}

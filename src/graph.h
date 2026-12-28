@@ -7,8 +7,8 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "geoseam.hpp"
-#include "meter.hpp"
+#include "geoseam.h"
+#include "meter.h"
 
 namespace geoseam {
 namespace detail {

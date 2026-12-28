@@ -1,0 +1,232 @@
+#' Say where borders should run
+#'
+#' A seam is a line on the map that region borders are drawn towards: the edges
+#' of counties or of an earlier set of regions, a river, a road. Give one, or a
+#' list of several, to the `seams` argument of [geoseam()].
+#'
+#' @details
+#' With `strength = 0` a border on the seam costs as much as any other, with 1
+#' it is free, and above 1 it is rewarded. Where several seams meet, the
+#' strongest one counts. The cost of an ordinary border is set by
+#' `compactness` in [geoseam()], so strength means nothing while that is 0.
+#'
+#' **Areas.** A column or a layer of polygons puts every place in one area, and
+#' the border between two neighbours is on the seam when their areas differ.
+#' A place goes to the polygon that covers the largest part of it, however
+#' small, and places outside every polygon count as an area of their own.
+#'
+#' **Barriers.** A layer of lines separates two neighbours when the straight
+#' line between a point well inside one and a point well inside the other (see
+#' [sf::st_point_on_surface()]) crosses the layer at least once. The layer does
+#' not have to follow the borders of the places exactly. A line that ends
+#' halfway separates only the places it passes between. In a dense street
+#' network nearly every pair of places is separated, which says nothing; keep
+#' the main roads.
+#'
+#' Layers are moved to the CRS of the data. For longitude and latitude, lines
+#' are taken as straight between coordinates, whether or not
+#' [sf::sf_use_s2()] is on, so the answer is the same either way. Layers that
+#' cross the antimeridian are not handled.
+#'
+#' @param x Where the seam is. A column of the data (`county`), a vector with a
+#'   value for each place, or an sf or sfc layer of polygons or lines. It is
+#'   looked up in the data first, then where `seam()` is called.
+#' @param strength How strongly borders are drawn to the seam: 0 or more.
+#' @param never_cross If `TRUE`, no region may lie on both sides of the seam.
+#' @param as How to read a layer. `"auto"` takes polygons as areas and lines as
+#'   barriers. `"barrier"` lets polygons, such as a wide river or lakes,
+#'   separate the places on either side of them.
+#'
+#' @returns An object to pass to the `seams` argument of [geoseam()] or
+#'   [geoseam_vec()].
+#' @export
+#' @examples
+#' seam(county, strength = 2)
+#'
+#' library(sf)
+#' nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
+#' road <- st_sfc(st_linestring(rbind(c(-84, 35.4), c(-76, 35.9))), crs = st_crs(nc))
+#'
+#' fit <- geoseam(nc, c(BIR74, SID74), k = 5, compactness = 0.4,
+#'   seams = seam(road), effort = 0.02, seed = 1)
+#' glance(fit)
+seam <- function(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier")) {
+  call <- rlang::current_env()
+  if (missing(x)) stop_geoseam("{.arg x} must say where the seam is.", "seam", call)
+  structure(
+    list(
+      x = enquo(x),
+      strength = check_number(strength, "strength", call, least = 0),
+      never_cross = check_flag(never_cross, "never_cross", call),
+      as = rlang::arg_match(as)
+    ),
+    class = "geoseam_seam"
+  )
+}
+
+#' @export
+print.geoseam_seam <- function(x, ...) {
+  cat("<geoseam seam> ", rlang::as_label(x$x), if (x$never_cross) ", never crossed" else paste0(", strength ", format(x$strength)), "\n", sep = "")
+  invisible(x)
+}
+
+# Each seam with its x worked out: `id`, an area for each place, or `layer`, a flat sfc of barriers.
+evaluate_seams <- function(seams, mask, geometry, n, call) {
+  if (inherits(seams, "geoseam_seam")) seams <- list(seams)
+  if (length(seams) == 0L) return(list())
+  if (!is.list(seams) || !all(vapply(seams, inherits, NA, what = "geoseam_seam"))) {
+    stop_geoseam("{.arg seams} must be a {.fn seam}, or a list of them.", "seam", call)
+  }
+  labels <- make.unique(vapply(seams, function(s) rlang::as_label(s$x), ""), sep = " ")
+  Map(function(s, label) {
+    x <- rlang::eval_tidy(s$x, mask)
+    s$label <- label
+    s$x <- NULL
+    if (inherits(x, "sf")) x <- sf::st_geometry(x)
+    if (inherits(x, "sfc")) {
+      return(read_layer(s, x, geometry, call))
+    }
+    if (!is.atomic(x) || is.null(x) || !is.null(dim(x)) || length(x) != n) {
+      stop_geoseam(
+        c(
+          "Seam {.code {label}} must be a column, a vector with a value for each of the {n} places, or an sf layer.",
+          "x" = "It is {.obj_type_friendly {x}}{if (is.atomic(x)) paste(' of length', length(x))}."
+        ),
+        "seam", call
+      )
+    }
+    if (s$as == "barrier") {
+      stop_geoseam("Seam {.code {label}} is not a layer, so it cannot be a barrier.", "seam", call)
+    }
+    s$id <- as.vector(x)
+    if (is.factor(x)) s$id <- as.character(x)
+    s$from_layer <- FALSE
+    s
+  }, seams, labels, USE.NAMES = FALSE)
+}
+
+read_layer <- function(s, layer, geometry, call) {
+  label <- s$label
+  if (is.null(geometry)) {
+    stop_geoseam("Seam {.code {label}} is a layer, and the data has no geometry to lay it over.", "seam", call)
+  }
+  layer <- layer[!sf::st_is_empty(layer)]
+  dims <- sf::st_dimension(layer)
+  if (length(layer) == 0L) stop_geoseam("Seam {.code {label}} is an empty layer.", "seam", call)
+  if (any(dims == 0L)) {
+    stop_geoseam("Seam {.code {label}} has points in it; a seam needs lines or polygons.", "seam", call)
+  }
+  if (s$as == "auto" && length(unique(dims)) > 1L) {
+    stop_geoseam(
+      c(
+        "Seam {.code {label}} mixes lines and polygons.",
+        "i" = "Use {.code as = \"barrier\"} if both separate the places on either side of them, or split the layer."
+      ),
+      "seam", call
+    )
+  }
+  if (s$as == "areas" && any(dims != 2L)) {
+    stop_geoseam("Seam {.code {label}} has lines in it, and only polygons are areas.", "seam", call)
+  }
+  here <- sf::st_crs(geometry)
+  there <- sf::st_crs(layer)
+  if (is.na(here) != is.na(there)) {
+    stop_geoseam("Seam {.code {label}} and the data must both have a CRS, or neither.", "seam", call)
+  }
+  if (!is.na(here) && here != there) layer <- sf::st_transform(layer, here)
+  layer <- flat(layer)
+  s$from_layer <- TRUE
+  if (s$as == "barrier" || (s$as == "auto" && all(dims == 1L))) {
+    s$layer <- layer
+  } else {
+    s$id <- covering_area(flat(geometry), layer, label, call)
+  }
+  s
+}
+
+# For each place the polygon of the layer that covers most of it, or 0 where there is none.
+covering_area <- function(places, layer, label, call) {
+  known <- !sf::st_is_empty(places)
+  id <- integer(length(places))
+  flat_places <- sf::st_dimension(places) %in% 2L
+  if (!all(flat_places | !known)) places[known] <- sf::st_point_on_surface(places[known])
+  inside <- sf::st_covered_by(places, layer)
+  one <- known & lengths(inside) == 1L
+  id[one] <- unlist(inside[one])
+  rest <- which(known & !one)
+  if (length(rest) == 0L) return(id)
+  if (!all(flat_places | !known)) {
+    first <- vapply(inside[rest], function(v) if (length(v)) v[1] else 0L, 0L)
+    id[rest] <- first
+  } else {
+    overlap <- tryCatch(
+      suppressWarnings(sf::st_intersection(places[rest], layer)),
+      error = function(e) {
+        stop_geoseam(c("Seam {.code {label}} could not be laid over the places.", "i" = "Try {.fn sf::st_make_valid} on both."), "seam", call, parent = e)
+      }
+    )
+    idx <- attr(overlap, "idx")
+    area <- as.double(sf::st_area(overlap))
+    o <- order(idx[, 1], -area)
+    o <- o[area[o] > 0]
+    o <- o[!duplicated(idx[o, 1])]
+    id[rest[idx[o, 1]]] <- idx[o, 2]
+    share <- area[o] / as.double(sf::st_area(places[rest[idx[o, 1]]]))
+    split <- sum(share < 0.9)
+    if (split > 0.1 * length(places)) {
+      cli::cli_inform(
+        c("!" = "Seam {.code {label}}: {split} of {length(places)} places have more than a tenth of their area outside the polygon they were given to."),
+        class = "geoseam_message_straddle"
+      )
+    }
+  }
+  outside <- sum(id == 0L & known)
+  if (outside > 0L && outside < length(places)) {
+    cli::cli_inform(
+      c("i" = "Seam {.code {label}}: {outside} place{?s} {?lies/lie} in none of its polygons, and count as an area of their own."),
+      class = "geoseam_message_outside"
+    )
+  }
+  id
+}
+
+# Which pairs of neighbours each seam separates: a logical matrix, one row per pair, one column per seam.
+mark_pairs <- function(seams, pairs, geometry, call) {
+  count <- length(pairs$from)
+  ways <- NULL
+  marks <- vapply(seams, function(s) {
+    if (!is.null(s$id)) return(s$id[pairs$from] != s$id[pairs$to])
+    if (is.null(ways)) ways <<- segments_between(pairs, geometry, call)
+    crossed(ways, s$layer)
+  }, logical(count))
+  marks <- matrix(marks, nrow = count, dimnames = list(NULL, vapply(seams, function(s) s$label, "")))
+  for (j in which(vapply(seams, function(s) s$from_layer, NA))) {
+    label <- colnames(marks)[j]
+    hit <- sum(marks[, j])
+    if (hit == 0L && count > 0L) {
+      cli::cli_warn("Seam {.code {label}} separates no neighbouring places, so it changes nothing.", class = "geoseam_warning_seam")
+    } else if (hit > count / 2) {
+      cli::cli_warn(
+        c("Seam {.code {label}} separates {hit} of the {count} pairs of neighbours.", "i" = "A seam that is nearly everywhere guides nothing; keep only the main lines."),
+        class = "geoseam_warning_seam"
+      )
+    }
+  }
+  marks
+}
+
+segments_between <- function(pairs, geometry, call) {
+  at <- sf::st_coordinates(suppressWarnings(sf::st_point_on_surface(flat(geometry))))
+  ends <- cbind(at[pairs$from, 1], at[pairs$from, 2], at[pairs$to, 1], at[pairs$to, 2])
+  if (anyNA(ends)) {
+    stop_geoseam("A layer cannot be laid between places with an empty geometry.", "seam", call)
+  }
+  sf::st_sfc(lapply(seq_len(nrow(ends)), function(i) sf::st_linestring(matrix(ends[i, ], 2, byrow = TRUE))))
+}
+
+crossed <- function(ways, layer) {
+  if (length(ways) == 0L) return(logical())
+  layer <- layer[lengths(sf::st_intersects(layer, sf::st_as_sfc(sf::st_bbox(ways)))) > 0L]
+  # The layer comes first because sf builds its index on the first argument, and a river has the most corners.
+  seq_along(ways) %in% unlist(sf::st_intersects(layer, ways))
+}

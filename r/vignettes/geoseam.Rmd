@@ -1,0 +1,123 @@
+---
+title: "Regions in a tidy workflow"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Regions in a tidy workflow}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 3.2,
+  eval = requireNamespace("dplyr", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)
+)
+```
+
+```{r setup, message = FALSE}
+library(sf)
+library(dplyr)
+library(ggplot2)
+library(geoseam)
+
+nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE) |>
+  mutate(
+    sids = 1000 * SID74 / BIR74,
+    nonwhite = NWBIR74 / BIR74,
+    growth = BIR79 / BIR74
+  )
+```
+
+`nc` holds the 100 counties of North Carolina with births and sudden infant deaths from 1974 to 1978. The variables are chosen as in `select()`, and `k` is the number of regions. `effort` is low here to keep the examples quick; leave it at 1 for real work.
+
+```{r}
+set.seed(1)
+
+fit <- nc |>
+  geoseam(c(sids, nonwhite, growth), k = 6, effort = 0.05)
+
+fit
+```
+
+`augment()` returns the counties with a column `.region`, `tidy()` one row per region, and `glance()` one row for the fit.
+
+```{r}
+tidy(fit)
+
+augment(fit) |>
+  ggplot() +
+  geom_sf(aes(fill = .region))
+```
+
+The regions are a factor column like any other. The geometry comes along when they are summed up.
+
+```{r}
+augment(fit) |>
+  group_by(.region) |>
+  summarise(births = sum(BIR74), deaths = sum(SID74))
+```
+
+## Compact regions of a certain size
+
+`compactness` puts a price on borders. At 0.3, cutting one percent more of the borders between neighbours must gain 0.3 points of variance explained. `weight` sets the units of `min_size` and `max_size`, here births. `k` can be a range.
+
+```{r}
+compact <- nc |>
+  geoseam(c(sids, nonwhite, growth),
+    k = c(4, 8), compactness = 0.3,
+    weight = BIR74, min_size = 25000, effort = 0.05
+  )
+
+compact |>
+  augment() |>
+  ggplot() +
+  geom_sf(aes(fill = .region))
+```
+
+`compare_options()` runs the search again without each option, and shows what the option cost.
+
+```{r}
+compare_options(compact)
+```
+
+## Borders along seams
+
+A seam is where borders should preferably run. It can be a column, such as a state or an earlier set of regions, or a layer of polygons or lines. The road below is made up.
+
+```{r}
+road <- st_sfc(
+  st_linestring(rbind(c(-84.3, 35.5), c(-80.8, 35.2), c(-78.6, 35.8), c(-75.9, 36.5))),
+  crs = st_crs(nc)
+)
+
+along <- nc |>
+  geoseam(c(sids, nonwhite, growth),
+    k = 6, compactness = 0.4,
+    seams = seam(road, strength = 2), effort = 0.05
+  )
+
+glance(along)
+
+augment(along) |>
+  ggplot() +
+  geom_sf(aes(fill = .region)) +
+  geom_sf(data = road, linewidth = 1)
+```
+
+With `strength = 1` a border on the seam is free, and above 1 it is rewarded. `never_cross = TRUE` rules out regions that lie on both sides.
+
+## Regions within groups
+
+`geoseam_vec()` is made for `mutate()`, and divides each group by itself.
+
+```{r}
+nc |>
+  mutate(half = if_else(st_coordinates(st_centroid(geometry))[, 1] < -79, "west", "east")) |>
+  group_by(half) |>
+  mutate(region = geoseam_vec(pick(sids, nonwhite), geometry, k = 3, effort = 0.02)) |>
+  count(half, region)
+```
+
+## Before you believe a region
+
+A division always comes out, also from data without regions in it, and a high share of variance explained does not show that the regions are real. Regions made from one measurement are best judged on another one of the same places.

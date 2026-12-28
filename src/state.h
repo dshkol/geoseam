@@ -1,7 +1,7 @@
 // A division of the map into regions that can be changed quickly.
 #pragma once
 #include <unordered_map>
-#include "graph.hpp"
+#include "graph.h"
 
 namespace geoseam {
 namespace detail {

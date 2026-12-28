@@ -1,0 +1,186 @@
+# Six columns and four rows of unit squares; inner points are at .5. Which pairs a seam marks is known.
+map <- function(crs = sf::NA_crs_) squares(4, 6, crs = crs)
+
+marked <- function(data, x, ..., compactness = 0.4) {
+  fit <- quick(data, c(a, b), k = 4, compactness = compactness, seams = seam(!!x, ...))
+  pairs <- fit$problem$pairs
+  list(from = pairs$from, to = pairs$to, on = unname(fit$problem$marks[, 1]))
+}
+expect_between <- function(got, data, west) { # the pairs on the seam join column `west` to the one east of it
+  expect_identical(got$on, data$col[got$from] <= west & data$col[got$to] > west | data$col[got$to] <= west & data$col[got$from] > west)
+}
+
+test_that("a line on the borders marks the pairs on either side", {
+  expect_between(marked(map(), line(c(3, -1), c(3, 5))), map(), 3)
+})
+
+test_that("a line shifted off the borders marks the same pairs", {
+  for (shift in c(-0.4, -0.1, 0.1, 0.4)) {
+    expect_between(marked(map(), line(c(3 + shift, -1), c(3 + shift, 5))), map(), 3)
+  }
+})
+
+test_that("a line through the middle of a column separates the inner points on its two sides", {
+  expect_between(marked(map(), line(c(3.45, -1), c(3.45, 5))), map(), 3) # just west of the inner points of column 4
+  expect_between(marked(map(), line(c(3.55, -1), c(3.55, 5))), map(), 4) # just east of them
+})
+
+test_that("a double line counts once, not as crossed and crossed back", {
+  road <- c(line(c(2.95, -1), c(2.95, 5)), line(c(3.05, -1), c(3.05, 5)))
+  expect_between(marked(map(), road), map(), 3)
+  expect_between(marked(map(), sf::st_union(road)), map(), 3)
+})
+
+test_that("a dead-end line marks only the pairs it passes between", {
+  data <- map()
+  got <- marked(data, line(c(3, 0), c(3, 1.9))) # past rows 1 and 2
+  low <- data$row[got$from] + data$row[got$to] <= 4
+  west <- pmin(data$col[got$from], data$col[got$to]) == 3 & data$col[got$from] != data$col[got$to]
+  expect_identical(got$on, west & low)
+})
+
+test_that("a layer in another CRS is moved to the data's", {
+  data <- map(32617)
+  sf::st_geometry(data) <- sf::st_set_crs(sf::st_geometry(data) * 1000 + c(500000, 4e6), 32617)
+  road <- sf::st_transform(sf::st_set_crs(line(c(3, -1), c(3, 5)) * 1000 + c(500000, 4e6), 32617), 4326)
+  expect_between(marked(data, road), data, 3)
+  areas <- sf::st_make_grid(data, n = c(2, 1)) # breaks at column 3
+  expect_between(marked(data, sf::st_transform(areas, 4326)), data, 3)
+  expect_error(marked(map(), road), "CRS", class = "geoseam_error_seam")
+})
+
+test_that("a wide river drawn as a polygon is an area, or a barrier if asked", {
+  river <- sf::st_sfc(sf::st_polygon(list(rbind(c(2.7, -1), c(3.3, -1), c(3.3, 5), c(2.7, 5), c(2.7, -1)))))
+  expect_between(marked(map(), river, as = "barrier"), map(), 3)
+  data <- map()
+  suppressMessages(got <- marked(data, river)) # columns 3 and 4 lie in it, the others outside
+  wet <- data$col %in% 3:4
+  expect_identical(got$on, wet[got$from] != wet[got$to])
+})
+
+test_that("touching a polygon barrier counts", {
+  pond <- sf::st_sfc(sf::st_polygon(list(rbind(c(3, 0.5), c(3.2, 1), c(2.8, 1), c(3, 0.5))))) # its tip on the way from column 3 to 4
+  data <- map()
+  got <- marked(data, pond, as = "barrier")
+  expect_true(got$on[got$from == 3 & got$to == 4])
+})
+
+test_that("polygons are areas by the largest share, with a word about places astride", {
+  areas <- sf::st_sfc(lapply(c(0, 3.2), function(x) sf::st_polygon(list(rbind(c(x, 0), c(x + 3.2, 0), c(x + 3.2, 4), c(x, 4), c(x, 0))))))
+  expect_message(got <- marked(map(), areas), class = "geoseam_message_straddle")
+  expect_between(got, map(), 3)
+  suppressMessages(expect_message(got <- marked(map(), areas[1]), class = "geoseam_message_outside"))
+  expect_between(got, map(), 4) # it reaches into column 4, which no other polygon covers
+})
+
+test_that("a seam is a column, a vector or something from outside the data", {
+  data <- map()
+  data$side <- ifelse(data$col > 3, "east", "west")
+  expect_between(marked(data, quote(side)), data, 3)
+  expect_between(marked(data, quote(col > 3)), data, 3)
+  outside <- factor(data$side)
+  expect_identical(pairs_marked(quick(data, a, k = 3, compactness = 0.4, seams = seam(outside))), 10L)
+  expect_between(marked(data, quote(.data[["side"]])), data, 3)
+  plain <- sf::st_drop_geometry(data)
+  fit <- geoseam(plain, a, k = 3, nb = lapply(sf::st_intersects(data), as.integer), compactness = 0.4, seams = seam(side), effort = 0.01, seed = 1)
+  expect_identical(pairs_marked(fit), 10L)
+})
+
+test_that("strength draws borders to the seam, and passes 1", {
+  data <- map()
+  data$side <- data$col > 3
+  along <- function(strength) glance(quick(data, c(a, b), k = 5, compactness = 0.8, seams = seam(side, strength = strength)))$along_seams
+  expect_gte(along(3), along(0))
+  hard <- quick(data, c(a, b), k = 4, compactness = 3, seams = seam(side, strength = 4))
+  expect_true(all(tapply(data$side, hard$region, function(v) length(unique(v))) == 1))
+})
+
+test_that("the price of a border is what the documentation says", {
+  data <- map()
+  data$side <- data$col > 3
+  fit <- quick(data, a, k = 3, compactness = 0.5, seams = list(seam(side, strength = 0.5), seam(row > 2, strength = 3), seam(col > 1, never_cross = TRUE)))
+  price <- geoseam:::border_prices(fit$problem)
+  marks <- fit$problem$marks
+  strength <- pmax(0.5 * marks[, 1], 3 * marks[, 2])
+  expect_equal(price, 50 / nrow(marks) * (1 - strength))
+  expect_lt(min(price), 0)
+  expect_named(glance(fit)$seam_pairs[[1]], c("side", "row > 2", "col > 1"))
+  expect_identical(unname(glance(fit)$seam_pairs[[1]]), c(10L, 16L, 10L))
+})
+
+test_that("seams without a price are an error, unless they are never crossed", {
+  expect_error(quick(map(), a, k = 3, seams = seam(row > 2)), "compactness", class = "geoseam_error_seam")
+  expect_no_error(quick(map(), a, k = 3, seams = seam(row > 2, never_cross = TRUE)))
+})
+
+test_that("never_cross holds for columns, lines and polygons", {
+  data <- map()
+  road <- line(c(3.1, -1), c(3.1, 5))
+  river <- sf::st_buffer(road, 0.1)
+  for (s in list(seam(col > 3, never_cross = TRUE), seam(road, never_cross = TRUE), seam(river, never_cross = TRUE, as = "barrier"))) {
+    for (k in list(2, 5, c(1, 6))) {
+      fit <- quick(data, c(a, b), k = k, seams = s)
+      expect_true(all(tapply(data$col > 3, fit$region, function(v) length(unique(v))) == 1))
+      expect_true(connected(fit$region, lapply(sf::st_intersects(data), as.integer)))
+    }
+  }
+})
+
+test_that("never_cross that leaves more areas than regions says so, and names places cut off", {
+  data <- map()
+  expect_error(quick(data, a, k = 3, seams = seam(row, never_cross = TRUE)), "4 separate areas.*3 regions", class = "geoseam_error_areas")
+  corner <- line(c(1, -1), c(1, 1), c(-1, 1))
+  expect_error(quick(data, a, k = 1, seams = seam(corner, never_cross = TRUE)), "row 1 is cut off", class = "geoseam_error_areas")
+  expect_message(fit <- quick(data, a, k = 3, seams = seam(corner, never_cross = TRUE)), "row 1 is cut off", class = "geoseam_message_alone")
+  expect_identical(sum(fit$region == fit$region[1]), 1L)
+  expect_error(quick(data, a, k = 3, min_size = 2, seams = seam(corner, never_cross = TRUE)), class = "geoseam_error_impossible") |> suppressMessages()
+})
+
+test_that("linking islands does not lead across a seam that is never crossed", {
+  data <- map()
+  data <- data[data$col != 3, ]
+  road <- line(c(2.5, -1), c(2.5, 5))
+  suppressMessages({
+    expect_error(quick(data, a, k = 1, islands = "link", seams = seam(road, never_cross = TRUE)), class = "geoseam_error_areas")
+    fit <- quick(data, c(a, b), k = 4, islands = "link", seams = seam(road, never_cross = TRUE))
+  })
+  expect_true(all(tapply(data$col > 3, fit$region, function(v) length(unique(v))) == 1))
+})
+
+test_that("a layer that marks nothing, or most pairs, gives a warning", {
+  expect_warning(quick(map(), a, k = 3, compactness = 0.3, seams = seam(line(c(50, 0), c(50, 9)))), "no neighbouring", class = "geoseam_warning_seam")
+  streets <- do.call(c, c(lapply(1:5, function(x) line(c(x, 0), c(x, 4))), lapply(1:3, function(y) line(c(0, y), c(6, y)))))
+  expect_warning(quick(map(), a, k = 3, compactness = 0.3, seams = seam(streets)), "nearly everywhere", class = "geoseam_warning_seam")
+})
+
+test_that("layers that make no sense are refused", {
+  bad <- function(x, ...) expect_error(quick(map(), a, k = 3, compactness = 0.3, seams = seam(!!x, ...)), class = "geoseam_error_seam")
+  road <- line(c(3, 0), c(3, 4))
+  lake <- sf::st_buffer(road, 0.1)
+  bad(sf::st_sfc(sf::st_point(c(1, 1))))
+  bad(sf::st_sfc(sf::st_point(c(1, 1))), as = "barrier")
+  bad(c(road, lake))
+  bad(road, as = "areas")
+  bad(road[0])
+  bad(quote(col), as = "barrier")
+  bad(1:3)
+  bad(quote(list(1)))
+  expect_between(marked(map(), c(road, lake), as = "barrier"), map(), 3)
+  expect_error(quick(map(), a, k = 3, compactness = 0.3, seams = "col"), class = "geoseam_error_seam")
+  expect_error(seam(col, strength = -1), class = "geoseam_error_input")
+  expect_error(seam(), class = "geoseam_error_seam")
+  expect_error(quick(sf::st_drop_geometry(map()), a, k = 3, compactness = 0.3, seams = seam(road), nb = as.list(c(2:24, 1))), "no geometry", class = "geoseam_error_seam")
+})
+
+test_that("missing values in a seam column are treated as in any other column", {
+  data <- map()
+  data$side <- ifelse(data$col > 3, "east", NA)
+  expect_error(quick(data, a, k = 3, compactness = 0.3, seams = seam(side)), "side", class = "geoseam_error_missing")
+  data$side <- replace(as.character(data$col > 3), 2, NA)
+  expect_identical(which(is.na(quick(data, a, k = 3, compactness = 0.3, seams = seam(side), na = "omit")$region)), 2L)
+})
+
+test_that("seam() prints what it holds", {
+  expect_snapshot(seam(county, strength = 2))
+  expect_snapshot(seam(rivers, never_cross = TRUE))
+})

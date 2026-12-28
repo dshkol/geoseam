@@ -1,6 +1,6 @@
 // Annealing with three kinds of change: exchange, merge and split. See docs/algorithm.md.
 #pragma once
-#include "state.hpp"
+#include "state.h"
 
 namespace geoseam {
 namespace detail {

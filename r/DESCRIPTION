@@ -1,0 +1,42 @@
+Package: geoseam
+Title: Divide a Map into Connected Regions of Similar Places
+Version: 0.3.0
+Authors@R:
+    person("Dmitry", "Shkolnik", , "maintainer@example.com", role = c("aut", "cre", "cph"))
+Description: Groups the places on a map, such as counties or census tracts,
+    into connected regions that are as alike inside as possible. The number of
+    regions can be fixed or a range, regions can be held to limits on size or
+    population, borders can carry a price that makes regions compact, and
+    borders can be drawn towards existing seams such as county lines, rivers
+    or roads. Works on 'sf' objects in 'tidyverse' pipelines. The search is
+    simulated annealing that exchanges places and merges and splits regions,
+    after "ReCom" by DeFord, Duchin and Solomon (2021)
+    <doi:10.1162/99608f92.eb30390f>, with good answers combined.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends:
+    R (>= 4.1.0)
+Imports:
+    cli,
+    generics,
+    Rcpp,
+    rlang (>= 1.0.0),
+    sf (>= 1.0-0),
+    tibble,
+    tidyselect (>= 1.2.0)
+LinkingTo:
+    Rcpp
+Suggests:
+    dplyr (>= 1.1.0),
+    ggplot2,
+    knitr,
+    rmarkdown,
+    sfdep,
+    spdep,
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
+Config/testthat/parallel: true
+VignetteBuilder: knitr
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2

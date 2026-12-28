@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <thread>
-#include "../src/recombine.hpp"
+#include "../src/recombine.h"
 using namespace geoseam;
 using namespace geoseam::detail;
 #define CHECK(c, ...) if (!(c)) { printf("FAILED " __VA_ARGS__); printf("\n"); return 1; }

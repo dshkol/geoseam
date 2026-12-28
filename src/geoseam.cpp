@@ -1,5 +1,5 @@
-#include "geoseam.hpp"
-#include "recombine.hpp"
+#include "geoseam.h"
+#include "recombine.h"
 
 namespace geoseam {
 
