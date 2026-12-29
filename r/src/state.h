@@ -139,9 +139,14 @@ struct State {
         int u = queue[i][head[i]++];
         if (++seen > limit) return false;
         meter->work.visited++;
-        for (int e = P->off[u]; e < P->off[u + 1]; e++) {
-          int t = P->nbr[e];
-          if (t == v || lab[t] != a) continue;
+        int m = P->off[u + 1] - P->off[u], c = 0;
+        if (static_cast<int>(near.size()) < m) near.resize(m);
+        for (const int *t = &P->nbr[P->off[u]], *end = t + m; t < end; t++) {   // no branches: those few that may matter
+          near[c] = *t;
+          c += (lab[*t] == a) & (*t != v) & (mark[*t] != base + i);
+        }
+        for (int j = 0; j < c; j++) {
+          int t = near[j];
           if (mark[t] >= base) {
             int ra = root(i), rb = root(mark[t] - base);
             if (ra != rb) { join[ra] = rb; if (--groups == 1) return true; }
@@ -155,7 +160,7 @@ struct State {
   }
 
  private:   // scratch for canLeave
-  vector<int> mark;
+  vector<int> mark, near;
   int stamp = 0;
   vector<vector<int>> queue;
   vector<size_t> head;
