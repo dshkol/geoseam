@@ -34,7 +34,7 @@ struct Search {
     int batches = 0, since = 0, checkEvery = P.n >= 10000 ? 1 : 8;
     uint64_t sweeps = 0;
     while (true) {
-      for (int i = 0; i < kBatch; i++) exchange(T);
+      exchange(T, kBatch);
       for (credit += kBatch / every; credit >= 1; credit -= 1) {
         if (P.n >= 10000 && meter.now() >= end) break;
         if (rng.next() & 1024) merge(T); else split(T);
@@ -57,10 +57,7 @@ struct Search {
     beta_ = few_ = many_ = 1e9;
     for (int dry = 0; dry < 30 && meter.now() < end;) {
       int kept = 0;
-      for (int i = 0; i < P.n; i++) {
-        if ((i & 511) == 0 && meter.now() >= end) break;
-        kept += exchange(0);
-      }
+      for (int i = 0; i < P.n && meter.now() < end; i += 512) kept += exchange(0, std::min(512, P.n - i));
       dry = kept ? 0 : dry + 1;
     }
     S.recount();
@@ -68,50 +65,64 @@ struct Search {
     beta_ = beta; few_ = few; many_ = many;
   }
 
-  // One place to the region of a random neighbour. True if it was made.
-  bool exchange(double T) {
-    meter.work.proposals++;
-    if (!run_) { at_ = rng.below(P.n); run_ = 8; }   // eight in a row from a random place: neighbours are in the cache
-    run_--;
-    int v = at_;
-    if (++at_ == P.n) at_ = 0;
-    int d0 = P.off[v], deg = P.off[v + 1] - d0, p = P.p;
-    if (!deg) return false;
-    int a = S.lab[v], b = S.lab[P.nbr[d0 + rng.below(deg)]];
-    if (a == b) return false;
-    meter.work.scored++; meter.work.scoredValues += p;
-    double ca = S.cnt[a], cb = S.cnt[b], cv = P.cnt[v];
-    bool last = S.mem[a].size() == 1;
-    if (last && S.k - 1 < fewest()) return false;
-    double newA = S.ss[a] - 2 * S.dot(a, v) + P.xx[v], newB = S.ss[b] + 2 * S.dot(b, v) + P.xx[v];
-    double dF = newB / (cb + cv) - S.ss[b] / cb - S.ss[a] / ca + (last ? 0 : newA / (ca - cv));
-    double dCut = 0, dViol = 0;
-    if (P.hasPrice) for (int e = d0; e < d0 + deg; e++) {
-      int l = S.lab[P.nbr[e]];
-      double c = P.price[e];
-      dCut += l == a ? c : l == b ? -c : 0.0;   // no branches: a processor cannot foresee them
+  // One place to the region of a random neighbour, `count` times. How many were made.
+  int exchange(double T, int count) {
+    const int *off = P.off.data(), *nbr = P.nbr.data(), *lab = S.lab.data();
+    const double *price = P.price.data();
+    const int p = P.p, n = P.n;
+    const bool hasPrice = P.hasPrice, hasLimits = P.hasLimits;
+    Rng g = rng;
+    int at = at_, run = run_, made = 0;
+    uint64_t scored = 0;
+    for (int i = 0; i < count; i++) {
+      if (!run) { at = g.below(n); run = 8; }   // eight in a row from a random place: neighbours are in the cache
+      run--;
+      int v = at;
+      at = at + 1 == n ? 0 : at + 1;
+      int d0 = off[v], d1 = off[v + 1];
+      if (d0 == d1) continue;
+      int a = lab[v], b = lab[nbr[d0 + g.below(d1 - d0)]];
+      if (a == b) continue;
+      scored++;
+      Region &A = S.reg[a], &B = S.reg[b];
+      double cv = P.cnt[v];
+      bool last = A.cnt == cv;   // whole numbers
+      if (last && S.k - 1 < fewest()) continue;
+      const double *xv = P.row(v);
+      double *sa = S.sum(a), *sb = S.sum(b);
+      double ta = 0, tb = 0;
+      for (int c = 0; c < p; c++) { ta += sa[c] * xv[c]; tb += sb[c] * xv[c]; }
+      double newA = A.ss - 2 * ta + P.xx[v], newB = B.ss + 2 * tb + P.xx[v];
+      double partA = last ? 0 : newA / (A.cnt - cv), partB = newB / (B.cnt + cv);
+      double dF = partB - B.part - A.part + partA;
+      double dCut = 0, dViol = 0;
+      if (hasPrice) for (int e = d0; e < d1; e++) {
+        int l = lab[nbr[e]];
+        double c = price[e];
+        dCut += l == a ? c : l == b ? -c : 0.0;   // no branches: a processor cannot foresee them
+      }
+      double d = -dF + dCut;
+      if (hasLimits) {
+        dViol = (last ? 0 : S.outside(A.wt - P.w[v])) + S.outside(B.wt + P.w[v]) - S.outside(A.wt) - S.outside(B.wt);
+        d += beta_ * dViol;
+      }
+      if (last) d += countPrice(S.k - 1) - countPrice(S.k);
+      if (d > 0) {
+        if (T <= 0) continue;
+        double z = d / T;
+        if (z > 30 || g.u() >= std::exp(-z)) continue;
+      } else if (T <= 0 && d > -1e-11) continue;
+      if (!last && !S.canLeave(v)) continue;
+      for (int c = 0; c < p; c++) { sa[c] -= xv[c]; sb[c] += xv[c]; }
+      A = {A.cnt - cv, A.wt - P.w[v], newA, partA}; B = {B.cnt + cv, B.wt + P.w[v], newB, partB};
+      S.F += dF; S.cut += dCut; S.viol = std::max(0.0, S.viol + dViol);
+      S.setRegion(v, b);
+      if (last) { S.freeSlots.push_back(a); S.k--; }
+      made++;
     }
-    double d = -dF + dCut;
-    if (P.hasLimits) {
-      dViol = (last ? 0 : S.outside(S.wt[a] - P.w[v])) + S.outside(S.wt[b] + P.w[v]) - S.outside(S.wt[a]) - S.outside(S.wt[b]);
-      d += beta_ * dViol;
-    }
-    if (last) d += countPrice(S.k - 1) - countPrice(S.k);
-    if (d > 0) {
-      if (T <= 0) return false;
-      double z = d / T;
-      if (z > 30 || rng.u() >= std::exp(-z)) return false;
-    } else if (T <= 0 && d > -1e-11) return false;
-    if (!last && !S.canLeave(v)) return false;
-    const double* xv = P.row(v);
-    double *sa = S.sum(a), *sb = S.sum(b);
-    for (int c = 0; c < p; c++) { sa[c] -= xv[c]; sb[c] += xv[c]; }
-    S.ss[a] = newA; S.ss[b] = newB; S.cnt[a] = ca - cv; S.cnt[b] = cb + cv; S.wt[a] -= P.w[v]; S.wt[b] += P.w[v];
-    S.F += dF; S.cut += dCut; S.viol = std::max(0.0, S.viol + dViol);
-    S.setRegion(v, b);
-    if (last) { S.freeSlots.push_back(a); S.k--; }
-    meter.work.kept++;
-    return true;
+    rng = g; at_ = at; run_ = run;
+    meter.work.proposals += count; meter.work.scored += scored; meter.work.scoredValues += scored * p; meter.work.kept += made;
+    return made;
   }
 
   // Two neighbouring regions into one.
@@ -127,8 +138,8 @@ struct Search {
     if (r < 0) return;
     double together = 0;
     for (int c = 0; c < P.p; c++) { double t = S.sum(r)[c] + S.sum(q)[c]; together += t * t; }
-    double dF = together / (S.cnt[r] + S.cnt[q]) - S.ss[r] / S.cnt[r] - S.ss[q] / S.cnt[q], dCut = -between(r, q);
-    double dViol = P.hasLimits ? S.outside(S.wt[r] + S.wt[q]) - S.outside(S.wt[r]) - S.outside(S.wt[q]) : 0;
+    double dF = together / (S.reg[r].cnt + S.reg[q].cnt) - S.reg[r].part - S.reg[q].part, dCut = -between(r, q);
+    double dViol = P.hasLimits ? S.outside(S.reg[r].wt + S.reg[q].wt) - S.outside(S.reg[r].wt) - S.outside(S.reg[q].wt) : 0;
     if (!accept(-dF + dCut + beta_ * dViol + countPrice(S.k - 1) - countPrice(S.k), T)) return;
     if (S.mem[r].size() < S.mem[q].size()) std::swap(r, q);
     while (!S.mem[q].empty()) S.setRegion(S.mem[q].back(), r);
@@ -165,7 +176,7 @@ struct Search {
       }
     }
     const double* sr = S.sum(r);
-    double whole = S.ss[r] / S.cnt[r], wasOutside = P.hasLimits ? S.outside(S.wt[r]) : 0;
+    double whole = S.reg[r].part, wasOutside = P.hasLimits ? S.outside(S.reg[r].wt) : 0;
     double bestD = 1e300, bestF = 0, bestCut = 0, bestViol = 0;
     int best = -1;
     for (int t = m - 1; t > 0; t--) {
@@ -173,8 +184,8 @@ struct Search {
       double a2 = 0, b2 = 0, *y = &below_[static_cast<size_t>(i) * p], *up = &below_[static_cast<size_t>(q) * p];
       for (int c = 0; c < p; c++) { double z = sr[c] - y[c]; a2 += y[c] * y[c]; b2 += z * z; up[c] += y[c]; }
       weight_[q] += weight_[i]; count_[q] += count_[i]; border_[q] += border_[i];
-      double dF = a2 / count_[i] + b2 / (S.cnt[r] - count_[i]) - whole;
-      double dViol = P.hasLimits ? S.outside(weight_[i]) + S.outside(S.wt[r] - weight_[i]) - wasOutside : 0;
+      double dF = a2 / count_[i] + b2 / (S.reg[r].cnt - count_[i]) - whole;
+      double dViol = P.hasLimits ? S.outside(weight_[i]) + S.outside(S.reg[r].wt - weight_[i]) - wasOutside : 0;
       double d = -dF + border_[i] + beta_ * dViol;
       if (d < bestD) { bestD = d; best = i; bestF = dF; bestCut = border_[i]; bestViol = dViol; }
     }

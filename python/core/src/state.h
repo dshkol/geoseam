@@ -16,6 +16,8 @@ inline int lowestBit(uint64_t v) {   // v is not 0
 #endif
 }
 
+struct Region { double cnt = 0, wt = 0, ss = 0, part = 0; };   // places, weight, |sum of x|^2, and that over places
+
 struct State {
   static const int kLimit = 40;   // places visited before the connectivity search gives up
   static const int kFan = 256;    // neighbours in the region it starts from at most
@@ -24,7 +26,8 @@ struct State {
   Meter* meter = nullptr;
   vector<int> lab, pos;
   vector<vector<int>> mem;         // members of each region; an empty one is a free slot
-  vector<double> cnt, wt, s, ss;   // per region: places, weight, sum of x, |sum|^2
+  vector<Region> reg;
+  vector<double> s;                // sum of x in each region
   vector<int> freeSlots;
   int k = 0;
   double F = 0, cut = 0, viol = 0;
@@ -40,7 +43,7 @@ struct State {
   double cost() const { return P->base - F + cut; }
   bool weightsOk() const {
     if (!P->hasLimits) return true;
-    for (size_t r = 0; r < mem.size(); r++) if (!mem[r].empty() && (wt[r] < P->lo || wt[r] > P->hi)) return false;
+    for (size_t r = 0; r < mem.size(); r++) if (!mem[r].empty() && (reg[r].wt < P->lo || reg[r].wt > P->hi)) return false;
     return true;
   }
   bool feasible() const { return k >= P->kmin && k <= P->kmax && weightsOk(); }
@@ -54,7 +57,7 @@ struct State {
     k = static_cast<int>(id.size());
     mem.assign(k, {}); freeSlots.clear();
     for (int v = 0; v < n; v++) { pos[v] = static_cast<int>(mem[lab[v]].size()); mem[lab[v]].push_back(v); }
-    cnt.assign(k, 0); wt.assign(k, 0); s.assign(static_cast<size_t>(k) * graph.p, 0); ss.assign(k, 0);
+    reg.assign(k, {}); s.assign(static_cast<size_t>(k) * graph.p, 0);
     mark.clear(); stamp = 0;
     meter->work.scanned += 4 * static_cast<uint64_t>(n);
     recount();
@@ -63,22 +66,23 @@ struct State {
     int p = P->p;
     double* sr = sum(r);
     std::fill(sr, sr + p, 0.0);
-    cnt[r] = wt[r] = 0;
+    Region R;
     for (int v : mem[r]) {
-      cnt[r] += P->cnt[v]; wt[r] += P->w[v];
+      R.cnt += P->cnt[v]; R.wt += P->w[v];
       const double* xv = P->row(v);
       for (int c = 0; c < p; c++) sr[c] += xv[c];
     }
-    ss[r] = 0;
-    for (int c = 0; c < p; c++) ss[r] += sr[c] * sr[c];
+    for (int c = 0; c < p; c++) R.ss += sr[c] * sr[c];
+    R.part = R.ss / R.cnt;
+    reg[r] = R;
     meter->work.scanned += mem[r].size();
   }
   void recount() {   // everything from the labels, so that rounding cannot build up
     F = cut = viol = 0;
     for (size_t r = 0; r < mem.size(); r++) if (!mem[r].empty()) {
       sumRegion(static_cast<int>(r));
-      F += ss[r] / cnt[r];
-      if (P->hasLimits) viol += outside(wt[r]);
+      F += reg[r].part;
+      if (P->hasLimits) viol += outside(reg[r].wt);
     }
     if (!P->hasPrice) return;
     for (int v = 0; v < P->n; v++) for (int e = P->off[v]; e < P->off[v + 1]; e++) if (lab[P->nbr[e]] != lab[v]) cut += P->price[e];
@@ -87,7 +91,7 @@ struct State {
   }
   int newSlot() {
     if (!freeSlots.empty()) { int r = freeSlots.back(); freeSlots.pop_back(); return r; }
-    mem.emplace_back(); cnt.push_back(0); wt.push_back(0); s.resize(s.size() + P->p, 0.0); ss.push_back(0);
+    mem.emplace_back(); reg.emplace_back(); s.resize(s.size() + P->p, 0.0);
     return static_cast<int>(mem.size()) - 1;
   }
   void setRegion(int v, int b) {   // membership only
@@ -95,12 +99,6 @@ struct State {
     int q = pos[v], last = A.back();
     A[q] = last; pos[last] = q; A.pop_back();
     pos[v] = static_cast<int>(mem[b].size()); mem[b].push_back(v); lab[v] = b;
-  }
-  double dot(int r, int v) const {
-    const double *a = sum(r), *b = P->row(v);
-    double t = 0;
-    for (int c = 0; c < P->p; c++) t += a[c] * b[c];
-    return t;
   }
 
   // Is region lab[v] still connected without v? A yes is certain. After `limit` places the search gives
