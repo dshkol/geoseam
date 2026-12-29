@@ -71,7 +71,7 @@ struct Search {
     const double *price = P.price.data();
     const int p = P.p, n = P.n;
     const bool hasPrice = P.hasPrice, hasLimits = P.hasLimits;
-    const double perT = 1 / T;
+    const double perT = T > 0 ? 1 / T : 0;
     Rng g = rng;
     int at = at_, run = run_, made = 0;
     uint64_t scored = 0;
@@ -161,30 +161,29 @@ struct Search {
     int m = static_cast<int>(M.size());
     if (m < 2) return;
     meter.work.tree += m; meter.work.treeValues += static_cast<uint64_t>(m) * p;
-    growTree(r, m);
+    growTree(M);
 
     // what lies below each edge of the tree: sum of x, weight, places, and price of the borders a cut there makes
-    below_.assign(static_cast<size_t>(m) * p, 0); weight_.assign(m, 0); count_.assign(m, 0); border_.assign(m, 0);
+    below_.resize(static_cast<size_t>(m) * p); weight_.resize(m); count_.resize(m); border_.assign(m, 0);
     for (int i = 0; i < m; i++) {
-      int v = M[i];
+      int v = order_[i];
       std::copy_n(P.row(v), p, &below_[static_cast<size_t>(i) * p]);
       weight_[i] = P.w[v]; count_[i] = P.cnt[v];
-      if (P.hasPrice) for (int e = P.off[v]; e < P.off[v + 1]; e++) {
-        int u = P.nbr[e];
-        if (S.lab[u] != r) continue;
-        border_[i] += P.price[e];
-        if (u < v) continue;
-        int a = i, b = local_[u];   // from where its two ends meet upwards, this pair lies wholly below
-        while (a != b) { if (depth_[a] < depth_[b]) std::swap(a, b); a = parent_[a]; }
-        border_[a] -= 2 * P.price[e];
-      }
+    }
+    if (P.hasPrice) for (int v : M) for (int e = P.off[v]; e < P.off[v + 1]; e++) {
+      int u = P.nbr[e], a = rank_[v];
+      if (S.lab[u] != r) continue;
+      border_[a] += P.price[e];
+      if (u < v) continue;
+      for (int b = rank_[u]; a != b;) { int far = std::max(a, b); a = std::min(a, b); b = parent_[far]; }
+      border_[a] -= 2 * P.price[e];   // from where its two ends meet upwards, this pair lies wholly below
     }
     const double* sr = S.sum(r);
     double whole = S.reg[r].part, wasOutside = P.hasLimits ? S.outside(S.reg[r].wt) : 0;
     double bestD = 1e300, bestF = 0, bestCut = 0, bestViol = 0;
     int best = -1;
-    for (int t = m - 1; t > 0; t--) {
-      int i = order_[t], q = parent_[i];
+    for (int i = m - 1; i > 0; i--) {
+      int q = parent_[i];
       double a2 = 0, b2 = 0, *y = &below_[static_cast<size_t>(i) * p], *up = &below_[static_cast<size_t>(q) * p];
       for (int c = 0; c < p; c++) { double z = sr[c] - y[c]; a2 += y[c] * y[c]; b2 += z * z; up[c] += y[c]; }
       weight_[q] += weight_[i]; count_[q] += count_[i]; border_[q] += border_[i];
@@ -198,9 +197,9 @@ struct Search {
     if (!accept(bestD + countPrice(S.k + 1) - countPrice(S.k), T)) return;
     side_.assign(m, 0); side_[best] = 1;
     vector<int> moving;
-    for (int i : order_) {
-      if (parent_[i] >= 0 && side_[parent_[i]]) side_[i] = 1;
-      if (side_[i]) moving.push_back(M[i]);
+    for (int i = best; i < m; i++) {
+      if (i > best) side_[i] = side_[parent_[i]];
+      if (side_[i]) moving.push_back(order_[i]);
     }
     int q = S.newSlot();   // M is not valid beyond this line
     for (int v : moving) S.setRegion(v, q);
@@ -213,9 +212,11 @@ struct Search {
   double few_ = 0, many_ = 0;    // prices of too few and too many regions; they may go below zero
   double gain_ = 0;              // what a split has lately been worth: the scale the prices move on
   int at_ = 0, run_ = 0;
-  vector<int> order_, parent_, local_, from_, depth_;   // the tree of the last split, by position in the region
-  vector<double> below_, weight_, count_, border_, key_;
-  vector<char> side_, in_;
+  vector<int> order_, parent_;   // the tree of the last split: its places, each after its parent, and where in this order the parent is
+  vector<int> rank_, from_;      // by place: where it is in the order, and where the parent it would have now is
+  vector<double> below_, weight_, count_, border_;
+  vector<double> key_;           // by place: of its best link to the tree so far; below 0 in the tree and outside the region
+  vector<char> side_;
   vector<std::pair<double, int>> heap_;
 
   int fewest() const { return std::max(1, P.kmin - 1); }
@@ -240,36 +241,28 @@ struct Search {
     few_ += step * ((S.k < P.kmin ? 1.0 : 0.0) - kStray);
     many_ += step * ((S.k > P.kmax ? 1.0 : 0.0) - kStray);
   }
-  void growTree(int r, int m) {
-    const vector<int>& M = S.mem[r];
-    if (local_.empty()) local_.assign(P.n, -1);
-    for (int i = 0; i < m; i++) local_[M[i]] = i;
-    order_.clear(); heap_.clear();
-    parent_.assign(m, -1); in_.assign(m, 0); from_.assign(m, -1); depth_.assign(m, 0); key_.assign(m, 1e300);
+  void growTree(const vector<int>& M) {
+    if (key_.empty()) { key_.assign(P.n, -1); rank_.assign(P.n, 0); from_.assign(P.n, 0); }
+    for (int v : M) key_[v] = 1e300;
+    order_.clear(); parent_.clear(); heap_.clear();
     auto later = [](const std::pair<double, int>& a, const std::pair<double, int>& b) { return a.first > b.first; };
-    int root = rng.below(m);
-    heap_.push_back({0, root}); key_[root] = 0;
+    int root = M[rng.below(static_cast<int>(M.size()))];
+    from_[root] = -1;
+    heap_.push_back({0, root});
     while (!heap_.empty()) {
       std::pop_heap(heap_.begin(), heap_.end(), later);
-      int i = heap_.back().second;
+      int v = heap_.back().second;
       heap_.pop_back();
-      if (in_[i]) continue;
-      in_[i] = 1; parent_[i] = from_[i];
-      if (from_[i] >= 0) depth_[i] = depth_[from_[i]] + 1;
-      order_.push_back(i);
+      if (key_[v] < 0) continue;
+      key_[v] = -1;
+      int at = rank_[v] = static_cast<int>(order_.size());
+      order_.push_back(v); parent_.push_back(from_[v]);
       if ((order_.size() & 4095) == 0) meter.poll();
-      int v = M[i];
-      const double* xv = P.row(v);
       for (int e = P.off[v]; e < P.off[v + 1]; e++) {
         int u = P.nbr[e];
-        if (S.lab[u] != r) continue;
-        int j = local_[u];
-        if (in_[j]) continue;
-        const double* xu = P.row(u);
-        double d = 1e-9;
-        for (int c = 0; c < P.p; c++) { double t = xv[c] / P.cnt[v] - xu[c] / P.cnt[u]; d += t * t; }
-        d *= rng.u();
-        if (d < key_[j]) { key_[j] = d; from_[j] = i; heap_.push_back({d, j}); std::push_heap(heap_.begin(), heap_.end(), later); }
+        if (key_[u] < 0) continue;
+        double d = P.apart[e] * rng.u();
+        if (d < key_[u]) { key_[u] = d; from_[u] = at; heap_.push_back({d, u}); std::push_heap(heap_.begin(), heap_.end(), later); }
       }
     }
   }
