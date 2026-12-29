@@ -32,7 +32,7 @@ def rgeoda(method):
     return run
 
 
-METHODS = {"geoseam": lambda X, e, k, s, seed: geoseam.regions(X, e, k, seconds=s, seed=seed), "ward": ward, "redcap-azp": rgeoda("redcap-azp"), "skater": rgeoda("skater")}
+METHODS = {"geoseam": lambda X, e, k, s, seed: geoseam.regions(X, e, k, compactness=0, seconds=s, seed=seed), "ward": ward, "redcap-azp": rgeoda("redcap-azp"), "skater": rgeoda("skater")}
 
 
 def main():
@@ -45,7 +45,7 @@ def main():
     def one(q):
         m, k, w, s = q; X = [np.array(h["x"]) for h in M[m]]; e = np.array(M[m][0]["edges"]); t = time.time()
         try: g = METHODS[s](X[w], e, k, 5 + 5 * M[m][0]["n"] / 1000, a.seed)
-        except (RuntimeError, subprocess.SubprocessError) as err: return dict(map=m, k=k, made_from=w, method=s, problem=f"{type(err).__name__}")
+        except (geoseam.NoDivision, subprocess.SubprocessError) as err: return dict(map=m, k=k, made_from=w, method=s, problem=f"{type(err).__name__}")
         bad = geoseam.check(e, g, k)
         return dict(map=m, k=k, made_from=w, method=s, problem="; ".join(bad), used=geoseam.cost(X[w], g), second=geoseam.cost(X[1 - w], g), seconds=round(time.time() - t, 1))
     out = ROOT / "benchmark/out"; out.mkdir(exist_ok=True)

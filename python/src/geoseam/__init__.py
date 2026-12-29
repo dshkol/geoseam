@@ -1,0 +1,28 @@
+"""geoSEAM: divide a map into connected regions of similar places.
+
+import geoseam
+from geoseam import seam
+
+fit = geoseam.geoseam(tracts, ["income", "rent"], k=8, seams=seam("county", strength=2))
+tracts["region"] = fit.labels
+"""
+
+from ._arrays import check, cost
+from ._checks import GeoseamError, GeoseamWarning, NoDivision
+from ._fit import Fit, geoseam, regions
+from ._seams import Seam, seam
+from ._version import __version__
+
+__all__ = [
+    "Fit",
+    "GeoseamError",
+    "GeoseamWarning",
+    "NoDivision",
+    "Seam",
+    "__version__",
+    "check",
+    "cost",
+    "geoseam",
+    "regions",
+    "seam",
+]

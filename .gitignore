@@ -4,7 +4,6 @@ dist/
 *.egg-info/
 __pycache__/
 .pytest_cache/
-python/geoseam/geoseam-solver
 core/cli/geoseam
 .DS_Store
 study/maps/raw/
@@ -12,9 +11,10 @@ study/maps/built/
 study/benchmark/out/
 *.o
 *.so
+*.pyd
+.ruff_cache/
 *.Rcheck/
 r/inst/doc/
 r/doc/
 r/Meta/
 geoseam_*.tar.gz
-python/core/cli/geoseam

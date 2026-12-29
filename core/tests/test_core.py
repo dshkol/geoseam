@@ -27,5 +27,5 @@ def test_both_packages_hold_the_same_core():
 
 def test_both_packages_have_the_same_version():
     r = re.search(r"^Version: (\S+)", (ROOT / "r/DESCRIPTION").read_text(), re.M)[1]
-    python = re.search(r'"(.+)"', (ROOT / "python/geoseam/_version.py").read_text())[1]
+    python = re.search(r'"(.+)"', (ROOT / "python/src/geoseam/_version.py").read_text())[1]
     assert r == python

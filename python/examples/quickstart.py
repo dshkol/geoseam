@@ -1,11 +1,33 @@
-"""A 30 x 30 grid of places with two gradually changing values, divided into 12 regions."""
-import numpy as np, geoseam
+"""A 30 x 30 map of places with two gradually changing values, divided into 12 regions."""
 
-r = np.random.default_rng(1); s = 30; g = np.arange(s * s).reshape(s, s)
-neighbours = np.vstack([np.c_[g[:, :-1].ravel(), g[:, 1:].ravel()], np.c_[g[:-1].ravel(), g[1:].ravel()]])
-true = np.c_[np.sin(g.ravel() // s / 5), np.cos(g.ravel() % s / 6)]
-first, second = (true + r.normal(size=true.shape) * .3 for _ in range(2))          # the same places, measured twice
+import geopandas as gpd
+import numpy as np
+import shapely
 
-labels = geoseam.regions(first, neighbours, k=12, seconds=3)
-print("regions:", len(set(labels)), " problems:", geoseam.check(neighbours, labels, k=12))
-print(f"variation left inside regions: {geoseam.cost(first, labels):.1f}% on the data used, {geoseam.cost(second, labels):.1f}% on the second measurement")
+import geoseam
+from geoseam import seam
+
+r = np.random.default_rng(1)
+row, col = (v.ravel() for v in np.indices((30, 30)))
+income, rent = np.sin(row / 5), np.cos(col / 6)
+places = gpd.GeoDataFrame(
+    {
+        "income": income + r.normal(size=900) * 0.3,
+        "rent": rent + r.normal(size=900) * 0.3,
+        "county": np.where(col < 14, "west", "east"),
+    },
+    geometry=shapely.box(col, row, col + 1, row + 1),
+)
+river = gpd.GeoSeries([shapely.LineString([(0, 12), (12, 16), (30, 18)])])
+
+fit = geoseam.geoseam(places, ["income", "rent"], k=12, seams=[seam("county"), seam(river, name="river")], seed=1)
+print(fit)
+print()
+print(fit.regions.drop(columns="geometry").round(2))
+
+# The same places, measured a second time.
+again = np.column_stack([income, rent]) + r.normal(size=(900, 2)) * 0.3
+print(
+    f"\nVariation left inside regions: {100 - fit.summary['variance_explained'][0]:.1f}% on the data used, "
+    f"{geoseam.cost(again, fit.labels):.1f}% on a second measurement"
+)
