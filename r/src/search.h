@@ -71,6 +71,7 @@ struct Search {
     const double *price = P.price.data();
     const int p = P.p, n = P.n;
     const bool hasPrice = P.hasPrice, hasLimits = P.hasLimits;
+    const double perT = 1 / T;
     Rng g = rng;
     int at = at_, run = run_, made = 0;
     uint64_t scored = 0;
@@ -110,7 +111,10 @@ struct Search {
       if (d > 0) {
         if (T <= 0) continue;
         double z = d / T;
-        if (z > 30 || g.u() >= std::exp(-z)) continue;
+        if (z > 30) continue;
+        double u = g.u(), y = d * perT;
+        if (u * (1 + y * (1 + 0.5 * y)) > 1 + 1e-9) continue;   // sooner known, and enough: exp(-z) < 1 / (1 + z + z^2 / 2)
+        if (u >= std::exp(-z)) continue;
       } else if (T <= 0 && d > -1e-11) continue;
       if (!last && !S.canLeave(v)) continue;
       for (int c = 0; c < p; c++) { sa[c] -= xv[c]; sb[c] += xv[c]; }
