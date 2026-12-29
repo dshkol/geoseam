@@ -1,25 +1,77 @@
 # geoseam for Python
 
-Divides places on a map into connected regions that are as alike inside as possible.
+Divides a map into connected regions of similar places, for people who work in GeoPandas. The same solver and the same options as the R package.
+
+```sh
+pip install ./python          # from a copy of the repository; needs a C++ compiler
+```
+
+It needs Python 3.12, NumPy 2.0, pandas 2.2.2, GeoPandas 1.0 and Shapely 2.0.5, or later. `fit.plot()` also needs matplotlib.
 
 ```python
 import geoseam
+from geoseam import seam
 
-labels = geoseam.regions(X, neighbours, k=12)
-geoseam.cost(X, labels)         # variation left inside regions, % of all there is
-geoseam.cost(X_again, labels)   # the same regions, judged on a second measurement of the same places
+fit = geoseam.geoseam(
+    tracts, ["income", "rent"], k=8, min_size=20,
+    seams=[seam("county", strength=2), seam(rivers)], seed=1,
+)
+
+tracts["region"] = fit.labels    # a categorical Series on the index of tracts
+fit.regions                      # GeoDataFrame with one row per region
+fit.summary                      # DataFrame with one row for the fit
+fit.seams                        # DataFrame with one row per seam
+fit.compare_options()            # what each option costs
+fit.plot()
 ```
 
-`X` has one row per place and one column per variable. `neighbours` can be pairs of row numbers, a square matrix, a libpysal `W`, a dict keyed by row number, or a list of each row's neighbours. Columns are given equal spread unless you pass `standardize=False`. Square arrays and square nested lists are treated as adjacency matrices (including 2 by 2). For a plain list of exactly *n* edge pairs pass a two-column NumPy array; for a 2-regular neighbour list pass a dict. Masked arrays, non-finite values, and DataFrames are rejected. Inputs are checked, and so are the region count, connections and weight limits of the answer.
+[examples/quickstart.py](examples/quickstart.py) runs as it is. `help(geoseam.geoseam)` and `help(geoseam.seam)` have every option.
 
-With a minimum population, and somewhere between 8 and 15 regions:
+## What the options do
+
+- **`compactness`** is the price of borders. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps.
+- **`seams`** draw borders towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. With `never_cross=True` no region lies on both sides.
+- **`min_size`** and **`max_size`** count places, or the units of `weight`, such as people.
+- **`nb`** gives the neighbours, if they are not those that touch: a libpysal `Graph` or `W`, a dict, a list with the neighbours of each place, pairs of positions, a square array or a SciPy sparse matrix. Names are matched to the index of the data.
+- **`islands="link"`** joins separate pieces of the map to the nearest place, and **`na="omit"`** leaves out places with missing values.
+
+The search stops after a fixed amount of work, so the same `seed` gives the same regions on the same installation. `effort=1` takes 1 to 2 seconds for 100 places and 10 for 1,000; lower it while exploring. Without a seed a new one is drawn, and `fit.seed` has it.
+
+What is wrong with the data is a `GeoseamError`, which is a `ValueError`. If no division meets the conditions, or none was found, it is a `NoDivision`. What was done with places in passing, such as links to islands, is a `GeoseamWarning`.
+
+## Regions within groups
+
+Make a fit for each group, and put the results together:
 
 ```python
-labels = geoseam.regions(X, neighbours, k=(8, 15), weights=population, lower=50_000)
+import pandas as pd
+
+fits = {county: geoseam.geoseam(part, ["income", "rent"], k=3, seed=1) for county, part in tracts.groupby("county")}
+
+tracts["region"] = pd.concat([county + " " + fit.labels.astype(str) for county, fit in fits.items()])
+regions = pd.concat({county: fit.regions for county, fit in fits.items()}, names=["county"])
 ```
 
-[examples/quickstart.py](examples/quickstart.py) runs as it is.
+The index of `tracts` must not have repeats, because the regions go back by it.
 
-## Not here yet
+## Without a map
 
-Compactness, seams and repeatable answers (`effort`) are in the C++ core and in the R package, but not in this one, which still runs the solver as a separate program. The next step is to call the core directly.
+```python
+labels = geoseam.regions(X, nb, k=12)     # NumPy array, regions from 0
+geoseam.cost(X, labels)                   # variation left inside regions, % of all there is
+geoseam.cost(X_again, labels)             # the same regions, judged on a second measurement of the same places
+geoseam.check(nb, labels, k=12)           # what is wrong with a set of regions; empty if nothing
+```
+
+`X` has one row per place and one column per variable. `regions()` takes the options of `geoseam()` that need no shapes.
+
+## The same answers as R
+
+The same data, options and seed give the same regions as the R package on the same machine. The exception is `border="length"` in longitude and latitude: lengths are measured on the ellipsoid here and on the sphere in R.
+
+## Tests
+
+```sh
+pip install --group python/pyproject.toml:test      # pip 25.1 or later
+python -m pytest python/tests
+```

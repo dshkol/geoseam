@@ -4,7 +4,7 @@ Divides places on a map into connected regions that are as alike inside as possi
 
 The name is the search: **s**plit, **e**xchange, **a**nneal, **m**erge.
 
-There is one solver, in C++, and two packages called `geoseam` that hold it: one for [R](r) and one for [Python](python). Both need a C++14 compiler to install. The R package is checked on macOS, Linux and Windows, the Python package on macOS and Linux; it does not work on Windows yet.
+There is one solver, in C++, and two packages called `geoseam` that hold it: one for [R](r) and one for [Python](python). Both need a C++ compiler to install, and give the same regions for the same data, options and seed on the same machine. The R package is checked on macOS, Linux and Windows. The Python package is checked on macOS; its checks on Linux and Windows are set up and have not run yet.
 
 ```sh
 git clone https://github.com/dshkol/geoseam
@@ -32,13 +32,11 @@ tidy(fit)       # one row per region
 glance(fit)     # one row for the fit, with how much of each seam is used
 ```
 
-`seam()` draws the borders of the regions towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. The [vignette](r/vignettes/geoseam.Rmd) has more. In R the search stops after a fixed amount of work, so the same seed gives the same answer.
-
-Asked only for places that are alike, the search winds borders around single places to gain a sliver of similarity. So in R each border has a price, `compactness`. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps; `compare_options(fit)` shows what the price costs. Python has no price on borders.
+The [vignette](r/vignettes/geoseam.Rmd) has more.
 
 ## Python
 
-For arrays and neighbour lists. It has the regions and the limits on their size, but not yet compactness, seams or repeatable answers. Needs zlib and Python 3.10 or later:
+For GeoPandas. Needs Python 3.12, GeoPandas 1.0 and what comes with it, or later:
 
 ```sh
 pip install ./python
@@ -46,18 +44,27 @@ pip install ./python
 
 ```python
 import geoseam
+from geoseam import seam
 
-labels = geoseam.regions(X, neighbours, k=12)
-geoseam.cost(X, labels)         # variation left inside regions, % of all there is
+fit = geoseam.geoseam(tracts, ["income", "rent"], k=8, seams=[seam("county", strength=2), seam(rivers)])
+
+tracts["region"] = fit.labels    # a Series on the index of tracts
+fit.regions                      # one row per region
+fit.summary                      # one row for the fit
+fit.seams                        # how much of each seam is used
 ```
 
-More in [python/](python/README.md).
+`geoseam.regions(X, nb, k=12)` does the same for arrays without a map. More in [python/](python/README.md).
+
+## Seams and the price of borders
+
+`seam()` draws the borders of the regions towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads.
+
+Asked only for places that are alike, the search winds borders around single places to gain a sliver of similarity. So each border has a price, `compactness`. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps; `compare_options(fit)` in R and `fit.compare_options()` in Python show what the price costs.
 
 ## How long it searches
 
-In Python, the search stops by the clock, after 5 seconds plus 5 for every 1,000 places unless you set `seconds`. The same seed can therefore give a slightly different answer each time.
-
-In R, `effort = 1` is the same amount of search from 500 places on, and less for smaller maps: 1 to 2 seconds for 100 places.
+The search stops after a fixed amount of work, so the same seed gives the same answer. `effort = 1` takes about 1 to 2 seconds for 100 places on a recent laptop, 8 for 500 and 10 for 1,000, and 5 more for every further 1,000. With `seconds` it stops by the clock instead, and the same seed can give a slightly different answer each time.
 
 ## How it searches
 
@@ -73,7 +80,7 @@ The full description, meant to be enough to rebuild it from, is in [docs/algorit
 
 ## Results of v0.1.0
 
-Everything in this section was measured on the frozen tag `v0.1.0` and has not been measured again since. The solver on this branch differs from it: confirmed faults are fixed, answers are combined by overlaying them only (the pool of all regions seen, and the exact cover made from it, are gone), and the search can be given an amount of work instead of a time. The R package and seams were not part of the test, and borders had no price, so the table does not show what the R default of `compactness = 0.4` gives.
+Everything in this section was measured on the frozen tag `v0.1.0` and has not been measured again since. The solver on this branch differs from it: confirmed faults are fixed, answers are combined by overlaying them only (the pool of all regions seen, and the exact cover made from it, are gone), and the search can be given an amount of work instead of a time. Seams were not part of the test, and borders had no price, so the table does not show what the default of `compactness = 0.4` in both packages gives.
 
 On 18 real maps of 160 to 10,849 places, each measured twice. Regions were made from one measurement and scored on the other, with equal time for every method. The solver was frozen and the pass mark written down before the first run.
 

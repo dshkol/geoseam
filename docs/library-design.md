@@ -42,7 +42,7 @@ tracts |> group_by(state) |> mutate(region = geoseam_vec(pick(income, rent), geo
 - **`compactness`**: price of the borders in points of variance explained, default 0.4 (the owner's decision). `border = "count"` or `"length"`.
   - At 0.4 another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. Without a price, borders wind round single places for a sliver of similarity.
   - It is a judgement and a starting point that gave readable maps in trials, not a derived or best value. The documentation says so, and `compare_options()` shows what it costs, also when it was left at the default.
-  - Only the R package has this default. The core and the command line keep 0: they take prices, not opinions.
+  - Both packages have this default. The core and the command line keep 0: they take prices, not opinions.
 - **`seams`**: a `seam()` or a list of them. `seam(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier"))`: `x` is evaluated with the data as a mask, so it is a column (`county`), a vector as long as the data, or an sf/sfc layer of polygons or lines. Layers are put in the data's CRS and cut to its extent.
   - **Areas** (polygons): each place goes to the polygon that covers most of it; say so when many places straddle a line. A border between two areas is on the seam.
   - **Barriers** (lines, such as rivers and roads): a pair of neighbours is on the seam when the straight segment between the two places' inner points (`st_point_on_surface`) crosses the layer at least once. Not an odd number of times: divided highways are often drawn as two parallel lines. There is no tolerance to set. An inner point exactly on the line counts to one side, the same for all points. With `as = "barrier"` polygons, such as wide rivers or lakes, use the same rule, and touching or crossing the polygon counts.
@@ -68,7 +68,7 @@ Imports: Rcpp, sf, rlang, tidyselect, generics, tibble, cli. All of them are alr
 Not in this round: long data, sfnetworks, parallel runs, a website.
 
 ## Checks fixed before building
-1. **Core against the tested build** (b39e088), same time budget, the lab's 28 maps, no border price and 0.1, two seeds: mean cost no more than 0.1 points worse overall, no map more than 0.5 worse on average. (These prices are not the 0.4 that is the default in R.) `effort = 1` meets the same bar.
+1. **Core against the tested build** (b39e088), same time budget, the lab's 28 maps, no border price and 0.1, two seeds: mean cost no more than 0.1 points worse overall, no map more than 0.5 worse on average. (These prices are not the 0.4 that is the default in the packages.) `effort = 1` meets the same bar.
 2. Same seed and effort: identical labels ten times, also with the machine loaded and with two calls at once.
 3. Small maps where every answer can be listed (n up to 12, with limits, positive and negative prices): the best one is found.
 4. Every answer: connected, k right, limits kept, `never_cross` kept, the reported cost equal to one worked out separately.
