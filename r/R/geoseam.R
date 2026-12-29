@@ -24,9 +24,9 @@
 #' slightly better answers. It stops after a fixed amount of work, so the same
 #' seed and `effort` give the same regions on the same installation, however
 #' busy the computer is. With `seconds` it stops by the clock instead, and
-#' answers can vary. On a recent laptop `effort = 1` takes 1 to 2 seconds for
-#' 100 places, 8 for 500 and 10 for 1,000, and 5 more for every further 1,000.
-#' Lower it while exploring.
+#' answers can vary. On a recent laptop with two cores `effort = 1` takes under a
+#' second for 100 places, about 2.5 for 500, 3 for 1,000 and 6.5 for 3,000. Lower
+#' it while exploring.
 #'
 #' **A caution.** Some division always comes out, also from data without any
 #' regions in it. A high share of variance explained does not show that the
@@ -144,8 +144,8 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
 #'
 #' @details
 #' Each group is a search of its own, so the time depends on the size of the
-#' groups: with `effort = 1`, 1 to 2 seconds for one of 100 places and 5 for one
-#' of 350. Lower `effort` when there are many.
+#' groups: with `effort = 1` and two cores, under a second for one of 100 places
+#' and about 2 for one of 350. Lower `effort` when there are many.
 #'
 #' `weight`, `nb` and the columns named in [seam()] are found in the data as
 #' anywhere in `mutate()`. In grouped data `nb` would have to count rows within

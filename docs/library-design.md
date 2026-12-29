@@ -11,7 +11,7 @@ Dmitry's rule for the R package: "maximize compatibilty with sf+tidy workflows".
 
 ## Core
 One call: values, neighbour pairs, a price per pair, place weights, limits, k or a range, seed, and how long to search. Back: labels, cost, moves tried, or a reason for failure.
-- **Search length** is an amount of work (`effort`; 1 = what 5 min(1, n / 500) + 5n / 1000 s give on the lab machine, chosen as told below) or a time limit in seconds. With `effort`, the same seed gives the same answer on the same build, however busy the machine is. All internal shares of time become shares of work.
+- **Search length** is an amount of work (`effort`; 1 = what 5 min(1, n / 500) + 5n / 1000 s give on the lab machine, chosen as told below) or a time limit in seconds. With `effort`, the same seed gives the same answer on the same build, however busy the machine is. All internal shares of time become shares of work. `cores`, 2 by default, does not change the answer; what `effort = 1` takes today is in the README.
 - **Prices may be negative** (seams stronger than 1). Everything that assumed otherwise is checked, contraction and "is this region worth merging" included.
 - An interrupt callback, polled at least every 0.1 s or so. Two calls at once in one process must not touch each other.
 

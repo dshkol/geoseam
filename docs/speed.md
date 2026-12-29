@@ -79,3 +79,22 @@ Times as fast as 54a7e82 in `--part speed`, by draw:
 - **As many regions as possible.** The maps called "most regions" in `core/tests/same.cpp` allow a range of numbers but do not set `most_regions`, so `tools/cores.py` does not test it. With a copy that sets it, and `k_max` at the number of places: 5,155 regions against 5,077 at a quarter of the effort (90 searches each) and 2,085 against 2,056 at effort 1 (36 each).
 - **By the clock,** 20 maps, a tenth of the usual time: 0.38 points better at 2 cores than today's version, 0.48 at 4, 0.47 at 10, most of it on the largest maps. All within 1% of the time.
 - **Stopping:** at up to 160,000 places, 40 variables and 10 cores, all threads were gone 0.04 s after a yes at most, and the question came at most 0.073 s apart.
+
+**The judgement** (C0, 29 December 2026, 7466107 against 54a7e82). All rules hold.
+
+| | Effort 1 | Effort 1/4 |
+|---|--:|--:|
+| Maps of the lab, kept from the author: extra cost, 70 maps | -0.036 (-0.072 to -0.004) | +0.018 (-0.024 to 0.063) |
+| Allowed: upper end of the interval | 0.05 | 0.10 |
+| Valid answers, new and old | 124 and 124 | 124 and 124 |
+
+`tools/cores.py`, draw 6, not used before: -0.002 (-0.013 to 0.008) on 43 maps; the same answers at 1, 2, 3, 4 and 7 cores in 24 of 24 searches; 0.98 times as fast at 1 core, 1.80 at 2, 3.27 at 4, 4.25 at 8.
+
+Seconds for a whole search at `effort = 1`, irregular maps, 6 variables, 10 regions, a price of 0.4, one map each:
+
+| Places | 1 core | 2 | 4 |
+|--:|--:|--:|--:|
+| 100 | 1.1 | 0.6 | 0.3 |
+| 500 | 4.8 | 2.5 | 1.4 |
+| 1,000 | 5.9 | 3.1 | 1.7 |
+| 3,000 | 12.2 | 6.4 | 3.5 |

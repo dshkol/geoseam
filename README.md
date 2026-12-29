@@ -78,7 +78,7 @@ A seam can also be a map layer. Think first about whether the river or road must
 
 ## How long it searches
 
-The search stops after a fixed amount of work, so the same seed gives the same answer. `effort = 1` takes about 1 to 2 seconds for 100 places on a recent laptop, 8 for 500 and 10 for 1,000, and 5 more for every further 1,000. With `seconds` it stops by the clock instead, and the same seed can give a slightly different answer each time.
+The search stops after a fixed amount of work, so the same seed gives the same answer. On a recent laptop `effort = 1` takes under a second for 100 places, about 2.5 for 500, 3 for 1,000 and 6.5 for 3,000. That is with two processor cores, the default. `cores` sets the number: one core takes nearly twice as long, four a little over half as long, and the regions are the same. With `seconds` it stops by the clock instead, and the same seed can give a slightly different answer each time.
 
 ## How it searches
 

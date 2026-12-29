@@ -88,8 +88,8 @@ each group.
 }
 \details{
 Each group is a search of its own, so the time depends on the size of the
-groups: with \code{effort = 1}, 1 to 2 seconds for one of 100 places and 5 for one
-of 350. Lower \code{effort} when there are many.
+groups: with \code{effort = 1} and two cores, under a second for one of 100 places
+and about 2 for one of 350. Lower \code{effort} when there are many.
 
 \code{weight}, \code{nb} and the columns named in \code{\link[=seam]{seam()}} are found in the data as
 anywhere in \code{mutate()}. In grouped data \code{nb} would have to count rows within

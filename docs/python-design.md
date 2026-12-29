@@ -37,7 +37,7 @@ fit.plot()
 tracts.pipe(geoseam.geoseam, ["income", "rent"], k=8).regions
 ```
 
-**`geoseam(data, columns, k, *, weight, min_size, max_size, compactness=0.4, border="count", seams, nb, islands="error", na="error", standardize=True, effort=1, seconds, seed)`**. Names, defaults and meaning are those of R. After `k` everything is by name.
+**`geoseam(data, columns, k, *, weight, min_size, max_size, compactness=0.4, border="count", seams, nb, islands="error", na="error", standardize=True, effort=1, seconds, seed, cores=2)`**. Names, defaults and meaning are those of R. After `k` everything is by name.
 - `data` is never changed, and nothing is added to it.
 - `columns`: a name or a list of names. Geometry columns, active or not, are passed over, so that `columns=tracts.columns` works on a table of numbers; a missing, repeated or non-numeric column is an error that names it. Nullable and Arrow-backed pandas columns work.
 - `k`: a number or `(fewest, most)`.
