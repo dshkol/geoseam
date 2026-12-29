@@ -6,7 +6,7 @@ Dmitry's rule for the R package: "maximize compatibilty with sf+tidy workflows".
 - `core/src/`: the C++ core. Numbers in, numbers out. No files, JSON, zlib, printing, exits, global state or machine-specific settings.
 - `core/cli/`: the present command line (JSON, gzip) on top of the core, kept for the benchmark and the lab.
 - `r/`: the R package `geoseam`. It must build alone, so it holds a copy of the core made by `tools/sync-core.sh`; a test fails if the copies differ.
-- `python/`: the Python package `geoseam`, for now working through the command line, of which it holds a copy too.
+- `python/`: the Python package `geoseam`, described in [python-design.md](python-design.md).
 - The rest of the repository is in [repository.md](repository.md).
 
 ## Core
