@@ -261,8 +261,8 @@ struct Solver {
   }
 };
 
-// As many regions as possible: ask for more than the best so far, several numbers side by side, for half of the
-// time; then the lowest cost at the number reached.
+// As many regions as possible: ask for more than the best so far, a few numbers side by side, for half of the time;
+// then the lowest cost at the number reached.
 inline Best mostRegions(Graph P, Meter& meter, uint64_t seed, double end, int cores) {
   int lo = P.kmin, hi = P.kmax, k = std::max(lo, std::min(hi, static_cast<int>(0.7 * hi)));
   P.mostRegions = false;
@@ -276,7 +276,7 @@ inline Best mostRegions(Graph P, Meter& meter, uint64_t seed, double end, int co
     const double length = std::min(step, (half - meter.now()) * (meter.byClock ? cores : 1) / row);
     s.team.run(row, half, [&](double, int) {
       if (given == row) return Job();
-      int ask = k + given++ % (hi - k + 1);
+      int ask = k + static_cast<int>(static_cast<int64_t>(hi - k) * given++ / row);   // spread over what is left; near the end several at the same number
       uint64_t own = s.rng.next();
       return Job{length, [&P, ask, own](Meter& m, double stop) { Graph Q = P; Q.kmin = Q.kmax = ask; return Worker(Q, m, own).singleRun(stop); }};
     }, [&](const Best& b) { if (b.ok && b.k > s.best.k) { s.best = b; found = true; } });

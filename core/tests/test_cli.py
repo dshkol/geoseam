@@ -111,13 +111,13 @@ def test_malformed_inputs_and_instance_file(run, solver, tmp_path):
     assert rc == 0 and lab == [0, 0, 1, 1], f"instance_file failed: rc={rc} err={err}"
 
 
-def test_effort_gives_the_same_answer_each_time(solver, tmp_path):
+def test_effort_gives_the_same_answer_with_any_number_of_cores(solver, tmp_path):
     g = np.arange(225).reshape(15, 15); r = np.random.default_rng(4)
     e = np.vstack([np.c_[g[:, :-1].ravel(), g[:, 1:].ravel()], np.c_[g[:-1].ravel(), g[1:].ravel()]]).tolist()
     X = (r.normal(size=(225, 2)) + np.linspace(0, 3, 225)[:, None]).tolist(); got = set()
     (tmp_path / "t.json").write_text(json.dumps({"problem": {"k": 7, "lambda": 0.1}, "instance": {"n": 225, "edges": e, "x": X}}))
     for i in range(3):
-        subprocess.run([solver, "--task", tmp_path / "t.json", "--out", tmp_path / f"{i}.json", "--effort", "0.2", "--seed", "3"], check=True)
+        subprocess.run([solver, "--task", tmp_path / "t.json", "--out", tmp_path / f"{i}.json", "--effort", "0.2", "--seed", "3", "--cores", str(i + 1)], check=True)
         got.add((tmp_path / f"{i}.json").read_text())
     lab = json.loads(got.pop())
     assert not got and len(set(lab)) == 7 and pieces(e, lab) == 7
