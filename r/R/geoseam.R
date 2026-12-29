@@ -8,10 +8,17 @@
 #' @details
 #' The search looks for the division that explains the most variation, less
 #' the price of its borders. Variance explained runs from 0, for one region, to
-#' 100, for every place on its own. With `compactness = 0.4`, a division that
-#' puts borders on one percent more of all neighbouring pairs must explain 0.4
-#' points more variation to be preferred. Higher values give smoother, more
-#' compact regions; try 0.1 to 1.
+#' 100, for every place on its own.
+#'
+#' **The price of borders.** Asked only for places that are alike, the search
+#' winds a border around single places to gain a sliver of similarity. So each
+#' border has a price, set by `compactness`. At the default of 0.4, another
+#' one percent of all pairs of neighbours is split only if that explains at
+#' least 0.4 points more of the variation. With 0 only similarity counts, and
+#' higher values give simpler shapes. The default is a judgement, not a derived
+#' or best value: a starting point that gave readable maps in our trials. Try a
+#' few values and look at the maps; [compare_options()] shows what the price
+#' costs in variance explained.
 #'
 #' **Which division you get.** The search is random, and longer searches find
 #' slightly better answers. It stops after a fixed amount of work, so the same
@@ -41,11 +48,12 @@
 #'   it they count places. It has no part in the comparison of places.
 #' @param min_size,max_size The least and most a region may hold.
 #' @param compactness The price of borders, in points of variance explained
-#'   for each percent of all borders that is cut. 0 or more.
+#'   for each percent of all borders that is cut. 0 or more; 0 looks only at how
+#'   alike places are. The default of 0.4 is a starting point. See Details.
 #' @param border `"count"` prices every pair of neighbours alike, `"length"` in
 #'   proportion to the border they share.
 #' @param seams Where borders should preferably run: a [seam()] or a list of
-#'   them. Needs `compactness` above 0, unless the seam is never crossed.
+#'   them. Does not work with `compactness = 0`, unless the seam is never crossed.
 #' @param nb <[`data-masking`][rlang::args_data_masking]> The neighbours of
 #'   each place, if not those worked out from the polygons: an spdep `nb`
 #'   object, a list of row numbers, or a list column such as sfdep makes.
@@ -85,7 +93,7 @@
 #'   geoseam(c(sids, nonwhite), k = c(4, 8), weight = BIR74, min_size = 20000,
 #'     effort = 0.1, seed = 1) |>
 #'   glance()
-geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0,
+geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0.4,
                     border = c("count", "length"), seams = NULL, nb = NULL, islands = c("error", "link"),
                     na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL) {
   call <- rlang::current_env()
@@ -155,7 +163,7 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
 #'   mutate(region = geoseam_vec(pick(BIR74, SID74), geometry, k = 5, effort = 0.1)) |>
 #'   group_by(region) |>
 #'   summarise(births = sum(BIR74))
-geoseam_vec <- function(x, geometry, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0,
+geoseam_vec <- function(x, geometry, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0.4,
                         border = c("count", "length"), seams = NULL, nb = NULL, islands = c("error", "link"),
                         na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL) {
   call <- rlang::current_env()

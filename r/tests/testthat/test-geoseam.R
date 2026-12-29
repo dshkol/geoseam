@@ -143,3 +143,23 @@ test_that("a .region column in the data is not written over", {
   map <- augment(quick(squares(3, 3), a, k = 2))
   expect_error(quick(map, a, k = 2), ".region", class = "geoseam_error_input")
 })
+
+test_that("borders cost 0.4 points per percent by default, by count, by length and within groups", {
+  nc <- nc_map()
+  for (border in c("count", "length")) {
+    fit <- quick(nc, c(sids, nonwhite), k = 6, border = border)
+    expect_identical(fit$region, quick(nc, c(sids, nonwhite), k = 6, border = border, compactness = 0.4)$region)
+    expect_equal(sum(geoseam:::border_prices(fit$problem)), 40) # all borders are 100 percent of them
+    expect_lt(glance(fit)$borders_cut, glance(quick(nc, c(sids, nonwhite), k = 6, border = border, compactness = 0))$borders_cut)
+  }
+  nc$half <- seq_len(nrow(nc)) %% 100 < 50
+  regions <- function(...) {
+    withr::local_seed(1)
+    out <- dplyr::mutate(
+      dplyr::group_by(nc, half),
+      region = geoseam_vec(dplyr::pick(sids, nonwhite), geometry, k = 3, islands = "link", effort = 0.2, ...)
+    )
+    out$region
+  }
+  suppressMessages(expect_identical(regions(), regions(compactness = 0.4)))
+})

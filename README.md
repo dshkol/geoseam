@@ -45,7 +45,7 @@ remotes::install_local("r")
 library(sf); library(dplyr); library(geoseam)
 
 fit <- tracts |>
-  geoseam(c(income, rent), k = 8, compactness = 0.4,
+  geoseam(c(income, rent), k = 8,
           seams = list(seam(county, strength = 2), seam(rivers)))
 
 augment(fit)    # the tracts, with a column .region
@@ -54,6 +54,8 @@ glance(fit)     # one row for the fit, with how much of each seam is used
 ```
 
 `seam()` draws the borders of the regions towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. The [vignette](r/vignettes/geoseam.Rmd) has more. In R the search stops after a fixed amount of work, so the same seed gives the same answer.
+
+Asked only for places that are alike, the search winds borders around single places to gain a sliver of similarity. So in R each border has a price, `compactness`. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps; `compare_options(fit)` shows what the price costs. Python has no price on borders.
 
 ### How long it searches
 
@@ -75,7 +77,7 @@ The full description, meant to be enough to rebuild it from, is in [docs/algorit
 
 ## Results of v0.1.0
 
-Everything in this section was measured on the frozen tag `v0.1.0` and has not been measured again since. The solver on this branch differs from it: confirmed faults are fixed, answers are combined by overlaying them only (the pool of all regions seen, and the exact cover made from it, are gone), and the search can be given an amount of work instead of a time. The R package, seams and the price on borders were not part of the test.
+Everything in this section was measured on the frozen tag `v0.1.0` and has not been measured again since. The solver on this branch differs from it: confirmed faults are fixed, answers are combined by overlaying them only (the pool of all regions seen, and the exact cover made from it, are gone), and the search can be given an amount of work instead of a time. The R package and seams were not part of the test, and borders had no price, so the table does not show what the R default of `compactness = 0.4` gives.
 
 On 18 real maps of 160 to 10,849 places, each measured twice. Regions were made from one measurement and scored on the other, with equal time for every method. The solver was frozen and the pass mark written down before the first run.
 

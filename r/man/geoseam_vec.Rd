@@ -12,7 +12,7 @@ geoseam_vec(
   weight = NULL,
   min_size = NULL,
   max_size = NULL,
-  compactness = 0,
+  compactness = 0.4,
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
@@ -39,13 +39,14 @@ matrix or one numeric vector. Geometry columns are left out.}
 \item{min_size, max_size}{The least and most a region may hold.}
 
 \item{compactness}{The price of borders, in points of variance explained
-for each percent of all borders that is cut. 0 or more.}
+for each percent of all borders that is cut. 0 or more; 0 looks only at how
+alike places are. The default of 0.4 is a starting point. See Details.}
 
 \item{border}{\code{"count"} prices every pair of neighbours alike, \code{"length"} in
 proportion to the border they share.}
 
 \item{seams}{Where borders should preferably run: a \code{\link[=seam]{seam()}} or a list of
-them. Needs \code{compactness} above 0, unless the seam is never crossed.}
+them. Does not work with \code{compactness = 0}, unless the seam is never crossed.}
 
 \item{nb}{The neighbours of each place, if not those worked out from the
 polygons.}

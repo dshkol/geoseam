@@ -57,27 +57,50 @@ augment(fit) |>
   summarise(births = sum(BIR74), deaths = sum(SID74))
 ```
 
-## Compact regions of a certain size
+## The price of borders
 
-`compactness` puts a price on borders. At 0.3, cutting one percent more of the borders between neighbours must gain 0.3 points of variance explained. `weight` sets the units of `min_size` and `max_size`, here births. `k` can be a range.
+Asked only for places that are alike, the search winds a border around single counties to gain a sliver of similarity. So each border has a price, `compactness`. At the default of 0.4, another one percent of all pairs of neighbours is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes.
+
+```{r, fig.height = 7}
+prices <- c(0, 0.4, 1)
+
+lapply(prices, \(price) {
+  nc |>
+    geoseam(c(sids, nonwhite, growth), k = 6, compactness = price, effort = 0.25) |>
+    augment() |>
+    mutate(price = paste("compactness", price))
+}) |>
+  bind_rows() |>
+  ggplot() +
+  geom_sf(aes(fill = .region)) +
+  facet_wrap(vars(price), ncol = 1)
+```
+
+The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps. `compare_options()` runs the search again without each option, and shows what the option cost.
 
 ```{r}
-compact <- nc |>
+compare_options(fit)
+```
+
+## Regions of a certain size
+
+`weight` sets the units of `min_size` and `max_size`, here births. `k` can be a range.
+
+```{r}
+sized <- nc |>
   geoseam(c(sids, nonwhite, growth),
-    k = c(4, 8), compactness = 0.3,
+    k = c(4, 8),
     weight = BIR74, min_size = 25000, effort = 0.25
   )
 
-compact |>
+sized |>
   augment() |>
   ggplot() +
   geom_sf(aes(fill = .region))
 ```
 
-`compare_options()` runs the search again without each option, and shows what the option cost.
-
 ```{r}
-compare_options(compact)
+compare_options(sized)
 ```
 
 ## Borders along seams
@@ -92,11 +115,12 @@ road <- st_sfc(
 
 along <- nc |>
   geoseam(c(sids, nonwhite, growth),
-    k = 6, compactness = 0.4,
+    k = 6,
     seams = seam(road, strength = 2), effort = 0.25
   )
 
 glance(along)
+glance(along)$seam_pairs[[1]] # how many pairs of neighbours the road separates, and how many are borders
 
 augment(along) |>
   ggplot() +
@@ -104,7 +128,7 @@ augment(along) |>
   geom_sf(data = road, linewidth = 1)
 ```
 
-With `strength = 1` a border on the seam is free, and above 1 it is rewarded. `never_cross = TRUE` rules out regions that lie on both sides.
+With `strength = 1` a border on the seam is free, and above 1 it is rewarded. Seams change prices, so they do nothing with `compactness = 0`. `never_cross = TRUE` rules out regions that lie on both sides.
 
 ## Regions within groups
 

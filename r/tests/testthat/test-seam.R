@@ -118,8 +118,9 @@ test_that("the price of a border is what the documentation says", {
 })
 
 test_that("seams without a price are an error, unless they are never crossed", {
-  expect_error(quick(map(), a, k = 3, seams = seam(row > 2)), "compactness", class = "geoseam_error_seam")
-  expect_no_error(quick(map(), a, k = 3, seams = seam(row > 2, never_cross = TRUE)))
+  expect_no_error(quick(map(), a, k = 3, seams = seam(row > 2)))
+  expect_error(quick(map(), a, k = 3, compactness = 0, seams = seam(row > 2)), "compactness = 0.*default of 0.4", class = "geoseam_error_seam")
+  expect_no_error(quick(map(), a, k = 3, compactness = 0, seams = seam(row > 2, never_cross = TRUE)))
 })
 
 test_that("never_cross holds for columns, lines and polygons", {
