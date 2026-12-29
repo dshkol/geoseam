@@ -66,7 +66,7 @@ struct Search {
   }
 
   // One place to the region of a random neighbour, `count` times. How many were made.
-  int exchange(double T, int count) {
+  int exchange(double T, int count = 1) {
     const int *off = P.off.data(), *nbr = P.nbr.data(), *lab = S.lab.data();
     const double *price = P.price.data();
     const int p = P.p, n = P.n;

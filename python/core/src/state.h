@@ -147,8 +147,8 @@ struct State {
         int m = P->off[u + 1] - P->off[u], c = 0;
         if (static_cast<int>(sifted.size()) < m) sifted.resize(m);
         for (const int *t = &P->nbr[P->off[u]], *end = t + m; t < end; t++) {   // no branches: those few that may matter
-          sifted[c] = *t;
-          c += (lab[*t] == a) & (*t != v) & (mark[*t] != base + i);
+          int inside = lab[*t] == a, other = *t != v, news = mark[*t] != base + i;
+          sifted[c] = *t; c += inside & other & news;
         }
         for (int j = 0; j < c; j++) {
           int t = sifted[j];
