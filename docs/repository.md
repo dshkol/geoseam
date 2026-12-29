@@ -21,6 +21,8 @@ R and Python each build a package from its own folder, without the rest of the r
 
 `sh tools/check.sh` runs the tests of the core, the tests of the installed Python package and `R CMD check`, side by side, in under a minute on the lab machine. Run it before every merge into `main`.
 
+GitHub runs the same on Linux and Windows after each push to `main` and on pull requests (`.github/workflows/check.yml`), except the Python package on Windows, which waits for the package to call the core directly. This uses the account's Actions minutes.
+
 ## Versions
 
 - Both packages have the same version number, in `r/DESCRIPTION` and `python/geoseam/_version.py`; a test compares them. The same number means the same solver.
