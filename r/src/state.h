@@ -72,7 +72,7 @@ struct State {
     int p = P->p;
     double* sr = sum(r);
     std::fill(sr, sr + p, 0.0);
-    Region R;
+    Region& R = reg[r] = Region();
     for (int v : mem[r]) {
       R.cnt += P->cnt[v]; R.wt += P->w[v];
       const double* xv = P->row(v);
@@ -80,7 +80,6 @@ struct State {
     }
     for (int c = 0; c < p; c++) R.ss += sr[c] * sr[c];
     R.part = R.ss / R.cnt;
-    reg[r] = R;
     meter->work.scanned += mem[r].size();
   }
   void recount() {   // everything from the labels, so that rounding cannot build up
