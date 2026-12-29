@@ -69,7 +69,8 @@ def seam(
 
     **Barriers.** A layer of lines separates two neighbours when the straight line between a point well inside one and a
     point well inside the other crosses the layer at least once. The layer does not have to follow the borders of the
-    places exactly. A line that ends halfway separates only the places it passes between. In a dense street network nearly
+    places exactly. Maps often draw a wide river as a polygon and not as a line: give it with `kind="barrier"`, or the
+    places along both of its banks become one area. A line that ends halfway separates only the places it passes between. In a dense street network nearly
     every pair of places is separated, which says nothing; keep the main roads.
 
     **Seams that are never crossed** can leave places cut off from the rest of their side. Each such piece needs a region
@@ -223,7 +224,7 @@ def _covering_area(places: Shapes, layer: Shapes, what: str) -> NDArray[np.int64
     area = np.zeros(len(places), np.int64)
     known = ~empty(places)
     solid = bool((shapely.get_dimensions(places[known]) == 2).all())
-    straddling = 0
+    straddling = mostly_outside = 0
     with valid_shapes(f"{what} could not be laid over the places."):
         if not solid:
             places = places.copy()
@@ -241,8 +242,15 @@ def _covering_area(places: Shapes, layer: Shapes, what: str) -> NDArray[np.int64
             order = np.lexsort([part, -covered, place])
             largest = order[np.unique(place[order], return_index=True)[1]]
             area[place[largest]] = part[largest] + 1
-            straddling = int((covered[largest] < 0.9 * shapely.area(places[place[largest]])).sum())
-    if straddling > 0.1 * len(places):
+            share = covered[largest] / shapely.area(places[place[largest]])
+            straddling, mostly_outside = int((share < 0.9).sum()), int((share < 0.5).sum())
+    given = int((area > 0).sum())
+    if mostly_outside > given / 2:
+        tell(
+            f"{what}: {mostly_outside:,} of the {given:,} places given to its polygons lie mostly outside them. For a river "
+            "or lakes that should separate the places on either side, use kind='barrier'."
+        )
+    elif straddling > 0.1 * len(places):
         tell(
             f"{what}: {straddling:,} of {len(places):,} places have more than a tenth of their area outside the polygon "
             "they were given to."

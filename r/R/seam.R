@@ -20,7 +20,9 @@
 #' [sf::st_point_on_surface()]) crosses the layer at least once. The layer does
 #' not have to follow the borders of the places exactly. Where a
 #' line runs through the middle of places, each of them counts to the side its
-#' inner point is on. A line that ends halfway separates only the places it
+#' inner point is on. Maps often draw a wide river as a polygon and not as a
+#' line: give it with `as = "barrier"`, or the places along both of its banks
+#' become one area. A line that ends halfway separates only the places it
 #' passes between. In a dense street
 #' network nearly every pair of places is separated, which says nothing; keep
 #' the main roads.
@@ -182,7 +184,17 @@ covering_area <- function(places, layer, label, call) {
     id[rest[idx[o, 1]]] <- idx[o, 2]
     share <- area[o] / as.double(sf::st_area(places[rest[idx[o, 1]]]))
     split <- sum(share < 0.9)
-    if (split > 0.1 * length(places)) {
+    given <- sum(id > 0L)
+    mostly_outside <- sum(share < 0.5)
+    if (mostly_outside > given / 2) {
+      cli::cli_inform(
+        c(
+          "!" = "Seam {.code {label}}: {mostly_outside} of the {given} places given to its polygons lie mostly outside them.",
+          "i" = "For a river or lakes that should separate the places on either side, use {.code as = \"barrier\"}."
+        ),
+        class = "geoseam_message_barrier"
+      )
+    } else if (split > 0.1 * length(places)) {
       cli::cli_inform(
         c("!" = "Seam {.code {label}}: {split} of {length(places)} places have more than a tenth of their area outside the polygon they were given to."),
         class = "geoseam_message_straddle"

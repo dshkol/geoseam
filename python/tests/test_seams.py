@@ -82,6 +82,9 @@ def test_a_wide_river_is_an_area_or_a_barrier_if_asked():
     pairs, on = marked(data, river)  # columns 3 and 4 lie in it, the others outside
     wet = data["col"].isin([3, 4]).to_numpy()[pairs]
     assert (on == (wet[:, 0] != wet[:, 1])).all()
+    # every place it touches lies mostly outside it, which counties never do
+    with pytest.warns(GeoseamWarning, match="8 of the 8 places given to its polygons lie mostly outside.*kind='barrier'"):
+        marked(data, river)
     pond = gpd.GeoSeries([shapely.Polygon([(3, 0.5), (3.2, 1), (2.8, 1)])])  # its tip touches the way from column 3 to 4
     pairs, on = marked(data, pond, kind="barrier")
     assert on[(pairs == [2, 3]).all(1)].all()

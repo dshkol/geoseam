@@ -30,7 +30,7 @@ fit.plot()
 ## What the options do
 
 - **`compactness`** is the price of borders. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps.
-- **`seams`** draw borders towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. With `never_cross=True` no region lies on both sides.
+- **`seams`** draw borders towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. A wide river drawn as a polygon needs `kind="barrier"`. With `never_cross=True` no region lies on both sides.
 - **`min_size`** and **`max_size`** count places, or the units of `weight`, such as people.
 - **`nb`** gives the neighbours, if they are not those that touch: a libpysal `Graph` or `W`, a dict, a list with the neighbours of each place, pairs of positions, a square array or a SciPy sparse matrix. Names are matched to the index of the data.
 - **`islands="link"`** joins separate pieces of the map to the nearest place, and **`na="omit"`** leaves out places with missing values.

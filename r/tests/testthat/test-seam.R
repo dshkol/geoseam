@@ -65,6 +65,9 @@ test_that("a wide river drawn as a polygon is an area, or a barrier if asked", {
   suppressMessages(got <- marked(data, river)) # columns 3 and 4 lie in it, the others outside
   wet <- data$col %in% 3:4
   expect_identical(got$on, wet[got$from] != wet[got$to])
+  # every place it touches lies mostly outside it, which counties never do
+  expect_message(suppressMessages(marked(data, river), class = "geoseam_message_outside"), "8 of the 8 places.*as = \"barrier\"", class = "geoseam_message_barrier")
+  expect_no_message(marked(data, river, as = "barrier"), class = "geoseam_message_barrier")
 })
 
 test_that("touching a polygon barrier counts", {
