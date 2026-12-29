@@ -50,7 +50,7 @@ fit <- tracts |>
 
 augment(fit)    # the tracts, with a column .region
 tidy(fit)       # one row per region
-glance(fit)     # one row for the fit
+glance(fit)     # one row for the fit, with how much of each seam is used
 ```
 
 `seam()` draws the borders of the regions towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. The [vignette](r/vignettes/geoseam.Rmd) has more. In R the search stops after a fixed amount of work, so the same seed gives the same answer.
@@ -67,13 +67,13 @@ It starts from random connected regions and improves them by simulated annealing
 - **Merge:** two neighbouring regions become one.
 - **Split:** one region is cut in two, at the best edge of a random spanning tree that favours links between similar places.
 
-The number of regions may be off by one during the search, at a price; the answer always has the number you asked for. Several searches are run, and their answers are then combined. On the real maps, combining added little once splits and merges were in place, and splits and merges added little once answers were combined. Without both, most of the lead below is lost.
+The number of regions may be off by one during the search, at a price; the answer always has the number you asked for. Several searches are run, and their answers are then combined. On the real maps, with `v0.1.0`, combining added little once splits and merges were in place, and splits and merges added little once answers were combined. Without both, most of the lead below was lost.
 
 The full description, meant to be enough to rebuild it from, is in [docs/algorithm.md](docs/algorithm.md).
 
-## Results (frozen v0.1.0)
+## Results of v0.1.0
 
-The table below was measured on frozen tag `v0.1.0`. Branch `v2-gemini` fixes confirmed solver and interface faults and simplifies recombination by removing the global region pool and exact-cover DP while keeping overlay recombination.
+Everything in this section was measured on the frozen tag `v0.1.0` and has not been measured again since. The solver on this branch differs from it: confirmed faults are fixed, answers are combined by overlaying them only (the pool of all regions seen, and the exact cover made from it, are gone), and the search can be given an amount of work instead of a time. The R package, seams and the price on borders were not part of the test.
 
 On 18 real maps of 160 to 10,849 places, each measured twice. Regions were made from one measurement and scored on the other, with equal time for every method. The solver was frozen and the pass mark written down before the first run.
 
@@ -87,7 +87,7 @@ Brackets are 95% intervals from resampling maps. The one loss, deaths in Europea
 
 ## When to use something else
 
-A lower cost does not show that a region is real. On generated maps with distinct regions hidden under noise, Ward's method agreed better with the true regions than geoSEAM did, and longer searches agreed less. Use geoSEAM to **design** regions. To **discover** regions that may exist in noisy data, use Ward's method or a statistical model with a noise term.
+A lower cost does not show that a region is real. On generated maps with distinct regions hidden under noise, Ward's method agreed better with the true regions than geoSEAM `v0.1.0` did, and longer searches agreed less. Use geoSEAM to **design** regions. To **discover** regions that may exist in noisy data, use Ward's method or a statistical model with a noise term.
 
 ## What is borrowed
 
@@ -99,7 +99,7 @@ None of the parts is new.
 
 ## Formalizing it
 
-Everything here is an experiment, not a proof. If you want to analyse the method, extend it or write it up, please do. The solver is in [src/](src), its command line in [cli/](cli), and [maps/](maps/README.md) and [benchmark/](benchmark/run.py) rebuild the test.
+Everything here is an experiment, not a proof. If you want to analyse the method, extend it or write it up, please do. The solver is in [src/](src), its command line in [cli/](cli), and [maps/](maps/README.md) and [benchmark/](benchmark/run.py) rebuild the test of `v0.1.0`.
 
 ## Who made it
 

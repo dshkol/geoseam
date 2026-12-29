@@ -45,10 +45,13 @@ tracts |> group_by(state) |> mutate(region = geoseam_vec(pick(income, rent), geo
   - `"auto"` takes lines as barriers and polygons as areas. Lines and polygons mixed are an error unless `as` settles it; points are an error.
   - The same with s2 on and off for longitude/latitude data, or the documentation says where not.
   - A border on a seam costs (1 - strength) of an ordinary one; the strongest seam wins; strength may pass 1. Seams with `compactness = 0` are an error that explains why.
-  - `never_cross` removes the links. More separate pieces than k, or a place cut off, is said in the error. `islands = "link"` never reconnects places across such a seam.
-  - `glance()` reports how many pairs of neighbours each seam marked. Warn when a layer marks none, or most of them: a dense street network makes nearly every border a seam.
+  - `never_cross` removes the links. More separate pieces than k, or a piece below `min_size`, is an error that names the rows of the small pieces and says what to change.
+  - `glance()` has a tibble in the list column `seam_pairs`: for each `seam`, how many `pairs` of neighbours it marked and how many of those are `used` as borders. `print()` gives the share used. Warn when a layer marks none, or most of them: a dense street network makes nearly every border a seam.
 - **`nb`**: NULL (worked out from the polygons, sharing an edge or a point), an spdep `nb`, a list of integers, or a list column such as sfdep's (`nb = nb`).
-- **Islands**: by default an error naming the rows; `islands = "link"` joins each separate piece to its nearest one and says so.
+- **Islands**: by default an error naming the rows; `islands = "link"` joins each separate piece to the nearest place and names the rows.
+  - With `never_cross`, that is the nearest place on the same side of every such seam, and pieces cut off only inside their own side are joined too (for instance where places were left out for missing values). For areas the same side is the same area. For barriers it is a link that does not cross them.
+  - A link past a barrier must also stay on the map, places left out included; otherwise it runs round the end of the line outside the map and joins the two sides. Only pieces apart without the barrier, real islands, may be linked over open water.
+  - A piece with no such place stays apart, and the message says so.
 - **Missing values**: by default an error naming the columns and how many rows; `na = "omit"` leaves those places out and gives them `NA`.
 - **`.region`** is a factor, so maps get a discrete scale; levels in order of first appearance.
 - **Randomness**: `seed = NULL` draws from R's own generator, so `set.seed()` works; the core never touches R's state otherwise.
