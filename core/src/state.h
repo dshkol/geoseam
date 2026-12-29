@@ -11,7 +11,7 @@ inline int lowestBit(uint64_t v) {   // v is not 0
   return __builtin_ctzll(v);
 #else
   int i = 0;
-  while (!(v >> i & 1)) i++;
+  for (int half = 32; half; half /= 2) if (!(v & ((1ull << half) - 1))) { v >>= half; i += half; }
   return i;
 #endif
 }

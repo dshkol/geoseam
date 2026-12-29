@@ -170,13 +170,14 @@ struct Search {
       std::copy_n(P.row(v), p, &below_[static_cast<size_t>(i) * p]);
       weight_[i] = P.w[v]; count_[i] = P.cnt[v];
     }
+    if (P.hasPrice) above_.assign(m, 1);
+    if (P.hasPrice) for (int i = 1; i < m; i++) if (i - parent_[i] < 64) above_[i] |= above_[parent_[i]] << (i - parent_[i]);
     if (P.hasPrice) for (int v : M) for (int e = P.off[v]; e < P.off[v + 1]; e++) {
       int u = P.nbr[e], a = rank_[v];
       if (S.lab[u] != r) continue;
       border_[a] += P.price[e];
       if (u < v) continue;
-      for (int b = rank_[u]; a != b;) { int far = std::max(a, b); a = std::min(a, b); b = parent_[far]; }
-      border_[a] -= 2 * P.price[e];   // from where its two ends meet upwards, this pair lies wholly below
+      border_[meet(a, rank_[u])] -= 2 * P.price[e];   // from where its two ends meet upwards, this pair lies wholly below
     }
     const double* sr = S.sum(r);
     double whole = S.reg[r].part, wasOutside = P.hasLimits ? S.outside(S.reg[r].wt) : 0;
@@ -217,6 +218,7 @@ struct Search {
   vector<int> open_;             // links from one place to places still outside the tree
   vector<double> below_, weight_, count_, border_;
   vector<double> key_;           // by place: of its best link to the tree so far; below 0 in the tree and outside the region
+  vector<uint64_t> above_;       // bit j: the place j earlier in the order is on the way up to the root, or is the place itself
   vector<char> side_;
   struct Entry { double key; int place; };
   vector<Entry> heap_;           // links to places outside the tree, the smallest key first; may hold old ones
@@ -242,6 +244,14 @@ struct Search {
     double step = std::max(0.05 * T, kPull * gain_) + 1e-12;
     few_ += step * ((S.k < P.kmin ? 1.0 : 0.0) - kStray);
     many_ += step * ((S.k > P.kmax ? 1.0 : 0.0) - kStray);
+  }
+  int meet(int a, int b) const {   // where the ways from two places up to the root of the tree come together
+    while (true) {
+      if (a > b) std::swap(a, b);
+      uint64_t both = b - a < 64 ? above_[a] & above_[b] >> (b - a) : 0;
+      if (both) return a - lowestBit(both);
+      b = parent_[b];
+    }
   }
   // A binary heap by hand, because the place of the first can be given to a new entry straight away.
   void rise(double key, int v) {   // a new entry, from the end up
