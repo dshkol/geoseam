@@ -57,9 +57,12 @@ struct Graph {
     xx.assign(n, 0);
     for (int v = 0; v < n; v++) for (int c = 0; c < p; c++) xx[v] += row(v)[c] * row(v)[c];
     apart.assign(nbr.size(), 1e-9);
-    for (int v = 0; v < n; v++) for (int e = off[v]; e < off[v + 1]; e++) {
-      const double *xv = row(v), *xu = row(nbr[e]);
-      for (int c = 0; c < p; c++) { double t = xv[c] / cnt[v] - xu[c] / cnt[nbr[e]]; apart[e] += t * t; }
+    for (int v = 0; v < n; v++) {
+      if ((v & 4095) == 0) meter.poll();
+      for (int e = off[v]; e < off[v + 1]; e++) {
+        const double *xv = row(v), *xu = row(nbr[e]);
+        for (int c = 0; c < p; c++) { double t = xv[c] / cnt[v] - xu[c] / cnt[nbr[e]]; apart[e] += t * t; }
+      }
     }
     nadj.assign(nbr.size(), 0);
     vector<int> at(n, -1);

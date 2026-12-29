@@ -217,7 +217,8 @@ struct Search {
   vector<double> below_, weight_, count_, border_;
   vector<double> key_;           // by place: of its best link to the tree so far; below 0 in the tree and outside the region
   vector<char> side_;
-  vector<std::pair<double, int>> heap_;
+  struct Entry { double key; int place; };
+  vector<Entry> heap_;           // links to places outside the tree, the smallest key first; may hold old ones
 
   int fewest() const { return std::max(1, P.kmin - 1); }
   double countPrice(int k) const { return k < P.kmin ? few_ * (P.kmin - k) : k > P.kmax ? many_ * (k - P.kmax) : 0.0; }
@@ -241,29 +242,52 @@ struct Search {
     few_ += step * ((S.k < P.kmin ? 1.0 : 0.0) - kStray);
     many_ += step * ((S.k > P.kmax ? 1.0 : 0.0) - kStray);
   }
+  // A binary heap by hand, because the place of the first can be given to a new entry straight away.
+  void rise(double key, int v) {   // a new entry, from the end up
+    size_t i = heap_.size();
+    heap_.emplace_back();
+    for (; i > 0 && key < heap_[(i - 1) / 2].key; i = (i - 1) / 2) heap_[i] = heap_[(i - 1) / 2];
+    heap_[i] = {key, v};
+  }
+  void sink(double key, int v) {   // a new entry in place of the first, from there down
+    size_t i = 0, n = heap_.size();
+    for (size_t c = 1; c < n; c = 2 * i + 1) {
+      if (c + 1 < n) c += heap_[c + 1].key < heap_[c].key;
+      if (!(heap_[c].key < key)) break;
+      heap_[i] = heap_[c]; i = c;
+    }
+    heap_[i] = {key, v};
+  }
+  void dropFirst() {
+    Entry last = heap_.back();
+    heap_.pop_back();
+    if (!heap_.empty()) sink(last.key, last.place);
+  }
   void growTree(const vector<int>& M) {
     if (key_.empty()) { key_.assign(P.n, -1); rank_.assign(P.n, 0); from_.assign(P.n, 0); }
     for (int v : M) key_[v] = 1e300;
     order_.clear(); parent_.clear(); heap_.clear();
-    auto later = [](const std::pair<double, int>& a, const std::pair<double, int>& b) { return a.first > b.first; };
     int root = M[rng.below(static_cast<int>(M.size()))];
     from_[root] = -1;
-    heap_.push_back({0, root});
+    rise(0, root);
     while (!heap_.empty()) {
-      std::pop_heap(heap_.begin(), heap_.end(), later);
-      int v = heap_.back().second;
-      heap_.pop_back();
-      if (key_[v] < 0) continue;
+      int v = heap_[0].place;
+      if (key_[v] < 0) { dropFirst(); continue; }   // it came in by a better link
       key_[v] = -1;
       int at = rank_[v] = static_cast<int>(order_.size());
       order_.push_back(v); parent_.push_back(from_[v]);
       if ((order_.size() & 4095) == 0) meter.poll();
+      bool first = true;   // v is still first in the heap
       for (int e = P.off[v]; e < P.off[v + 1]; e++) {
         int u = P.nbr[e];
         if (key_[u] < 0) continue;
         double d = P.apart[e] * rng.u();
-        if (d < key_[u]) { key_[u] = d; from_[u] = at; heap_.push_back({d, u}); std::push_heap(heap_.begin(), heap_.end(), later); }
+        if (d >= key_[u]) continue;
+        key_[u] = d; from_[u] = at;
+        if (first) sink(d, u); else rise(d, u);
+        first = false;
       }
+      if (first) dropFirst();
     }
   }
 };
