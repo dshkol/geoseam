@@ -231,7 +231,7 @@ def test_other_threads_go_on_during_a_search():
     geoseam.geoseam(squares(10, 10), "a", 5, seconds=0.5)
     done.set()
     other.join()
-    assert steps > 15
+    assert steps > 3  # 1 if the search held the lock; about 40 here, 8 on a slow Windows machine
 
 
 def test_constant_and_extreme_values_do_no_harm():
