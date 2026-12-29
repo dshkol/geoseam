@@ -20,6 +20,7 @@ Shares of the work counted at `effort = 1` on real maps of 158, 1,189 and 2,130 
 ## Stage 1: the same answers, sooner
 
 - `python3 tools/same.py` must say that all 72 answers are the same, bit for bit: labels, cost, variation left, work counted and moves. So the order of random numbers, the order of every floating-point sum that reaches an answer, and what is added to `Work` stay as they are. The weights in `meter.h` stay too.
+- What the check can see: a start temperature higher by a millionth changes 5 of 72 answers already at a tenth of the work. Adding up a dot product in reverse order changes none: a difference in the last digit almost never flips a decision. Such a change can pass; it is still to be avoided, and said if made.
 - Speed is its last line: times as fast, geometric mean. Goal 1.5 or more; no group of cases slower than before by over 3%.
 - C++14, no compiler flags beyond `-O2` (R sets its own), no intrinsics, no `-ffast-math`, no dependence on the machine. GCC, Clang and Visual Studio.
 - Memory at most 1.5 times what it was.
