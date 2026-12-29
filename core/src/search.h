@@ -172,14 +172,16 @@ struct Search {
       std::copy_n(P.row(v), p, &below_[static_cast<size_t>(i) * p]);
       weight_[i] = P.w[v]; count_[i] = P.cnt[v];
     }
-    if (P.hasPrice) above_.assign(m, 1);
-    if (P.hasPrice) for (int i = 1; i < m; i++) if (i - parent_[i] < 64) above_[i] |= above_[parent_[i]] << (i - parent_[i]);
-    if (P.hasPrice) for (int v : M) for (int e = P.off[v]; e < P.off[v + 1]; e++) {
-      int u = P.nbr[e], a = rank_[v];
-      if (S.lab[u] != r) continue;
-      border_[a] += P.price[e];
-      if (u < v) continue;
-      border_[meet(a, rank_[u])] -= 2 * P.price[e];   // from where its two ends meet upwards, this pair lies wholly below
+    if (P.hasPrice) {
+      above_.assign(m, 1);
+      for (int i = 1; i < m; i++) if (i - parent_[i] < 64) above_[i] |= above_[parent_[i]] << (i - parent_[i]);
+      for (int v : M) for (int e = P.off[v]; e < P.off[v + 1]; e++) {
+        int u = P.nbr[e], a = rank_[v];
+        if (S.lab[u] != r) continue;
+        border_[a] += P.price[e];
+        if (u < v) continue;
+        border_[meet(a, rank_[u])] -= 2 * P.price[e];   // from where its two ends meet upwards, this pair lies wholly below
+      }
     }
     const double* sr = S.sum(r);
     double whole = S.reg[r].part, wasOutside = P.hasLimits ? S.outside(S.reg[r].wt) : 0;
