@@ -16,6 +16,12 @@ inline int lowestBit(uint64_t v) {   // v is not 0
 #endif
 }
 
+inline double dot(const double* a, const double* b, int p) {
+  double t = 0;
+  for (int c = 0; c < p; c++) t += a[c] * b[c];
+  return t;
+}
+
 struct Region { double cnt = 0, wt = 0, ss = 0, part = 0; };   // places, weight, |sum of x|^2, and that over places
 
 struct State {

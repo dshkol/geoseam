@@ -70,6 +70,7 @@ struct Search {
     const int *off = P.off.data(), *nbr = P.nbr.data(), *lab = S.lab.data();
     const double *price = P.price.data();
     const int p = P.p, n = P.n;
+    const int few = p < 8 ? p : 0;   // variables to take one by one
     const bool hasPrice = P.hasPrice, hasLimits = P.hasLimits;
     const double perT = T > 0 ? 1 / T : 0;
     Rng g = rng;
@@ -92,7 +93,8 @@ struct Search {
       const double *xv = P.row(v);
       double *sa = S.sum(a), *sb = S.sum(b);
       double ta = 0, tb = 0;
-      for (int c = 0; c < p; c++) { ta += sa[c] * xv[c]; tb += sb[c] * xv[c]; }
+      for (int c = 0; c < few; c++) { ta += sa[c] * xv[c]; tb += sb[c] * xv[c]; }
+      if (few < p) { ta = dot(sa, xv, p); tb = dot(sb, xv, p); }   // apart, since compilers then take several values at a time
       double newA = A.ss - 2 * ta + P.xx[v], newB = B.ss + 2 * tb + P.xx[v];
       double partA = last ? 0 : newA / (A.cnt - cv), partB = newB / (B.cnt + cv);
       double dF = partB - B.part - A.part + partA;

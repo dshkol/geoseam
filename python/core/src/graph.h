@@ -61,7 +61,9 @@ struct Graph {
       if ((v & 4095) == 0) meter.poll();
       for (int e = off[v]; e < off[v + 1]; e++) {
         const double *xv = row(v), *xu = row(nbr[e]);
-        for (int c = 0; c < p; c++) { double t = xv[c] / cnt[v] - xu[c] / cnt[nbr[e]]; apart[e] += t * t; }
+        double d = 1e-9;
+        for (int c = 0; c < p; c++) { double t = xv[c] / cnt[v] - xu[c] / cnt[nbr[e]]; d += t * t; }
+        apart[e] = d;
       }
     }
     nadj.assign(nbr.size(), 0);
