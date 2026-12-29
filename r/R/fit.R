@@ -21,9 +21,9 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
   if (compactness == 0 && any(priced)) {
     stop_geoseam(
       c(
-        "{.arg seams} need {.arg compactness} above 0.",
-        "x" = "A seam makes some borders cheaper than others, and with {.code compactness = 0} all borders are free already.",
-        "i" = "Try {.code compactness = 0.4}, or {.code never_cross = TRUE} to forbid crossing the seam."
+        "{.arg seams} do nothing with {.code compactness = 0}.",
+        "x" = "A seam makes some borders cheaper than others, and at 0 every border is free already.",
+        "i" = "Leave {.arg compactness} at its default of 0.4 or give another price above 0, or use {.code never_cross = TRUE} to forbid crossing the seam."
       ),
       "seam", call
     )
