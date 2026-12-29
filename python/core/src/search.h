@@ -214,6 +214,7 @@ struct Search {
   int at_ = 0, run_ = 0;
   vector<int> order_, parent_;   // the tree of the last split: its places, each after its parent, and where in this order the parent is
   vector<int> rank_, from_;      // by place: where it is in the order, and where the parent it would have now is
+  vector<int> open_;             // links from one place to places still outside the tree
   vector<double> below_, weight_, count_, border_;
   vector<double> key_;           // by place: of its best link to the tree so far; below 0 in the tree and outside the region
   vector<char> side_;
@@ -278,9 +279,11 @@ struct Search {
       order_.push_back(v); parent_.push_back(from_[v]);
       if ((order_.size() & 4095) == 0) meter.poll();
       bool first = true;   // v is still first in the heap
-      for (int e = P.off[v]; e < P.off[v + 1]; e++) {
-        int u = P.nbr[e];
-        if (key_[u] < 0) continue;
+      int deg = P.off[v + 1] - P.off[v], c = 0;
+      if (static_cast<int>(open_.size()) < deg) open_.resize(deg);
+      for (int e = P.off[v]; e < P.off[v + 1]; e++) { open_[c] = e; c += key_[P.nbr[e]] >= 0; }   // no branches
+      for (int i = 0; i < c; i++) {
+        int e = open_[i], u = P.nbr[e];
         double d = P.apart[e] * rng.u();
         if (d >= key_[u]) continue;
         key_[u] = d; from_[u] = at;
