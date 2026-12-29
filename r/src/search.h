@@ -88,7 +88,8 @@ struct Search {
     double dCut = 0, dViol = 0;
     if (P.hasPrice) for (int e = d0; e < d0 + deg; e++) {
       int l = S.lab[P.nbr[e]];
-      if (l == a) dCut += P.price[e]; else if (l == b) dCut -= P.price[e];
+      double c = P.price[e];
+      dCut += l == a ? c : l == b ? -c : 0.0;   // no branches: a processor cannot foresee them
     }
     double d = -dF + dCut;
     if (P.hasLimits) {
