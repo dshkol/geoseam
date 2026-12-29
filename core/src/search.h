@@ -223,7 +223,8 @@ struct Search {
   vector<uint64_t> above_;       // bit j: the place j earlier in the order is on the way up to the root, or is the place itself
   vector<char> side_;
   struct Entry { double key; int place; };
-  vector<Entry> heap_;           // links to places outside the tree, the smallest key first; may hold old ones
+  vector<Entry> heap_;           // places next to the tree, the smallest key first
+  vector<int> slot_;             // by place: where it is in the heap
 
   int fewest() const { return std::max(1, P.kmin - 1); }
   double countPrice(int k) const { return k < P.kmin ? few_ * (P.kmin - k) : k > P.kmax ? many_ * (k - P.kmax) : 0.0; }
@@ -255,42 +256,37 @@ struct Search {
       b = parent_[b];
     }
   }
-  // A binary heap by hand, because the place of the first can be given to a new entry straight away.
-  void rise(double key, int v) {   // a new entry, from the end up
-    size_t i = heap_.size();
-    heap_.emplace_back();
-    for (; i > 0 && key < heap_[(i - 1) / 2].key; i = (i - 1) / 2) heap_[i] = heap_[(i - 1) / 2];
-    heap_[i] = {key, v};
+  // A binary heap by hand: the place of the first can be given to a new entry straight away, and an entry
+  // whose key falls can move up.
+  void put(int i, Entry x) { heap_[i] = x; slot_[x.place] = i; }
+  void rise(int i, Entry x) {   // x into position i or above
+    for (; i > 0 && x.key < heap_[(i - 1) / 2].key; i = (i - 1) / 2) put(i, heap_[(i - 1) / 2]);
+    put(i, x);
   }
-  void sink(double key, int v) {   // a new entry in place of the first, from there down
-    size_t i = 0, n = heap_.size();
-    for (size_t c = 1; c < n; c = 2 * i + 1) {
+  void sink(Entry x) {   // x into the first position or below
+    int i = 0, n = static_cast<int>(heap_.size());
+    for (int c = 1; c < n; c = 2 * i + 1) {
       if (c + 1 < n) c += heap_[c + 1].key < heap_[c].key;
-      if (!(heap_[c].key < key)) break;
-      heap_[i] = heap_[c]; i = c;
+      if (!(heap_[c].key < x.key)) break;
+      put(i, heap_[c]); i = c;
     }
-    heap_[i] = {key, v};
-  }
-  void dropFirst() {
-    Entry last = heap_.back();
-    heap_.pop_back();
-    if (!heap_.empty()) sink(last.key, last.place);
+    put(i, x);
   }
   void growTree(const vector<int>& M) {
-    if (key_.empty()) { key_.assign(P.n, -1); rank_.assign(P.n, 0); from_.assign(P.n, 0); }
+    if (key_.empty()) { key_.assign(P.n, -1); rank_.assign(P.n, 0); from_.assign(P.n, 0); slot_.assign(P.n, 0); }
     for (int v : M) key_[v] = 1e300;
     order_.clear(); parent_.clear(); heap_.clear();
     int root = M[rng.below(static_cast<int>(M.size()))];
     from_[root] = -1;
-    rise(0, root);
+    heap_.push_back({0, root});
     while (!heap_.empty()) {
       int v = heap_[0].place;
-      if (key_[v] < 0) { dropFirst(); continue; }   // it came in by a better link
       key_[v] = -1;
       int at = rank_[v] = static_cast<int>(order_.size());
       order_.push_back(v); parent_.push_back(from_[v]);
       if ((order_.size() & 4095) == 0) meter.poll();
-      bool first = true;   // v is still first in the heap
+      heap_[0].key = -1;   // v stays first until a new entry takes its place
+      bool first = true;
       int deg = P.off[v + 1] - P.off[v], c = 0;
       if (static_cast<int>(open_.size()) < deg) open_.resize(deg);
       for (int e = P.off[v]; e < P.off[v + 1]; e++) { open_[c] = e; c += key_[P.nbr[e]] >= 0; }   // no branches
@@ -298,11 +294,16 @@ struct Search {
         int e = open_[i], u = P.nbr[e];
         double d = P.apart[e] * rng.u();
         if (d >= key_[u]) continue;
+        bool fresh = key_[u] == 1e300;
         key_[u] = d; from_[u] = at;
-        if (first) sink(d, u); else rise(d, u);
-        first = false;
+        if (fresh && first) { sink({d, u}); first = false; continue; }
+        if (fresh) { slot_[u] = static_cast<int>(heap_.size()); heap_.emplace_back(); }
+        rise(slot_[u], {d, u});
       }
-      if (first) dropFirst();
+      if (!first) continue;
+      Entry last = heap_.back();
+      heap_.pop_back();
+      if (!heap_.empty()) sink(last);
     }
   }
 };
