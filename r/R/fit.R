@@ -259,6 +259,37 @@ check_areas <- function(problem, open, call) {
   }
 }
 
+# Names regions below a tenth of the average size, and without a weight those of one place if the average
+# is 4 or more, unless min_size was given: any value, also 0, is a decision. A region that is all of a piece cut off by never_cross could not be larger, and is not named.
+tell_small <- function(result, problem) {
+  if (!is.null(problem$min_size)) return(invisible())
+  labels <- result$labels
+  places <- tabulate(labels, result$k)
+  held <- if (is.null(problem$weight)) places else as.double(rowsum(problem$weight, labels))
+  small <- which(held < mean(held) / 10 | (is.null(problem$weight) & held == 1 & mean(held) >= 4))
+  if (length(small) > 0L && any(problem$never_cross)) {
+    blocked <- rowSums(problem$marks[, problem$never_cross, drop = FALSE]) > 0
+    piece <- pieces(length(labels), pick_pairs(problem$pairs, !blocked))
+    small <- small[places[small] < tabulate(piece)[piece[match(small, labels)]]]
+  }
+  if (length(small) == 0L) return(invisible())
+  small <- small[order(held[small])]
+  shown <- utils::head(small, 3L)
+  unit <- if (is.null(problem$weight)) ifelse(held[shown] == 1, " place", " places") else " in weight"
+  named <- paste0(shown, " (", vapply(held[shown], plain, ""), unit, ")", collapse = ", ")
+  if (length(small) > 3L) named <- paste(named, "and", length(small) - 3L, "more")
+  average <- plain(signif(mean(held), 3))
+  quarter <- mean(held) / 4
+  quarter <- format(if (is.null(problem$weight)) ceiling(quarter) else signif(quarter, 2), scientific = FALSE)
+  cli::cli_inform(
+    c(
+      "!" = "{length(small)} of the {result$k} regions {cli::qty(length(small))}{?is/are} very small, against an average of {average}: {named}.",
+      "i" = "Give a {.arg min_size} to prevent that. {.code min_size = {quarter}} is a quarter of the average; {.code min_size = 0} allows small regions without this message."
+    ),
+    class = "geoseam_message_small"
+  )
+}
+
 plain <- function(v) format(v, big.mark = ",", scientific = FALSE, trim = TRUE)
 
 region_factor <- function(result, problem) {

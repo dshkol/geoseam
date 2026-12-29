@@ -47,7 +47,9 @@
 #' @param weight <[`data-masking`][rlang::args_data_masking]> A column such as
 #'   population, in whose units `min_size` and `max_size` are given. Without
 #'   it they count places. It has no part in the comparison of places.
-#' @param min_size,max_size The least and most a region may hold.
+#' @param min_size,max_size The least and most a region may hold. Without a `min_size`
+#'   a message names regions of a single place or below a tenth of the average;
+#'   `min_size = 0` allows them without it.
 #' @param compactness The price of borders, in points of variance explained
 #'   for each percent of all borders that is cut. 0 or more; 0 looks only at how
 #'   alike places are. The default of 0.4 is a starting point. See Details.
@@ -130,6 +132,7 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
     cores = cores, call = call
   )
   result <- solve_problem(problem, call)
+  tell_small(result, problem)
   structure(
     list(data = data, region = region_factor(result, problem), result = result, problem = problem),
     class = "geoseam"
@@ -196,5 +199,7 @@ geoseam_vec <- function(x, geometry = NULL, k, ..., weight = NULL, min_size = NU
     islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize, effort = effort, seconds = seconds, seed = seed,
     cores = cores, call = call
   )
-  region_factor(solve_problem(problem, call), problem)
+  result <- solve_problem(problem, call)
+  tell_small(result, problem)
+  region_factor(result, problem)
 }

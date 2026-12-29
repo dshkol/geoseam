@@ -38,7 +38,9 @@ matrix or one numeric vector. Geometry columns are left out.}
 
 \item{weight}{A number for each place, such as its population.}
 
-\item{min_size, max_size}{The least and most a region may hold.}
+\item{min_size, max_size}{The least and most a region may hold. Without a \code{min_size}
+a message names regions of a single place or below a tenth of the average;
+\code{min_size = 0} allows them without it.}
 
 \item{compactness}{The price of borders, in points of variance explained
 for each percent of all borders that is cut. 0 or more; 0 looks only at how

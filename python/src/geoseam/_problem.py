@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
@@ -125,7 +126,9 @@ def new_problem(
     choice(islands, "islands", ("error", "link"))
     corners = flag(corners, "corners")
     if corners and nb is not None:
-        raise GeoseamError("corners says how to work out neighbours from the polygons, and nb already gives them. Leave one out.")
+        raise GeoseamError(
+            "corners says how to work out neighbours from the polygons, and nb already gives them. Leave one out."
+        )
     choice(na, "na", ("error", "omit"))
     min_size, max_size = limit(min_size, "min_size"), limit(max_size, "max_size")
     if min_size is not None and max_size is not None and min_size > max_size:
@@ -304,6 +307,39 @@ def solve(p: Problem, quiet: bool = False) -> Answer:
         borders_cut=float(100 * length / p.border.sum()) if len(cut) else 0.0,
         along_seams=float(100 * p.border[cut & on].sum() / length) if p.seams and length > 0 else np.nan,
         cost=got["cost"],
+    )
+
+
+def tell_small(answer: Answer, p: Problem, first: int) -> None:
+    """Name regions below a tenth of the average size, and without a weight those of one place if the average is 4 or more.
+
+    Not if min_size was given: any value, also 0, is a decision. A region that is all of a piece cut off by never_cross
+    could not be larger, and is not named. `first` is the number of the first region in what the user gets.
+    """
+    if p.min_size is not None:
+        return
+    size = np.bincount(answer.labels)
+    held = np.bincount(answer.labels, p.weight)
+    average = float(held.mean())
+    alone = (held == 1) & (p.weight is None and average >= 4)
+    small = np.flatnonzero((held < average / 10) | alone)
+    if len(small) and p.never_cross.any():
+        piece = pieces(len(p.used), p.pairs[~p.marks[:, p.never_cross].any(axis=1)])
+        within = np.array([piece[np.argmax(answer.labels == r)] for r in small])
+        small = small[size[small] < np.bincount(piece)[within]]
+    if not len(small):
+        return
+    small = small[np.argsort(held[small], kind="stable")]
+    named = ", ".join(
+        f"{r + first} ({count(int(held[r]), 'place') if p.weight is None else plain(held[r]) + ' in weight'})"
+        for r in small[:3]
+    )
+    more = f" and {len(small) - 3} more" if len(small) > 3 else ""
+    quarter = math.ceil(average / 4) if p.weight is None else float(f"{average / 4:.2g}")
+    tell(
+        f"{len(small)} of the {answer.k} regions {'is' if len(small) == 1 else 'are'} very small, against an average of "
+        f"{plain(float(f'{average:.3g}'))}: {named}{more}. Give a min_size to prevent that. min_size="
+        f"{plain(quarter).replace(',', '_')} is a quarter of the average; min_size=0 allows small regions without this warning."
     )
 
 

@@ -34,7 +34,10 @@ input = "src/geoseam/_version.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-filterwarnings = ["error::geoseam.GeoseamWarning"]
+filterwarnings = [
+  "error::geoseam.GeoseamWarning",
+  "ignore:.*regions (is|are) very small:geoseam.GeoseamWarning",  # common on maps this small; test_fit.py tests it
+]
 
 [tool.ruff]
 line-length = 128

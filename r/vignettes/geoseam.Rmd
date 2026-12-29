@@ -84,7 +84,7 @@ compare_options(fit)
 
 ## Regions of a certain size
 
-`weight` sets the units of `min_size` and `max_size`, here births. `k` can be a range.
+There is no smallest size by default, so a county unlike its neighbours can become a region of its own. A message names such regions. If they are no use to you, set `min_size`; a quarter of the average size is a mild start. `weight` sets the units of `min_size` and `max_size`, here births. `k` can be a range.
 
 ```{r}
 sized <- nc |>

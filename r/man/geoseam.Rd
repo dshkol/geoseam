@@ -41,7 +41,9 @@ places on. They must be numeric. Geometry is never one of them.}
 population, in whose units \code{min_size} and \code{max_size} are given. Without
 it they count places. It has no part in the comparison of places.}
 
-\item{min_size, max_size}{The least and most a region may hold.}
+\item{min_size, max_size}{The least and most a region may hold. Without a \code{min_size}
+a message names regions of a single place or below a tenth of the average;
+\code{min_size = 0} allows them without it.}
 
 \item{compactness}{The price of borders, in points of variance explained
 for each percent of all borders that is cut. 0 or more; 0 looks only at how

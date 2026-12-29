@@ -180,3 +180,25 @@ test_that("the number of cores changes nothing but the time", {
   expect_identical(fit$region, one$region)
   for (bad in list(0, 1.5, NA, "2", 1:2)) expect_error(quick(nc, sids, k = 5, cores = bad), class = "geoseam_error_input")
 })
+
+test_that("very small regions are named, unless min_size was given", {
+  one_odd <- function(n) { d <- squares(4, n); d$a <- 0; d$a[1] <- 100; d }
+  expect_message(fit <- quick(one_odd(5), a, k = 2), "1 of the 2 regions is very small, against an average of 10: 1 \\(1 place\\)", class = "geoseam_message_small")
+  expect_identical(as.vector(table(fit$region)), c(1L, 19L))
+  expect_message(quick(one_odd(5), a, k = 2), "min_size = 3.*quarter", class = "geoseam_message_small")
+  expect_no_message(quick(one_odd(5), a, k = 2, min_size = 0), class = "geoseam_message_small")
+  expect_no_message(quick(one_odd(5), a, k = 2, min_size = 3), class = "geoseam_message_small")
+  expect_no_message(quick(squares(1, 6), a, k = 3), class = "geoseam_message_small") # the average is 2
+  # in the units of weight, where one place can be plenty
+  d <- one_odd(5)
+  d$people <- c(500, rep(100, 19))
+  expect_no_message(quick(d, a, k = 2, weight = people), class = "geoseam_message_small")
+  d$people[1] <- 5
+  expect_message(quick(d, a, k = 2, weight = people), "average of 952: 1 \\(5 in weight\\)", class = "geoseam_message_small")
+  # as a vector too, and once, not again for each option left out
+  expect_message(geoseam_vec(d$a, d$geometry, k = 2, effort = 0.1, seed = 1), class = "geoseam_message_small")
+  expect_no_message(compare_options(fit), class = "geoseam_message_small")
+  # a place cut off by never_cross could not be in a larger region
+  d$own <- c("x", rep("y", 19))
+  suppressMessages(expect_no_message(quick(d, a, k = 2, seams = seam(own, never_cross = TRUE)), class = "geoseam_message_small"), classes = "geoseam_message_alone")
+})

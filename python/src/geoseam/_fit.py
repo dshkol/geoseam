@@ -16,7 +16,7 @@ from numpy.typing import ArrayLike, NDArray
 from ._arrays import matrix, named_column, scaled, sums, variables, variation
 from ._checks import GeoseamError, NoDivision, listed, plain
 from ._neighbours import Shapes, valid_shapes
-from ._problem import Answer, Problem, new_problem, solve
+from ._problem import Answer, Problem, new_problem, solve, tell_small
 from ._seams import Seam, read_seams
 
 if TYPE_CHECKING:
@@ -61,7 +61,8 @@ def geoseam(
         A column such as population, in whose units `min_size` and `max_size` are given. Without it they count places. It
         has no part in the comparison of places. A Series is matched by its index, an array goes by position.
     min_size, max_size : float, optional
-        The least and most a region may hold.
+        The least and most a region may hold. Without a `min_size` a warning names regions of a single
+        place or below a tenth of the average; `min_size=0` allows them without it.
     compactness : float
         The price of borders, in points of variance explained for each percent of all borders that is cut. 0 looks only at
         how alike places are. The default of 0.4 is a starting point. See Notes.
@@ -179,7 +180,9 @@ def geoseam(
         seed=seed,
         cores=cores,
     )
-    return Fit(problem, solve(problem), data.index.copy(), geometry)
+    answer = solve(problem)
+    tell_small(answer, problem, first=1)
+    return Fit(problem, answer, data.index.copy(), geometry)
 
 
 def regions(
@@ -250,7 +253,9 @@ def regions(
         seed=seed,
         cores=cores,
     )
-    return _spread(solve(problem), problem)
+    answer = solve(problem)
+    tell_small(answer, problem, first=0)
+    return _spread(answer, problem)
 
 
 def _spread(answer: Answer, problem: Problem) -> NDArray[np.int64]:

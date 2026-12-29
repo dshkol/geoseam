@@ -410,3 +410,39 @@ def test_examples_in_the_documentation_run():
 def test_neighbours_worked_out_are_those_that_touch():
     data = irregular(50)
     assert lists(quick(data, "income", 3)._problem.pairs, 50) == lists(sharing(data), 50)
+
+
+def one_odd():
+    data = squares(4, 5)
+    data["a"] = [100.0] + [0.0] * 19
+    return data
+
+
+def test_very_small_regions_are_named_unless_min_size_was_given():
+    data = one_odd()
+    options = {"k": 2, "effort": 0.1, "seed": 1}
+    with pytest.warns(
+        GeoseamWarning, match=r"1 of the 2 regions is very small, against an average of 10: 1 \(1 place\)\..*min_size=3 "
+    ):
+        fit = geoseam.geoseam(data, "a", **options)
+    assert sorted(fit.labels.value_counts()) == [1, 19]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", GeoseamWarning)
+        fit.compare_options()
+        geoseam.geoseam(data, "a", min_size=0, **options)
+        geoseam.geoseam(data, "a", min_size=3, **options)
+        geoseam.geoseam(squares(1, 6), "a", k=3, effort=0.1, seed=1)  # the average is 2
+        geoseam.geoseam(data, "a", weight=[500] + [100] * 19, **options)  # one place can be plenty in the units of weight
+    with pytest.warns(GeoseamWarning, match=r"average of 952: 1 \(5 in weight\)"):
+        geoseam.geoseam(data, "a", weight=[5] + [100] * 19, **options)
+    line = [(i, i + 1) for i in range(19)]
+    with pytest.warns(GeoseamWarning, match=r": 0 \(1 place\)"):  # arrays have regions from 0
+        assert geoseam.regions(data["a"], line, **options)[0] == 0
+
+
+def test_a_place_that_never_cross_cuts_off_is_not_called_small():
+    data = one_odd()
+    data["own"] = ["x"] + ["y"] * 19
+    with pytest.warns(GeoseamWarning) as caught:
+        geoseam.geoseam(data, "a", k=2, seams=geoseam.seam("own", never_cross=True), effort=0.1, seed=1)
+    assert not any("very small" in str(w.message) for w in caught)

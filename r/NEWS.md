@@ -1,3 +1,7 @@
+# geoseam 0.4.1
+
+* A message names regions of a single place or below a tenth of the average size, when no `min_size` was given. `min_size = 0` allows them without the message. The regions themselves are the same as in 0.4.0.
+
 # geoseam 0.4.0
 
 * The search can use several processor cores: `cores`, 2 by default, or `options(geoseam.cores = )` for the whole session. The regions do not depend on it. With the two changes for speed, 1,000 places take about 3 seconds instead of 10.

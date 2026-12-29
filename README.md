@@ -61,6 +61,10 @@ Asked only for places that are alike, the search winds borders around single pla
 
 Regions are connected through shared edges. `corners` also counts places that touch at a single point, and then a region can hang together at one.
 
+## Very small regions
+
+There is no smallest size by default, so a place unlike its neighbours can become a region of its own. Both packages say so when it happens, and name the regions. Set `min_size` to prevent it: a quarter of the average size is a mild start.
+
 ## Borders along existing lines
 
 `seam()` draws borders towards lines people already work with: a column such as the county, or the regions of an earlier year. Its `strength` says how much:
