@@ -163,3 +163,9 @@ test_that("borders cost 0.4 points per percent by default, by count, by length a
   }
   suppressMessages(expect_identical(regions(), regions(compactness = 0.4)))
 })
+
+test_that("a map of one place is one region, and nothing is said about seams", {
+  one <- squares(1, 1)
+  expect_silent(fit <- geoseam(one, a, k = 1, effort = 0.01, seed = 1))
+  expect_equal(as.integer(augment(fit)$.region), 1L)
+})

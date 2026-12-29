@@ -69,7 +69,7 @@ tracts.pipe(geoseam.geoseam, ["income", "rent"], k=8).regions
 
 **Errors and warnings.** `GeoseamError`, a ValueError, for anything wrong with what was given; `NoDivision`, one of them, when no answer exists, also because `never_cross` leaves too many or too small areas, or none was found. What R tells in passing (places linked, places outside a layer, a seam that marks nothing) is a `GeoseamWarning`. They name places by the index of `data`, not by position, and variables by name, then say what to do.
 
-**While it runs.** Other Python threads go on, calls may run side by side, and Ctrl-C stops the search within a second and raises KeyboardInterrupt, on Windows too.
+**While it runs.** Other Python threads go on, calls may run side by side, and Ctrl-C stops the search within a second and raises KeyboardInterrupt. Meant for Windows too, but not tested there.
 
 ## The same answers as R
 The rules for neighbours, areas, barriers, links and prices are R's, worked out on the coordinates as they stand. Values are centred and scaled with sums taken in the same order as in R, because a difference in the last digit can change which regions a search ends in. Pairs go to the core in the same order, so the same data, options and seed should give the same regions in both languages on one machine. One known difference: shared border lengths in longitude and latitude are measured on the ellipsoid here and on the sphere in R.

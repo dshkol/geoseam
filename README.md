@@ -4,7 +4,7 @@ Divides places on a map into connected regions that are as alike inside as possi
 
 The name is the search: **s**plit, **e**xchange, **a**nneal, **m**erge.
 
-There is one solver, in C++, and two packages called `geoseam` that hold it: one for [R](r) and one for [Python](python). Both need a C++ compiler to install, and give the same regions for the same data, options and seed on the same machine. The R package is checked on macOS, Linux and Windows. The Python package is checked on macOS; its checks on Linux and Windows are set up and have not run yet.
+There is one solver, in C++, and two packages called `geoseam` that hold it: one for [R](r) and one for [Python](python). Both need a C++ compiler to install, and give the same regions for the same data, options and seed on the same machine. Both are checked on macOS, Linux and Windows.
 
 ```sh
 git clone https://github.com/dshkol/geoseam

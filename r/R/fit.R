@@ -247,7 +247,7 @@ check_areas <- function(problem, open, call) {
       "impossible", call
     )
   }
-  if (length(alone) > 0L) {
+  if (length(alone) > 0L && any(problem$never_cross)) {
     cli::cli_inform(c("!" = paste("{.code never_cross}:", alone_text)), class = "geoseam_message_alone")
   }
 }
