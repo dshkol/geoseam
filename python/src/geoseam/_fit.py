@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Hashable, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal
@@ -18,6 +19,7 @@ from ._checks import GeoseamError, NoDivision, listed, plain
 from ._neighbours import Shapes, valid_shapes
 from ._problem import Answer, Problem, new_problem, solve, tell_small
 from ._seams import Seam, read_seams
+from ._stability import Stability, moved, stability
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -180,9 +182,11 @@ def geoseam(
         seed=seed,
         cores=cores,
     )
+    start = time.monotonic()
     answer = solve(problem)
+    took = time.monotonic() - start
     tell_small(answer, problem, first=1)
-    return Fit(problem, answer, data.index.copy(), geometry)
+    return Fit(problem, answer, data.index.copy(), geometry, took)
 
 
 def regions(
@@ -288,8 +292,9 @@ def _geometry_of(data: pd.DataFrame) -> _Geometry | None:
 class Fit:
     """Regions made by :func:`geoseam`. Every table is a new one, and can be changed freely."""
 
-    def __init__(self, problem: Problem, answer: Answer, index: pd.Index, geometry: _Geometry | None) -> None:
+    def __init__(self, problem: Problem, answer: Answer, index: pd.Index, geometry: _Geometry | None, took: float) -> None:
         self._problem, self._answer, self._index, self._geometry = problem, answer, index, geometry
+        self._took = took  # seconds the search took
         self._regions: pd.DataFrame | None = None
 
     @property
@@ -379,6 +384,61 @@ class Fit:
             }
         )
 
+    def stability(
+        self,
+        noise: float | pd.DataFrame | ArrayLike = 0.25,
+        times: int = 50,
+        *,
+        effort: float | None = None,
+        seed: int | np.random.Generator | None = None,
+        cores: int | None = None,
+        progress: bool = True,
+    ) -> Stability:
+        """How settled each border and each place is.
+
+        Draws the regions again many times, each time with a little noise added to the data, and counts how often every
+        border comes back and every place stays in its region. The regions of the fit and your data stay as they are.
+
+        **This takes a while.** Every redraw is a full search, so 50 redraws take about 50 times as long as the fit did:
+        under a minute for 200 places, several minutes for 3,000. A warning says how long to expect when it is more than
+        half a minute, and a line on the screen shows the time left. To make it shorter, lower `times` or `effort`, or give
+        more `cores`. It can be interrupted at any time, but then nothing is returned.
+
+        Parameters
+        ----------
+        noise : float, or DataFrame or array of standard errors
+            How much noise to add. One number is a share of the spread of each variable: 0.25 adds noise with a quarter of
+            its standard deviation. Or the standard error of every value: a DataFrame with a column for each variable, with
+            the variable's name, matched by its index, or an array with the variables in their order. A margin of error
+            from the American Community Survey is 1.645 standard errors.
+        times : int
+            How many redraws. With 50, a share near 50 percent is uncertain by about 14 points either way, and with 200 by
+            about 7.
+        effort, cores
+            As in :func:`geoseam`. By default those of the fit. A lower `effort` is quicker, and then some changes come from
+            the search and not from the noise; `noise=0` shows how many.
+        seed : int or numpy Generator, optional
+            Decides the noise and the searches.
+        progress : bool
+            Show how far it is? It appears after two seconds, on the error stream.
+
+        Returns
+        -------
+        Stability
+            With the tables `places`, `borders` and `summary`, and `plot()`.
+
+        Notes
+        -----
+        A share is the percent of redraws at the noise you chose, and not the chance that a border is right. More noise
+        makes everything look less settled, so `noise` matters more than any other option here. The default is a judgement;
+        if your data come with standard errors, give those instead.
+
+        All options of the fit are used again. The number of regions is kept at the one the fit has, also if `k` was a
+        range. The regions of each redraw are matched to those of the fit by the places they share, the largest overlaps
+        first.
+        """
+        return stability(self, self._took, noise, times, effort, seed, cores, progress)
+
     def plot(self, **kwargs: Any) -> Axes:
         """Draw the regions. Needs matplotlib; anything given is passed on to `GeoDataFrame.plot`."""
         if self._geometry is None:
@@ -464,15 +524,3 @@ def _without_each_option(p: Problem) -> dict[str, Problem]:
     if p.max_size is not None:
         others["max_size"] = replace(p, max_size=None)
     return others
-
-
-def moved(a: NDArray[np.integer], b: NDArray[np.integer]) -> float:
-    """Percent of places outside the region matched to theirs, the largest overlaps matched first."""
-    shared = np.zeros((a.max() + 1, b.max() + 1), np.int64)
-    np.add.at(shared, (a, b), 1)
-    kept = 0
-    while shared.max() > 0:
-        i, j = np.unravel_index(shared.T.argmax(), shared.T.shape)[::-1]  # ties as in R, which goes down the columns
-        kept += shared[i, j]
-        shared[i, :] = shared[:, j] = 0
-    return float(100 * (1 - kept / len(a)))

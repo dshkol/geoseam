@@ -13,7 +13,7 @@ def core_test(tmp_path_factory):
     return exe
 
 
-@pytest.mark.parametrize("name", ["totals", "hub", "start", "small", "answers", "same", "cores", "halt", "team", "stop", "refused"])
+@pytest.mark.parametrize("name", ["totals", "hub", "start", "small", "answers", "same", "cores", "halt", "team", "stop", "refused", "noise"])
 def test_core(core_test, name):
     """What each one checks is written in core_test.cpp."""
     r = subprocess.run([core_test, name], capture_output=True, text=True)

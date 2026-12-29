@@ -79,4 +79,15 @@ Answer solve(const Problem& problem, const Options& options) {
   return out;
 }
 
+std::vector<double> noise(std::size_t count, uint64_t seed) {
+  std::vector<double> out(count);
+  Rng rng(seed ^ 0x6E6F697365ull);   // not the numbers a search with this seed uses
+  for (std::size_t i = 0; i < count; i += 2) {   // Box and Muller: two at a time
+    const double r = std::sqrt(-2 * std::log(1 - rng.u())), a = 6.283185307179586 * rng.u();
+    out[i] = r * std::cos(a);
+    if (i + 1 < count) out[i + 1] = r * std::sin(a);
+  }
+  return out;
+}
+
 }  // namespace geoseam

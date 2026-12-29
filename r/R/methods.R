@@ -48,14 +48,17 @@ NULL
 #' @rdname geoseam-methods
 #' @export
 augment.geoseam <- function(x, ...) {
-  # Through the attributes and not `$<-`, whose methods may rebuild or reorder what they are given.
-  data <- x$data
+  with_columns(x$data, list(.region = x$region))
+}
+
+# Through the attributes and not `$<-`, whose methods may rebuild or reorder what they are given.
+with_columns <- function(data, columns) {
   kept <- attributes(data)
-  out <- c(as.list(data), list(.region = x$region))
+  out <- c(as.list(data), columns)
   kept$names <- names(out)
   if (!is.null(kept$agr)) {
-    known <- c(names(kept$agr), ".region")
-    kept$agr <- rlang::set_names(factor(c(as.character(kept$agr), NA), levels = levels(kept$agr)), known)
+    known <- c(names(kept$agr), names(columns))
+    kept$agr <- rlang::set_names(factor(c(as.character(kept$agr), rep(NA, length(columns))), levels = levels(kept$agr)), known)
   }
   attributes(out) <- kept
   out

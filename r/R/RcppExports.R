@@ -9,3 +9,7 @@ pieces_cpp <- function(n, from, to) {
     .Call(`_geoseam_pieces_cpp`, n, from, to)
 }
 
+noise_cpp <- function(count, seed) {
+    .Call(`_geoseam_noise_cpp`, count, seed)
+}
+

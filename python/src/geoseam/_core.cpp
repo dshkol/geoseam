@@ -93,9 +93,19 @@ static Out pieces(int n, Places start, Places end) {
   return array(out);
 }
 
+// Numbers from the standard normal distribution, the same for a seed in R and in Python.
+static nb::ndarray<nb::numpy, double, nb::ndim<1>> noise(size_t count, uint64_t seed) {
+  const std::vector<double> v = geoseam::noise(count, seed);
+  double* data = new double[std::max<size_t>(count, 1)];
+  std::copy(v.begin(), v.end(), data);
+  nb::capsule owner(data, [](void* p) noexcept { delete[] static_cast<double*>(p); });
+  return {data, {count}, owner};
+}
+
 NB_MODULE(_core, m) {
   m.doc() = "The solver in C++. Used by the rest of the package; not a public interface.";
   m.def("solve", &solve, "x"_a, "start"_a, "end"_a, "price"_a, "weight"_a, "lower"_a, "upper"_a, "k_min"_a, "k_max"_a,
         "seed"_a, "effort"_a, "seconds"_a, "cores"_a);
   m.def("pieces", &pieces, "n"_a, "start"_a, "end"_a);
+  m.def("noise", &noise, "count"_a, "seed"_a);
 }

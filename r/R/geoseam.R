@@ -78,7 +78,7 @@
 #'   sets it for the whole session.
 #'
 #' @returns A `geoseam` object, for `augment()`, `tidy()`, `glance()`,
-#'   [summary()], [plot()] and [compare_options()].
+#'   [summary()], [plot()], [compare_options()] and [stability()].
 #' @seealso [seam()] for borders along counties and other existing lines.
 #' @export
 #' @examples
@@ -131,10 +131,12 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
     effort = effort, seconds = seconds, seed = seed,
     cores = cores, call = call
   )
+  start <- proc.time()[["elapsed"]]
   result <- solve_problem(problem, call)
+  took <- proc.time()[["elapsed"]] - start
   tell_small(result, problem)
   structure(
-    list(data = data, region = region_factor(result, problem), result = result, problem = problem),
+    list(data = data, region = region_factor(result, problem), result = result, problem = problem, took = took),
     class = "geoseam"
   )
 }

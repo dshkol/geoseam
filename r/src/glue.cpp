@@ -58,3 +58,9 @@ Rcpp::IntegerVector pieces_cpp(int n, Rcpp::IntegerVector from, Rcpp::IntegerVec
   }
   return out;
 }
+
+// Numbers from the standard normal distribution, the same for a seed in R and in Python.
+// [[Rcpp::export(rng = false)]]
+Rcpp::NumericVector noise_cpp(double count, double seed) {
+  return Rcpp::wrap(geoseam::noise(static_cast<std::size_t>(count), static_cast<uint64_t>(seed)));
+}

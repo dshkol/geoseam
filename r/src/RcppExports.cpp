@@ -44,10 +44,22 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// noise_cpp
+Rcpp::NumericVector noise_cpp(double count, double seed);
+RcppExport SEXP _geoseam_noise_cpp(SEXP countSEXP, SEXP seedSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< double >::type count(countSEXP);
+    Rcpp::traits::input_parameter< double >::type seed(seedSEXP);
+    rcpp_result_gen = Rcpp::wrap(noise_cpp(count, seed));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_geoseam_solve_cpp", (DL_FUNC) &_geoseam_solve_cpp, 13},
     {"_geoseam_pieces_cpp", (DL_FUNC) &_geoseam_pieces_cpp, 3},
+    {"_geoseam_noise_cpp", (DL_FUNC) &_geoseam_noise_cpp, 2},
     {NULL, NULL, 0}
 };
 

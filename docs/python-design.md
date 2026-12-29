@@ -32,6 +32,7 @@ fit.regions                            # GeoDataFrame, one row per region
 fit.summary                            # DataFrame with one row, as glance() in R
 fit.seams                              # DataFrame, one row per seam: pairs marked, pairs used
 fit.compare_options()
+fit.stability()                        # places, borders, summary, plot(); see library-design.md
 fit.plot()
 
 tracts.pipe(geoseam.geoseam, ["income", "rent"], k=8).regions

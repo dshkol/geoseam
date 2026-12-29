@@ -58,6 +58,7 @@ class Problem:
     used: NDArray[np.int64]  # their positions in the data
     total: int  # places in the data
     pairs: Pairs
+    own_nb: bool  # neighbours were given, not worked out from the shapes
     border: NDArray[np.float64]
     marks: NDArray[np.bool_]
     seams: list[str]
@@ -201,6 +202,7 @@ def new_problem(
         used=used,
         total=n,
         pairs=pairs,
+        own_nb=nb is not None,
         border=border_lengths(pairs, shapes, crs) if border == "length" else np.ones(len(pairs)),
         marks=marks,
         seams=[g.name for g in guides],

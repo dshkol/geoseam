@@ -238,9 +238,24 @@ static int refused() {
   return !ok;
 }
 
+// Noise: mean 0, spread 1, about 5% beyond 1.96, the same for a seed, another for the next seed, and a longer run starts alike.
+static int noise() {
+  const std::vector<double> v = geoseam::noise(100001, 7), again = geoseam::noise(5, 7), other = geoseam::noise(5, 8);
+  double sum = 0, squares = 0, far = 0, next = 0;
+  for (size_t i = 0; i < v.size(); i++) {
+    if (!std::isfinite(v[i])) return 1;
+    sum += v[i]; squares += v[i] * v[i]; far += std::fabs(v[i]) > 1.96;
+    if (i) next += v[i] * v[i - 1];
+  }
+  const double n = static_cast<double>(v.size());
+  if (std::fabs(sum / n) > 0.015 || std::fabs(squares / n - 1) > 0.02 || std::fabs(far / n - 0.05) > 0.004 || std::fabs(next / n) > 0.015) return 1;
+  for (int i = 0; i < 4; i++) if (again[i] != v[i] || again[i] == other[i]) return 1;
+  return geoseam::noise(0, 1).empty() ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
   std::string t = argc > 1 ? argv[1] : "";
-  int bad = t == "totals" ? totals() : t == "hub" ? hub() : t == "start" ? start() : t == "small" ? small() : t == "answers" ? answers() : t == "same" ? same() : t == "cores" ? cores() : t == "halt" ? halt() : t == "team" ? team() : t == "stop" ? stop() : t == "refused" ? refused() : 2;
+  int bad = t == "totals" ? totals() : t == "hub" ? hub() : t == "start" ? start() : t == "small" ? small() : t == "answers" ? answers() : t == "same" ? same() : t == "cores" ? cores() : t == "halt" ? halt() : t == "team" ? team() : t == "stop" ? stop() : t == "refused" ? refused() : t == "noise" ? noise() : 2;
   if (!bad) printf("ok\n");
   return bad;
 }

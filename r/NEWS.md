@@ -1,3 +1,8 @@
+# geoseam 0.5.0
+
+* `stability()` shows how settled each border and each place is: it draws the regions again many times with noise added to the data, and counts how often every border comes back and every place stays in its region. `augment()` also gives the region a place could as well be in, `tidy()` the borders as lines, and `plot()` a map of either. It says beforehand how long it will take, and shows a progress bar.
+* The regions are the same as in 0.4.1.
+
 # geoseam 0.4.1
 
 * A message names regions of a single place or below a tenth of the average size, when no `min_size` was given. `min_size = 0` allows them without the message. The regions themselves are the same as in 0.4.0.

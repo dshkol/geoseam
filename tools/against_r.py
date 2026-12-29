@@ -91,7 +91,7 @@ def cases(areas: gpd.GeoDataFrame, lines: gpd.GeoDataFrame, few: float) -> dict[
     }
 
 
-def handed_over(fit: geoseam.Fit) -> dict[str, np.ndarray]:
+def handed_over(fit: geoseam.Fit, settled: geoseam.Stability) -> dict[str, np.ndarray]:
     p = fit._problem
     free = ~p.marks[:, p.never_cross].any(axis=1)
     return {
@@ -100,6 +100,7 @@ def handed_over(fit: geoseam.Fit) -> dict[str, np.ndarray]:
         "prices": p.prices()[free],
         "weight": np.empty(0) if p.weight is None else p.weight,
         "labels": fit.labels.cat.codes.to_numpy() + 1.0,
+        "stability": np.concatenate([settled._held.ravel(), settled._split]).astype(float),
     }
 
 
@@ -120,23 +121,27 @@ def compare(name: str, places: gpd.GeoDataFrame, variables: list[str], effort: f
         def run(options: dict) -> geoseam.Fit:
             return geoseam.geoseam(places, variables, **(dict(k=8, na="omit", islands="link", effort=effort, seed=1) | options))
 
+        def again(fit: geoseam.Fit) -> geoseam.Stability:
+            return fit.stability(times=3, effort=effort / 3, seed=2, progress=False)
+
         options = cases(areas, lines, few)
         with warnings.catch_warnings(), ThreadPoolExecutor(jobs) as pool:
             warnings.simplefilter("ignore", geoseam.GeoseamWarning)
             fits = dict(zip(options, pool.map(run, options.values()), strict=True))
+            settled = dict(zip(options, pool.map(again, fits.values()), strict=True))
         if r.wait():
             sys.exit("R failed")
         for case, fit in fits.items():
-            ours = handed_over(fit)
+            ours = handed_over(fit, settled[case])
             theirs = {part: np.fromfile(Path(d) / f"{case}.{part}") for part in ours}
-            same = bool(np.array_equal(ours["labels"], theirs["labels"]))
+            same = all(np.array_equal(ours[part], theirs[part]) for part in ("labels", "stability"))
             off = {part: _difference(ours[part], theirs[part]) for part in ("pairs", "values", "prices", "weight")}
             globe = places.crs.is_geographic and options[case].get("border") == "length"
             fault = any(v > 1e-9 for part, v in off.items() if not (globe and part == "prices")) or not (same or globe)
             good &= not fault
             said = ", ".join(f"{part} {v:.1g}" for part, v in off.items() if v > 0) or "identical"
             other = np.mean(ours["labels"] != theirs["labels"]) if ours["labels"].shape == theirs["labels"].shape else 1
-            regions = "the same" if same else f"differ for {other:.1%} of places"
+            regions = "and stability the same" if same else f"differ for {other:.1%} of places, or in stability"
             print(f"  {'FAULT' if fault else 'ok   '} {case:30s} regions {regions}; to the core: {said}")
     return good
 

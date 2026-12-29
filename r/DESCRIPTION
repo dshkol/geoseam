@@ -1,6 +1,6 @@
 Package: geoseam
 Title: Divide a Map into Connected Regions of Similar Places
-Version: 0.4.1
+Version: 0.5.0
 Authors@R:
     person("Dmitry", "Shkolnik", , "maintainer@example.com", role = c("aut", "cre", "cph"))
 Description: Groups the places on a map, such as counties or census tracts,
@@ -18,6 +18,8 @@ Depends:
 Imports:
     cli,
     generics,
+    graphics,
+    grDevices,
     Rcpp,
     rlang (>= 1.0.0),
     sf (>= 1.0-0),

@@ -103,6 +103,32 @@ sized |>
 compare_options(sized)
 ```
 
+## How settled the regions are
+
+Some borders hardly depend on the last digits of the data, and others could as well run one county further. `stability()` draws the regions again many times, each time with a little noise added to the data, and counts how often every border comes back and every place stays in its region.
+
+```{r, fig.height = 4}
+settled <- stability(fit, noise = 0.25, times = 20, effort = 0.25, progress = FALSE)
+settled
+plot(settled)
+plot(settled, type = "borders")
+```
+
+The shares are percents of redraws at the noise you choose, and not the chance that a border is right. If your data come with standard errors, give those as `noise`, in a data frame with a column for each variable.
+
+`augment()` has the region each place is in most often otherwise, which is where to look when a border is up for discussion.
+
+```{r}
+settled |>
+  augment() |>
+  st_drop_geometry() |>
+  filter(.stays < 75) |>
+  select(NAME, .region, .stays, .runner_up, .runner_up_share) |>
+  arrange(.stays)
+```
+
+Every redraw is a full search, so with the default of 50 this takes about 50 times as long as the fit. A message says how long to expect when it is more than half a minute, and a progress bar shows the time left.
+
 ## Borders along existing lines
 
 A seam is where borders should preferably run: a column such as the county, or an earlier set of regions. Here the regions made from 1974 to 1978 are redrawn with the births and deaths of 1979 to 1984, with a preference for the old borders, drawn in black.

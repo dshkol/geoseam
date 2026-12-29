@@ -64,6 +64,12 @@ tracts |> group_by(state) |> mutate(region = geoseam_vec(pick(income, rent), geo
 - **`geoseam_vec(x, geometry, k, ...)`** returns the factor alone, for `mutate()`, and works by group.
 - **`augment`, `tidy`, `glance`** come from `generics` and are re-exported. `print`, `summary` and a plain `plot` exist. `dplyr` and `ggplot2` are only suggested.
 - **`compare_options(fit)`**: reruns without each option in turn and gives a tibble of variance explained and what changed. Separate, because it costs more runs.
+- **`stability(fit, noise = 0.25, times = 50)`**: draws the regions again with noise added to the data, matches the regions of each redraw to those of the fit by the places they share, and counts how often every border comes back and every place stays.
+  - The solver and the data stay as they are; it only reports. `noise` is a share of each variable's spread, or the analyst's own standard errors. The default is a judgement.
+  - The word is "stability", and the numbers are shares of redraws. They are not called confidence or probability, because they depend on the noise chosen.
+  - It is the slowest thing in the package. A message gives the expected time beforehand when it is over half a minute, worked out from how long the fit took, and there is a progress display in both packages.
+  - The noise comes from the core, so that the same seed gives the same shares in R and in Python.
+  - The number of regions is kept at that of the fit. A redraw that finds no division within the limits is left out and counted in a message.
 
 Imports: Rcpp, sf, rlang, tidyselect, generics, tibble, cli. All of them are already there for anyone using sf with the tidyverse. LinkingTo: Rcpp. Rcpp lives in one small file.
 

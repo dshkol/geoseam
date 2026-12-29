@@ -11,6 +11,7 @@ from ._arrays import check, cost
 from ._checks import GeoseamError, GeoseamWarning, NoDivision
 from ._fit import Fit, geoseam, regions
 from ._seams import Seam, seam
+from ._stability import Stability
 from ._version import __version__
 
 __all__ = [
@@ -19,6 +20,7 @@ __all__ = [
     "GeoseamWarning",
     "NoDivision",
     "Seam",
+    "Stability",
     "__version__",
     "check",
     "cost",

@@ -23,6 +23,9 @@ fit.summary                      # DataFrame with one row for the fit
 fit.seams                        # DataFrame with one row per seam
 fit.compare_options()            # what each option costs
 fit.plot()
+
+settled = fit.stability()        # how settled each border and each place is; draws the regions 50 times more
+settled.plot()                   # or settled.plot("borders")
 ```
 
 [examples/quickstart.py](examples/quickstart.py) runs as it is. `help(geoseam.geoseam)` and `help(geoseam.seam)` have every option.
@@ -39,6 +42,20 @@ fit.plot()
 The search stops after a fixed amount of work, so the same `seed` gives the same regions on the same installation. `effort=1` takes under a second for 100 places and about 3 for 1,000 on two processor cores, the default; lower it while exploring. `cores` sets the number and does not change the regions. Without a seed a new one is drawn, and `fit.seed` has it.
 
 What is wrong with the data is a `GeoseamError`, which is a `ValueError`. If no division meets the conditions, or none was found, it is a `NoDivision`. What was done with places in passing, such as links to islands, is a `GeoseamWarning`.
+
+## How settled the regions are
+
+Some borders hardly depend on the last digits of the data, and others could as well run one place further. `fit.stability()` draws the regions again many times, each time with a little noise added to the data, and counts how often every border comes back and every place stays in its region.
+
+```python
+settled = fit.stability(noise=0.25, times=50, seed=1)
+
+settled.places     # per place: how often it stays, and the region it is in most often otherwise
+settled.borders    # GeoDataFrame, one line per border: in how many redraws it is there
+tracts.join(settled.places[["stays", "runner_up"]])
+```
+
+It takes about as long as 50 fits: under a minute for 200 places, several minutes for 3,000. It says so beforehand when that is more than half a minute, and shows the time left. The shares are percents of redraws at the noise you choose, and not the chance that a border is right. If the data come with standard errors, give those as `noise`, in a DataFrame with a column for each variable; a margin of error from the American Community Survey is 1.645 standard errors.
 
 ## Regions within groups
 

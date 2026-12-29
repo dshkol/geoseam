@@ -85,7 +85,7 @@ sets it for the whole session.}
 }
 \value{
 A \code{geoseam} object, for \code{augment()}, \code{tidy()}, \code{glance()},
-\code{\link[=summary]{summary()}}, \code{\link[=plot]{plot()}} and \code{\link[=compare_options]{compare_options()}}.
+\code{\link[=summary]{summary()}}, \code{\link[=plot]{plot()}}, \code{\link[=compare_options]{compare_options()}} and \code{\link[=stability]{stability()}}.
 }
 \description{
 \code{geoseam()} groups the rows of an sf object, such as counties or census

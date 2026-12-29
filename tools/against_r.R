@@ -43,6 +43,8 @@ done <- parallel::mclapply(names(cases), mc.cores = as.integer(a[5]), mc.presche
   save(name, "prices", geoseam:::border_prices(p)[open])
   save(name, "weight", p$weight)
   save(name, "labels", ifelse(is.na(fit$region), 0, as.integer(fit$region)))
+  settled <- stability(fit, times = 3, effort = as.numeric(a[4]) / 3, seed = 2, progress = FALSE)
+  save(name, "stability", c(t(settled$held), settled$split))
   TRUE
 })
 failed <- !vapply(done, isTRUE, NA)

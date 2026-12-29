@@ -2,6 +2,7 @@
 // This is the whole public interface. Numbers in, numbers out: the core reads and writes no files,
 // prints nothing, and keeps no state between calls, so calls may run side by side.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -47,5 +48,9 @@ struct Answer {
 
 // Without links between them, places fall into separate pieces; every piece gets at least one region.
 Answer solve(const Problem& problem, const Options& options);
+
+// `count` numbers from the normal distribution with mean 0 and spread 1, always the same for a seed. Not used by the
+// search: the packages add them to the data to see which borders stay. Here, so that both add the same.
+std::vector<double> noise(std::size_t count, uint64_t seed);
 
 }  // namespace geoseam

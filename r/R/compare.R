@@ -70,14 +70,22 @@ compare_options <- function(fit) {
   )
 }
 
-# Percent of places outside the region matched to theirs, the largest overlaps matched first.
-moved <- function(a, b) {
-  shared <- table(a, b)
-  kept <- 0
-  while (length(shared) > 0L && max(shared) > 0L) {
+# For each region of `b` the region of `a` it stands for, the largest overlaps matched first. NA if none is left that it
+# shares a place with.
+match_regions <- function(a, b) {
+  shared <- unclass(table(factor(a, seq_len(max(a))), factor(b, seq_len(max(b)))))
+  out <- rep(NA_integer_, ncol(shared))
+  while (max(shared) > 0L) {
     at <- arrayInd(which.max(shared), dim(shared))
-    kept <- kept + shared[at]
-    shared <- shared[-at[1], -at[2], drop = FALSE]
+    out[at[2]] <- at[1]
+    shared[at[1], ] <- 0L
+    shared[, at[2]] <- 0L
   }
-  100 * (1 - kept / length(a))
+  out
+}
+
+# Percent of places outside the region matched to theirs.
+moved <- function(a, b) {
+  now <- match_regions(a, b)[b]
+  100 * mean(is.na(now) | now != a)
 }
