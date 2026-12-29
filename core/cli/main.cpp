@@ -1,4 +1,4 @@
-// The command line: geoseam --task FILE --out FILE [--seed N] [--deadline SECONDS | --effort AMOUNT]
+// The command line: geoseam --task FILE --out FILE [--seed N] [--deadline SECONDS | --effort AMOUNT] [--cores N]
 // Exit codes: 0 an answer was written, 2 the arguments or the task cannot be read, 3 no valid answer.
 #include <chrono>
 #include "io.h"
@@ -14,6 +14,7 @@ int main(int argc, char** argv) {
     else if (k == "--seed") o.seed = strtoull(v.c_str(), nullptr, 10);
     else if (k == "--deadline") { deadline = atof(v.c_str()); byWork = false; }
     else if (k == "--effort") { o.effort = atof(v.c_str()); byWork = true; }
+    else if (k == "--cores") o.cores = atoi(v.c_str());
     else if (k == "--method" && v == "evolve") {}   // the only one; the lab's scripts name it
     else { fprintf(stderr, "bad argument: %s %s\n", argv[i], argv[i + 1]); return 2; }
   }

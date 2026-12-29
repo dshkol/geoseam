@@ -1,31 +1,26 @@
 // The whole search: single runs from random starts, then pairs of answers combined.
 #pragma once
 #include "search.h"
+#include "team.h"
 
 namespace geoseam {
 namespace detail {
 
-struct Solver {
+// What one job does: a single run, or a child of two answers. It has a meter and random numbers of its own.
+struct Worker {
   const Graph& P;
   Meter& meter;
   Rng rng;
   double every;         // exchanges between attempts to split or merge
-  Best best;            // the best answer so far
 
   // A split costs time in proportion to the region, so there are fewer of them where regions are large.
-  Solver(const Graph& graph, Meter& m, uint64_t seed)
+  Worker(const Graph& graph, Meter& m, uint64_t seed)
       : P(graph), meter(m), rng(seed), every(8 * std::max(5.0, P.n / static_cast<double>(startCount(P)))) {}
 
   static int startCount(const Graph& P) {
     int lo = P.kmin, hi = P.kmax;
     if (hi >= P.n) hi = std::max(lo, std::min(P.n, std::max(2, P.n / 50)));
     return std::max(1, std::min(P.n, (lo + hi) / 2));
-  }
-
-  bool offer(const Best& b) {
-    if (!b.ok || !better(P, b.k, b.cost, best)) return false;
-    best = b;
-    return true;
   }
 
   // k regions grown side by side from random places, the lightest first; every separate piece of the map gets one.
@@ -74,11 +69,8 @@ struct Solver {
     Best b;
     s.consider(b);
     double t0 = meter.now();
-    uint64_t before = meter.work.proposals;
     s.anneal(end - 0.02 * (end - t0), b, Search::kStart * unit, Search::kEnd * unit);
     if (b.ok) { s.begin(b.lab); s.polish(b, end); }
-    proposals_ += static_cast<double>(meter.work.proposals - before);
-    time_ += meter.now() - t0;
     return b;
   }
 
@@ -130,10 +122,10 @@ struct Solver {
   }
 
   // A child of two answers: a search on the pieces of their overlay, then one on places.
-  Best combine(const Best& A, const Best& B, double time) {
+  Best combine(const Best& A, const Best& B, double end) {
     const Best& parent = better(P, A.k, A.cost, B) ? A : B;
     Best child = parent;
-    double unit = 100.0 / P.places, half = 0.5 * time;
+    double unit = 100.0 / P.places, half = 0.5 * (end - meter.now());
     {
       Graph Q;
       vector<int> pieceOf;
@@ -160,6 +152,28 @@ struct Solver {
     if (f.ok) { s.begin(f.lab); s.polish(f, t0 + half); }
     return f.ok && better(P, f.k, f.cost, child) ? f : child;
   }
+};
+
+struct Solver {
+  static const int kAhead = 8;   // children under way at a time, when going by work
+  static const int kRow = 4;     // runs come in multiples of this, when going by work
+
+  const Graph& P;
+  Meter& meter;         // of the whole search: the work of a job is added when its answer is taken
+  Rng rng;
+  Team team;
+  Best best;            // the best answer so far
+
+  Solver(const Graph& graph, Meter& m, uint64_t seed, int cores) : P(graph), meter(m), rng(seed), team{m, cores} {}
+
+  // By the clock, all cores work at the same time; by work, how many there are must not matter.
+  int row() const { return meter.byClock ? team.cores : kRow; }
+
+  bool offer(const Best& b) {
+    if (!b.ok || !better(P, b.k, b.cost, best)) return false;
+    best = b;
+    return true;
+  }
 
   double differ(const vector<int>& a, const vector<int>& b) const {   // borders in one and not in the other
     long d = 0;
@@ -182,71 +196,96 @@ struct Solver {
     return out >= 0;
   }
 
+  Job single(double length) {
+    uint64_t seed = rng.next();
+    return {length, [this, seed](Meter& m, double stop) { return Worker(P, m, seed).singleRun(stop); }};
+  }
+  Job child(const Best& A, const Best& B, double length) {
+    uint64_t seed = rng.next();
+    return {length, [this, seed, A, B](Meter& m, double stop) { return Worker(P, m, seed).combine(A, B, stop); }};
+  }
+
+  // Runs outside the population: one, or by the clock one on each core. Exchanges a core makes in a second.
+  double aside(double length) {
+    int cores = meter.byClock ? team.cores : 1, given = 0;
+    double t0 = meter.now(), before = static_cast<double>(meter.work.proposals);
+    team.run(cores, t0 + length, [&](double, int) { return given++ < cores ? single(length) : Job(); }, [&](const Best& b) { offer(b); });
+    double rate = (static_cast<double>(meter.work.proposals) - before) / (meter.now() - t0) / cores;
+    return rate > 0 ? rate : 2e7;
+  }
+
   // A population of short runs, then children of two members. When nothing new has come for a while all
-  // but the best make way for fresh runs, and so on.
-  void evolve(double end) {
-    double total = end - meter.now(), rate = proposals_ > 0 && time_ > 0 ? proposals_ / time_ : 2e7;
-    double size = std::max(1.0, P.n / 100.0 / std::max(1, best.ok ? best.k : startCount(P)));
-    double wanted = 10000 * size * P.n / rate, share = 0.4 * total;   // time for a run of 10,000 sweeps, more for large regions
-    int members = std::max(5, std::min(24, static_cast<int>(std::min(1e6, share / wanted))));
-    if (share / members < 0.3 * wanted) { members = 3; share = 0.85 * total; }   // too little time even for five
-    double run = std::min(share / members, 2 * wanted), step = std::min(0.1 * run, 0.02 * total);
+  // but the best make way for fresh runs, and so on. `rate` is exchanges a core makes in a second.
+  void evolve(double end, double rate) {
+    const double total = end - meter.now(), cores = meter.byClock ? team.cores : 1;
+    double size = std::max(1.0, P.n / 100.0 / std::max(1, best.ok ? best.k : Worker::startCount(P)));
+    double wanted = 10000 * size * P.n / rate, share = 0.4 * total * cores;   // time for a run of 10,000 sweeps, more for large regions
+    auto whole = [&](int m) { return (m + row() - 1) / row() * row(); };   // so that no core waits for the last of them
+    int members = std::max(whole(4), std::min(24, static_cast<int>(std::min(1e6, share / wanted))) / row() * row());
+    if (share / members < 0.3 * wanted) { members = meter.byClock ? whole(3) : 3; share = 0.85 * total * cores; }   // too little time even for the fewest
+    const double run = std::min(share / members, 2 * wanted), step = std::min(0.1 * run, 0.02 * total);
     vector<Best> population;
-    auto fill = [&] {
-      while (static_cast<int>(population.size()) < members && meter.now() < end - 0.2 * run) {
-        Best b = singleRun(std::min(end, meter.now() + run));
-        if (b.ok) { population.push_back(b); offer(b); }
-      }
+    auto fill = [&](double length) {
+      int fresh = 0;
+      team.run(members, end, [&](double left, int under) {
+        return fresh + under < members && left > 0.2 * length ? single(std::min(length, left)) : Job();
+      }, [&](const Best& b) { offer(b); if (b.ok) { population.push_back(b); fresh++; } });
     };
-    fill();
+    auto breed = [&] {
+      int dry = 0, m = static_cast<int>(population.size());
+      team.run(kAhead, end, [&](double left, int) {
+        if (dry >= 3 * members || left <= 0.5 * step) return Job();
+        auto pick = [&] {
+          int i = rng.below(m), j = rng.below(m);
+          return better(P, population[i].k, population[i].cost, population[j]) ? i : j;
+        };
+        int i = pick(), j = pick();
+        while (j == i) j = rng.below(m);
+        return child(population[i], population[j], std::min(step, left));
+      }, [&](const Best& c) { offer(c); dry = place(population, c) ? 0 : dry + 1; });
+    };
+    fill(run);
     if (population.empty()) { if (!best.ok) return; population.push_back(best); }
-    int dry = 0;
-    while (true) {
-      double now = meter.now();
-      if (now + 0.5 * step >= end) break;
-      int m = static_cast<int>(population.size());
-      if (m < 2 || dry >= 3 * members) {
-        dry = 0; population.assign(1, best);
-        fill();
-        if (population.size() < 2) { offer(singleRun(end)); break; }
-        continue;
-      }
-      auto pick = [&] {
-        int i = rng.below(m), j = rng.below(m);
-        return better(P, population[i].k, population[i].cost, population[j]) ? i : j;
-      };
-      int i = pick(), j = pick();
-      while (j == i) j = rng.below(m);
-      Best c = combine(population[i], population[j], std::min(step, end - now));
-      offer(c);
-      if (place(population, c)) dry = 0; else dry++;
+    if (population.size() > 1) breed();
+    for (double left; (left = end - meter.now()) > 0.5 * step;) {
+      double length = std::min(run, 0.4 * left * cores / members);
+      if (length > 0.2 * run) { population.assign(1, best); fill(length); }   // else there is no time for it: go on with the old ones
+      if (population.size() < 2) { aside(end - meter.now()); break; }
+      breed();
     }
   }
 
   void solve(double end) {
-    offer(singleRun(meter.now() + 0.03 * (end - meter.now())));   // a pilot: a first answer, and the speed
-    evolve(end);
+    double rate = aside(0.03 * (end - meter.now()));   // a pilot: a first answer, and the speed
+    evolve(end, rate);
   }
-
- private:
-  double proposals_ = 0, time_ = 0;   // of single runs
 };
 
-// As many regions as possible: ask for one more than the best so far, for half of the time; then the
-// lowest cost at the number reached.
-inline Best mostRegions(Graph P, Meter& meter, uint64_t seed, double end) {
+// As many regions as possible: ask for more than the best so far, several numbers side by side, for half of the
+// time; then the lowest cost at the number reached.
+inline Best mostRegions(Graph P, Meter& meter, uint64_t seed, double end, int cores) {
   int lo = P.kmin, hi = P.kmax, k = std::max(lo, std::min(hi, static_cast<int>(0.7 * hi)));
   P.mostRegions = false;
-  double t0 = meter.now(), half = t0 + 0.5 * (end - t0), step = 0.02 * (end - t0);
-  Solver s(P, meter, seed);
+  const double t0 = meter.now(), half = t0 + 0.5 * (end - t0), before = static_cast<double>(meter.work.proposals);
+  double step = 0.02 * (end - t0);
+  Solver s(P, meter, seed, cores);
+  const int row = s.row();
   while (meter.now() < half && k <= hi) {
-    P.kmin = P.kmax = k;
-    Best b = s.singleRun(std::min(half, meter.now() + step));
-    if (b.ok) { s.best = b; k++; }
+    int given = 0;
+    bool found = false;
+    const double length = std::min(step, (half - meter.now()) * (meter.byClock ? cores : 1) / row);
+    s.team.run(row, half, [&](double, int) {
+      if (given == row) return Job();
+      int ask = k + given++ % (hi - k + 1);
+      uint64_t own = s.rng.next();
+      return Job{length, [&P, ask, own](Meter& m, double stop) { Graph Q = P; Q.kmin = Q.kmax = ask; return Worker(Q, m, own).singleRun(stop); }};
+    }, [&](const Best& b) { if (b.ok && b.k > s.best.k) { s.best = b; found = true; } });
+    if (found) k = s.best.k + 1;
     else if (!s.best.ok && k > lo) k = std::max(lo, std::min(k - 1, static_cast<int>(0.9 * k)));
     else step *= 1.5;
   }
-  if (s.best.ok) { P.kmin = P.kmax = s.best.k; s.evolve(end); }
+  double rate = (static_cast<double>(meter.work.proposals) - before) / (meter.now() - t0) / (meter.byClock ? cores : 1);
+  if (s.best.ok) { P.kmin = P.kmax = s.best.k; s.evolve(end, rate); }
   return s.best;
 }
 

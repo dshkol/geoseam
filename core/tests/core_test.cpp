@@ -53,9 +53,9 @@ static int totals() {   // what is kept up to date move by move, against a full 
     if (trial == 4) q.from.erase(q.from.begin() + 100), q.to.erase(q.to.begin() + 100);
     for (size_t e = 0; e < q.from.size(); e++) q.price.push_back(trial >= 3 ? 0.4 * (r.u() - 0.5) : 0.1);
     Built b(q); CHECK(b.v.status == Status::ok, "%s", b.v.reason.c_str());
-    const Graph& P = b.P; double u = 100.0 / P.n; vector<Best> pool; Solver solver(P, b.meter, trial);
+    const Graph& P = b.P; double u = 100.0 / P.n; vector<Best> pool; Worker solver(P, b.meter, trial);
     for (int run = 0; run < 6; run++) {
-      Search s(P, b.meter, r.next(), solver.every); s.begin(solver.grow(Solver::startCount(P))); int cuts = 0;
+      Search s(P, b.meter, r.next(), solver.every); s.begin(solver.grow(Worker::startCount(P))); int cuts = 0;
       for (int i = 0; i < 40000; i++) {
         s.exchange(u); if (i % 200 == 0) { s.merge(u); s.split(u); }
         if (i % 97 == 0) {
@@ -99,7 +99,7 @@ static int hub() {   // the 257th neighbour ends the first search; its marks mus
 }
 
 static int start() {   // a run without time still returns a valid start
-  Problem q = grid(1, 4, 1, 1); q.k_min = q.k_max = 2; Built b(q); Solver s(b.P, b.meter, 1);
+  Problem q = grid(1, 4, 1, 1); q.k_min = q.k_max = 2; Built b(q); Worker s(b.P, b.meter, 1);
   CHECK(s.singleRun(-1).ok, "the start was lost");
   return 0;
 }
@@ -167,6 +167,52 @@ static int same() {   // same seed and effort, ten times in a row and eight at o
   return 0;
 }
 
+static int cores() {   // the same answer with any number of threads, in all the ways the search can go; by the clock, on time
+  for (int trial = 0; trial < 8; trial++) {   // plain, limits, prices of both signs, most regions, a range of k, two pieces, tight limits, hardly any work
+    Problem q = grid(20 + trial, 25, 3, trial); Rng r(trial); q.k_min = q.k_max = 12;
+    if (trial == 1) q.lower = 30;
+    if (trial == 2) for (size_t e = 0; e < q.from.size(); e++) q.price.push_back(0.3 * (r.u() - 0.3));
+    if (trial == 3 || trial == 6) { for (int v = 0; v < q.n; v++) q.weight.push_back(1 + r.below(9)); q.lower = trial == 3 ? 60 : 200; q.k_min = trial == 3 ? 1 : 13; q.k_max = trial == 3 ? q.n : 13; q.most_regions = trial == 3; }
+    if (trial == 4) { q.k_min = 5; q.k_max = 20; }
+    if (trial == 5) for (size_t e = q.from.size(); e-- > 0;) if ((q.from[e] % 25 < 12) != (q.to[e] % 25 < 12)) { q.from.erase(q.from.begin() + e); q.to.erase(q.to.begin() + e); }
+    Options o; o.seed = trial; o.effort = trial == 7 ? 0.0001 : 0.06; Answer one = solve(q, o);
+    CHECK(one.status == Status::ok && valid(q, one.labels), "trial %d: %s", trial, one.reason.c_str());
+    for (int c : {2, 3, 4, 7, 30}) { o.cores = c; Answer a = solve(q, o); CHECK(a.labels == one.labels && a.cost == one.cost && a.moves == one.moves && a.spent == one.spent, "trial %d differs at %d cores", trial, c); }
+    using C = std::chrono::steady_clock; C::time_point t = C::now();
+    o.seconds = 0.3; o.cores = 3; Answer a = solve(q, o); double s = std::chrono::duration<double>(C::now() - t).count();
+    CHECK(a.status == Status::ok && valid(q, a.labels), "trial %d by the clock: %s", trial, a.reason.c_str()); CHECK(s < 0.45, "trial %d took %.2f s of 0.3", trial, s);
+  }
+  Problem q = grid(4, 4, 1, 1); q.k_min = q.k_max = 3; Options o; o.cores = 0; CHECK(solve(q, o).status == Status::bad_input, "0 cores accepted");
+  return 0;
+}
+
+static int halt() {   // several threads: only the caller's is asked whether to stop, and all are gone soon after a yes or an exception
+  using C = std::chrono::steady_clock;
+  for (int side : {20, 300}) for (int seconds = 0; seconds < 2; seconds++) for (int wait : {0, 3, 9}) for (int throws = 0; throws < 2; throws++) {
+    Problem q = grid(side, side, 3, 1); q.k_min = q.k_max = side == 20 ? 10 : 30; q.most_regions = wait == 9;
+    std::thread::id me = std::this_thread::get_id(); bool other = false; int asked = 0; C::time_point yes;
+    Options o; o.effort = 50; o.seconds = 50 * seconds; o.cores = 4;
+    o.interrupted = [&] { other |= std::this_thread::get_id() != me; if (asked++ < wait) return false; yes = C::now(); if (throws) throw 7; return true; };
+    int thrown = 0; Status got = Status::ok; try { got = solve(q, o).status; } catch (int x) { thrown = x; }
+    double s = std::chrono::duration<double>(C::now() - yes).count();
+    CHECK(throws ? thrown == 7 : got == Status::interrupted, "it went on"); CHECK(!other, "asked in another thread"); CHECK(asked == wait + 1, "asked again after a yes"); CHECK(s < 0.2, "%.2f s to stop", s);
+  }
+  return 0;
+}
+
+static int team() {   // results in order; an exception in any thread comes out, and the others stop
+  for (int cores : {1, 2, 5}) for (int fails : {-1, 0, 13}) {
+    Meter meter(false, nullptr); Team t{meter, cores}; int given = 0, taken = 0, caught = 0; bool order = true;
+    try {
+      t.run(6, 1e9, [&](double, int) { int i = given; if (i == 40) return Job(); given++;
+        return Job{1, [i, fails](Meter& m, double) { std::this_thread::sleep_for(std::chrono::milliseconds(i * 7 % 5)); m.poll(); if (i == fails) throw std::bad_alloc(); Best b; b.k = i; return b; }}; },
+        [&](const Best& b) { order &= b.k == taken++ && given <= taken + 5; });
+    } catch (const std::bad_alloc&) { caught = 1; }
+    CHECK(order, "%d threads: out of order", cores); CHECK(caught == (fails >= 0), "%d threads: the exception was lost", cores); CHECK(fails >= 0 || taken == 40, "%d threads: %d taken", cores, taken);
+  }
+  return 0;
+}
+
 static int stop() {   // the callback is asked often, on a large map too, and stops the search
   for (int side : {20, 400}) {
     Problem q = grid(side, side, 3, 1); q.k_min = q.k_max = side == 20 ? 10 : 3;
@@ -194,7 +240,7 @@ static int refused() {
 
 int main(int argc, char** argv) {
   std::string t = argc > 1 ? argv[1] : "";
-  int bad = t == "totals" ? totals() : t == "hub" ? hub() : t == "start" ? start() : t == "small" ? small() : t == "answers" ? answers() : t == "same" ? same() : t == "stop" ? stop() : t == "refused" ? refused() : 2;
+  int bad = t == "totals" ? totals() : t == "hub" ? hub() : t == "start" ? start() : t == "small" ? small() : t == "answers" ? answers() : t == "same" ? same() : t == "cores" ? cores() : t == "halt" ? halt() : t == "team" ? team() : t == "stop" ? stop() : t == "refused" ? refused() : 2;
   if (!bad) printf("ok\n");
   return bad;
 }

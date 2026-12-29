@@ -1,8 +1,11 @@
 // How long a search has been going: by the clock, or by counting work, which is the same on every run.
 #pragma once
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <thread>
 
 namespace geoseam {
 namespace detail {
@@ -27,31 +30,50 @@ struct Work {
     return 1e-9 * (1.5 * proposals + 9.0 * scored + 0.2 * scoredValues + 32.0 * visited + 90.0 * kept +
                    125.0 * tree + 3.2 * treeValues + 60.0 * scanned);
   }
+  void add(const Work& o) {
+    proposals += o.proposals; scored += o.scored; scoredValues += o.scoredValues; visited += o.visited;
+    kept += o.kept; tree += o.tree; treeValues += o.treeValues; scanned += o.scanned;
+  }
 };
 
+// Every job has a meter of its own, which counts the work of that job alone. The clock, and the word to stop,
+// are the same for all meters of a search.
 class Meter {
   using Clock = std::chrono::steady_clock;
-  Clock::time_point start_ = Clock::now(), asked_ = start_;
-  bool byClock_;
-  std::function<bool()> interrupted_;
+  struct Common {
+    Clock::time_point start = Clock::now(), asked = start;
+    std::thread::id caller = std::this_thread::get_id();
+    std::function<bool()> interrupted;
+    std::atomic<bool> stop{false};
+  };
+  std::shared_ptr<Common> common_;
 
  public:
+  const bool byClock;
   Work work;
-  Meter(bool byClock, std::function<bool()> interrupted) : byClock_(byClock), interrupted_(std::move(interrupted)) {}
+  Meter(bool clock, std::function<bool()> interrupted) : common_(std::make_shared<Common>()), byClock(clock) { common_->interrupted = std::move(interrupted); }
+  Meter fresh() const { return Meter(common_, byClock); }   // for one job
 
-  // Lets the caller stop the search. Cheap enough for every few thousand steps of a long loop.
+  // Lets the caller stop the search. Cheap enough for every few thousand steps of a long loop. The caller's
+  // function is only ever called from the caller's thread; the others learn of it through stopAll.
   void poll() {
-    if (!interrupted_) return;
+    Common& c = *common_;
+    if (c.stop.load(std::memory_order_relaxed)) throw Interrupted();
+    if (!c.interrupted || std::this_thread::get_id() != c.caller) return;
     Clock::time_point t = Clock::now();
-    if (std::chrono::duration<double>(t - asked_).count() < 0.05) return;
-    asked_ = t;
-    if (interrupted_()) throw Interrupted();
+    if (std::chrono::duration<double>(t - c.asked).count() < 0.05) return;
+    c.asked = t;
+    if (c.interrupted()) throw Interrupted();
   }
-  double elapsed() const { return std::chrono::duration<double>(Clock::now() - start_).count(); }
+  void stopAll() { common_->stop = true; }
+  double elapsed() const { return std::chrono::duration<double>(Clock::now() - common_->start).count(); }
   double now() {
     poll();
-    return byClock_ ? elapsed() : work.seconds();
+    return byClock ? elapsed() : work.seconds();
   }
+
+ private:
+  Meter(std::shared_ptr<Common> common, bool clock) : common_(std::move(common)), byClock(clock) {}
 };
 
 }  // namespace detail

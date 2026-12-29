@@ -51,6 +51,12 @@ Answer solve(const Problem& problem, const Options& options) {
     out.reason = "effort, or seconds, must be a number above 0";
     return out;
   }
+  if (options.cores < 1) {
+    out.status = Status::bad_input;
+    out.reason = "cores must be 1 or more";
+    return out;
+  }
+  const int cores = std::min(options.cores, 256);
   Meter meter(byClock, options.interrupted);
   double end = byClock ? options.seconds : options.effort * workFor(std::max(0, problem.n));
   try {
@@ -59,8 +65,8 @@ Answer solve(const Problem& problem, const Options& options) {
     if (v.status != Status::ok) { out.status = v.status; out.reason = v.reason; return out; }
     Best best;
     if (!onlyOneAnswer(P, meter, best)) {
-      if (P.mostRegions) best = mostRegions(P, meter, options.seed, end);
-      else { Solver s(P, meter, options.seed); s.solve(end); best = std::move(s.best); }
+      if (P.mostRegions) best = mostRegions(P, meter, options.seed, end, cores);
+      else { Solver s(P, meter, options.seed, cores); s.solve(end); best = std::move(s.best); }
     }
     out = finish(P, meter, best);
   } catch (const Interrupted&) {
