@@ -17,8 +17,9 @@
 #' slightly better answers. It stops after a fixed amount of work, so the same
 #' seed and `effort` give the same regions on the same installation, however
 #' busy the computer is. With `seconds` it stops by the clock instead, and
-#' answers can vary. `effort = 1` takes about 5 seconds plus 5 for every 1,000
-#' places on a recent laptop. Lower it while exploring.
+#' answers can vary. On a recent laptop `effort = 1` takes 1 to 2 seconds for
+#' 100 places, 8 for 500 and 10 for 1,000, and 5 more for every further 1,000.
+#' Lower it while exploring.
 #'
 #' **A caution.** Some division always comes out, also from data without any
 #' regions in it. A high share of variance explained does not show that the
@@ -71,7 +72,7 @@
 #' nc$nonwhite <- nc$NWBIR74 / nc$BIR74
 #'
 #' fit <- nc |>
-#'   geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.02, seed = 1)
+#'   geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.1, seed = 1)
 #' fit
 #' glance(fit)
 #' tidy(fit)
@@ -82,7 +83,7 @@
 #' # between 4 and 8 regions with at least 20,000 births each
 #' nc |>
 #'   geoseam(c(sids, nonwhite), k = c(4, 8), weight = BIR74, min_size = 20000,
-#'     effort = 0.02, seed = 1) |>
+#'     effort = 0.1, seed = 1) |>
 #'   glance()
 geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0,
                     border = c("count", "length"), seams = NULL, nb = NULL, islands = c("error", "link"),
@@ -126,8 +127,9 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
 #' each group.
 #'
 #' @details
-#' Each group is a search of its own, and with `effort = 1` each takes 5 seconds
-#' or more. Lower `effort` when there are many groups.
+#' Each group is a search of its own, so the time depends on the size of the
+#' groups: with `effort = 1`, 1 to 2 seconds for one of 100 places and 5 for one
+#' of 350. Lower `effort` when there are many.
 #'
 #' `weight`, `nb` and the columns named in [seam()] are found in the data as
 #' anywhere in `mutate()`. In grouped data `nb` would have to count rows within
@@ -150,7 +152,7 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
 #' nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 #'
 #' nc |>
-#'   mutate(region = geoseam_vec(pick(BIR74, SID74), geometry, k = 5, effort = 0.02)) |>
+#'   mutate(region = geoseam_vec(pick(BIR74, SID74), geometry, k = 5, effort = 0.1)) |>
 #'   group_by(region) |>
 #'   summarise(births = sum(BIR74))
 geoseam_vec <- function(x, geometry, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0,

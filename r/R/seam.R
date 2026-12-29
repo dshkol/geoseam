@@ -57,7 +57,7 @@
 #' road <- st_sfc(st_linestring(rbind(c(-84, 35.4), c(-76, 35.9))), crs = st_crs(nc))
 #'
 #' fit <- geoseam(nc, c(BIR74, SID74), k = 5, compactness = 0.4,
-#'   seams = seam(road), effort = 0.02, seed = 1)
+#'   seams = seam(road), effort = 0.1, seed = 1)
 #' glance(fit)
 seam <- function(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier")) {
   call <- rlang::current_env()

@@ -26,7 +26,7 @@ struct Problem {
 
 struct Options {
   uint64_t seed = 1;
-  double effort = 1;                // work to do; 1 is what 5 + 5 n / 1000 seconds gave on the reference machine
+  double effort = 1;                // work to do; 1 is what 5 min(1, n / 500) + 5 n / 1000 seconds give on the reference machine
   double seconds = 0;               // above 0: stop by the clock instead, and answers can vary from run to run
   std::function<bool()> interrupted;   // asked about every 0.05 s; true stops the search
 };

@@ -93,8 +93,9 @@ compact regions; try 0.1 to 1.
 slightly better answers. It stops after a fixed amount of work, so the same
 seed and \code{effort} give the same regions on the same installation, however
 busy the computer is. With \code{seconds} it stops by the clock instead, and
-answers can vary. \code{effort = 1} takes about 5 seconds plus 5 for every 1,000
-places on a recent laptop. Lower it while exploring.
+answers can vary. On a recent laptop \code{effort = 1} takes 1 to 2 seconds for
+100 places, 8 for 500 and 10 for 1,000, and 5 more for every further 1,000.
+Lower it while exploring.
 
 \strong{A caution.} Some division always comes out, also from data without any
 regions in it. A high share of variance explained does not show that the
@@ -112,7 +113,7 @@ nc$sids <- 1000 * nc$SID74 / nc$BIR74
 nc$nonwhite <- nc$NWBIR74 / nc$BIR74
 
 fit <- nc |>
-  geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.02, seed = 1)
+  geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.1, seed = 1)
 fit
 glance(fit)
 tidy(fit)
@@ -123,7 +124,7 @@ plot(regions[".region"])
 # between 4 and 8 regions with at least 20,000 births each
 nc |>
   geoseam(c(sids, nonwhite), k = c(4, 8), weight = BIR74, min_size = 20000,
-    effort = 0.02, seed = 1) |>
+    effort = 0.1, seed = 1) |>
   glance()
 }
 \seealso{

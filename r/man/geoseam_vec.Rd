@@ -77,8 +77,9 @@ and returns the regions as a factor. On grouped data it makes regions within
 each group.
 }
 \details{
-Each group is a search of its own, and with \code{effort = 1} each takes 5 seconds
-or more. Lower \code{effort} when there are many groups.
+Each group is a search of its own, so the time depends on the size of the
+groups: with \code{effort = 1}, 1 to 2 seconds for one of 100 places and 5 for one
+of 350. Lower \code{effort} when there are many.
 
 \code{weight}, \code{nb} and the columns named in \code{\link[=seam]{seam()}} are found in the data as
 anywhere in \code{mutate()}. In grouped data \code{nb} would have to count rows within
@@ -91,7 +92,7 @@ library(dplyr, warn.conflicts = FALSE)
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 
 nc |>
-  mutate(region = geoseam_vec(pick(BIR74, SID74), geometry, k = 5, effort = 0.02)) |>
+  mutate(region = geoseam_vec(pick(BIR74, SID74), geometry, k = 5, effort = 0.1)) |>
   group_by(region) |>
   summarise(births = sum(BIR74))
 \dontshow{\}) # examplesIf}

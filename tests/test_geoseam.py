@@ -87,7 +87,7 @@ def test_effort_gives_the_same_answer_each_time(tmp_path):
     e, X = grid(15, 15), noisy(15, 15, 4); t = tmp_path / "t.json"
     t.write_text(json.dumps({"problem": {"k": 7, "lambda": 0.1}, "instance": {"n": 225, "edges": e.tolist(), "x": X.tolist()}})); got = set()
     for i in range(3):
-        subprocess.run([geoseam._binary(), "--task", t, "--out", tmp_path / f"{i}.json", "--effort", "0.1", "--seed", "3"], check=True); got.add((tmp_path / f"{i}.json").read_text())
+        subprocess.run([geoseam._binary(), "--task", t, "--out", tmp_path / f"{i}.json", "--effort", "0.2", "--seed", "3"], check=True); got.add((tmp_path / f"{i}.json").read_text())
     assert len(got) == 1 and geoseam.check(e, json.loads(got.pop()), 7) == []
 
 

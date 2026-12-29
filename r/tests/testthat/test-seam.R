@@ -91,7 +91,7 @@ test_that("a seam is a column, a vector or something from outside the data", {
   expect_identical(pairs_marked(quick(data, a, k = 3, compactness = 0.4, seams = seam(outside))), 10L)
   expect_between(marked(data, quote(.data[["side"]])), data, 3)
   plain <- sf::st_drop_geometry(data)
-  fit <- geoseam(plain, a, k = 3, nb = lapply(sf::st_intersects(data), as.integer), compactness = 0.4, seams = seam(side), effort = 0.01, seed = 1)
+  fit <- geoseam(plain, a, k = 3, nb = lapply(sf::st_intersects(data), as.integer), compactness = 0.4, seams = seam(side), effort = 0.2, seed = 1)
   expect_identical(pairs_marked(fit), 10L)
 })
 

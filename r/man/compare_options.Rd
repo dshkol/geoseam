@@ -38,6 +38,6 @@ chance can be larger than the cost of an option.
 library(sf)
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 fit <- geoseam(nc, c(BIR74, SID74), k = 5, compactness = 0.4, min_size = 10,
-  effort = 0.02, seed = 1)
+  effort = 0.1, seed = 1)
 compare_options(fit)
 }

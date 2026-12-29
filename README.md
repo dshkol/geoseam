@@ -59,6 +59,8 @@ glance(fit)     # one row for the fit, with how much of each seam is used
 
 In Python, the search stops by the clock, after 5 seconds plus 5 for every 1,000 places unless you set `seconds`. The same seed can therefore give a slightly different answer each time.
 
+In R, `effort = 1` is the same amount of search from 500 places on, and less for smaller maps: 1 to 2 seconds for 100 places.
+
 ## How it searches
 
 It starts from random connected regions and improves them by simulated annealing, with three kinds of change:

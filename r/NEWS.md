@@ -5,3 +5,6 @@
 * `geoseam_vec()` returns the regions as a factor, for `mutate()`, also within groups.
 * `seam()` takes columns, polygons and lines such as rivers and roads.
 * `compare_options()` shows what each option costs.
+* `islands = "link"` joins separate pieces to the nearest place, also those that a seam with `never_cross = TRUE` and missing neighbours cut off inside their own side.
+* `glance()` tells for each seam how many pairs of neighbours it separates, and how many of those are used as borders.
+* Maps of fewer than 500 places are searched for less time: 1 to 2 seconds for 100 places with `effort = 1`.

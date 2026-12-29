@@ -39,6 +39,11 @@ def work(n, arm):
     return 5 * share + 5 * n / 1000
 
 
+def differ(n, arms):
+    """The present amount and the arms that are less, or nothing if none is."""
+    less = [a for a in arms if work(n, a) < work(n, "now") - 1e-9]; return ["now"] + less if less else []
+
+
 def main():
     solver, seeds, arms = sys.argv[1], ROUNDS[sys.argv[2]][0], sys.argv[3:] or ROUNDS[sys.argv[2]][1].split()
     with tempfile.TemporaryDirectory() as d:
@@ -47,7 +52,7 @@ def main():
             Path(f).write_text(json.dumps({"problem": {"k": k, "lambda": price}, "instance": {"n": n, "edges": e.tolist(), "x": X.tolist()}}))
             subprocess.run([solver, "--task", f, "--out", f + ".out", "--effort", repr(work(n, a) / work(n, "now")), "--seed", str(s + 1)], check=True)
             return q, cost(e, X, json.loads(Path(f + ".out").read_text()), price)
-        todo = [(n, s, k, price, a) for n in SIZES[::-1] for s in seeds for k in KS if k <= n / 2 for price in PRICES for a in ["now"] + arms if a == "now" or work(n, a) < work(n, "now") - 1e-9]
+        todo = [(n, s, k, price, a) for n in SIZES[::-1] for s in seeds for k in KS if k <= n / 2 for price in PRICES for a in differ(n, arms)]
         with ThreadPoolExecutor(10) as ex: D = dict(ex.map(one, todo))
     print("Mean cost above the present amount, points (standard error), and the largest mean over any k and price")
     for a in arms:

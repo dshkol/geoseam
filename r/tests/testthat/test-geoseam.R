@@ -76,10 +76,10 @@ test_that("the same seed gives the same regions, and set.seed() decides without 
   for (i in 1:9) expect_identical(regions_of(quick(nc, sids, k = 6)), want)
 
   withr::local_seed(4)
-  first <- geoseam(nc, sids, k = 6, effort = 0.01)
+  first <- geoseam(nc, sids, k = 6, effort = 0.2)
   set.seed(4)
-  again <- geoseam(nc, sids, k = 6, effort = 0.01)
-  other <- geoseam(nc, sids, k = 6, effort = 0.01)
+  again <- geoseam(nc, sids, k = 6, effort = 0.2)
+  other <- geoseam(nc, sids, k = 6, effort = 0.2)
   expect_identical(first$region, again$region)
   expect_false(first$problem$seed == other$problem$seed)
 

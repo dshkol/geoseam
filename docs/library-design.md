@@ -10,7 +10,7 @@ Dmitry's rule for the R package: "maximize compatibilty with sf+tidy workflows".
 
 ## Core
 One call: values, neighbour pairs, a price per pair, place weights, limits, k or a range, seed, and how long to search. Back: labels, cost, moves tried, or a reason for failure.
-- **Search length** is an amount of work (`effort`, 1 = about what the time rule 5 + 5n/1000 s gave on the lab machine) or a time limit in seconds. With `effort`, the same seed gives the same answer on the same build, however busy the machine is. All internal shares of time become shares of work.
+- **Search length** is an amount of work (`effort`; 1 = what 5 min(1, n / 500) + 5n / 1000 s give on the lab machine, chosen as told below) or a time limit in seconds. With `effort`, the same seed gives the same answer on the same build, however busy the machine is. All internal shares of time become shares of work.
 - **Prices may be negative** (seams stronger than 1). Everything that assumed otherwise is checked, contraction and "is this region worth merging" included.
 - An interrupt callback, polled at least every 0.1 s or so. Two calls at once in one process must not touch each other.
 
@@ -100,3 +100,18 @@ Maps of 200 to 500 places need nearly all of the present work, and those below 1
 - **Maps:** the same kinds, sizes, k and prices, but fresh ones and 32 at each size, because the noise was as large as the bar.
 - **Choice:** the largest m within the same 0.05 points at every size. If none passes, `effort = 1` stays as it is.
 - **Confirmations:** the same two, the first on 32 more fresh maps; a failure sends the choice to the next smaller m.
+
+**Result of the second round**, in points above the present amount (standard errors up to 0.03; a dash where nothing changes):
+
+| Places | m = 700 | 500 | 350 | 200 | 700, confirmation | 500, confirmation |
+|--:|--:|--:|--:|--:|--:|--:|
+| 20 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| 50 | 0.008 | 0.005 | 0.003 | 0.002 | 0.017 | 0.005 |
+| 100 | 0.039 | 0.027 | 0.025 | 0.000 | -0.024 | -0.002 |
+| 200 | 0.044 | 0.014 | 0.032 | - | 0.033 | 0.016 |
+| 350 | 0.039 | 0.021 | - | - | 0.028 | 0.033 |
+| 500 | 0.010 | - | - | - | 0.051 | - |
+
+All four pass, so the choice was m = 700. Its confirmation fails at 500 places (0.0506 against 0.05), which by the rule leaves m = 500. That is confirmed, on the same maps, and check 3 finds the best answer on all 154 small maps at `effort = 1`.
+
+**The rule: `effort = 1` is 5 min(1, n / 500) + 5n / 1000 seconds of the reference machine.** For 20 places that is 0.3 s of the 5.1 s before, for 100 1.5 of 5.5, for 200 3 of 6, for 350 5.25 of 6.75, and from 500 on the same.

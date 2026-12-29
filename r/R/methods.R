@@ -38,7 +38,7 @@
 #' @examples
 #' library(sf)
 #' nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
-#' fit <- geoseam(nc, c(BIR74, SID74), k = 4, effort = 0.02, seed = 1)
+#' fit <- geoseam(nc, c(BIR74, SID74), k = 4, effort = 0.1, seed = 1)
 #' augment(fit)[, ".region"]
 #' tidy(fit)
 #' glance(fit)

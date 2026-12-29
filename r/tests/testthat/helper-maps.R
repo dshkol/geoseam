@@ -16,7 +16,7 @@ nc_map <- function() {
   nc
 }
 
-quick <- function(...) geoseam(..., effort = 0.01, seed = 1)
+quick <- function(...) geoseam(..., effort = 0.2, seed = 1)
 
 regions_of <- function(fit) as.integer(fit$region)
 

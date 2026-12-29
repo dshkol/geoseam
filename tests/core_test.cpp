@@ -127,7 +127,7 @@ static int small() {   // every answer listed
       lab[i]++; most[i] = std::max(most[i - 1], lab[i]);
       for (int j = i + 1; j < n; j++) { lab[j] = 0; most[j] = most[i]; }
     }
-    Options o; o.seed = trial; o.effort = 0.04; Answer a = solve(q, o);
+    Options o; o.seed = trial; Answer a = solve(q, o);   // effort 1, what a user gets
     if (best > 1e299) { impossible++; CHECK(a.status == Status::impossible || a.status == Status::not_found, "trial %d has no answer, got one", trial); continue; }
     CHECK(a.status == Status::ok, "trial %d: %s", trial, a.reason.c_str()); CHECK(valid(q, a.labels), "trial %d is not valid", trial);
     CHECK(std::fabs(costOf(q, a.labels) - a.cost) < 1e-8, "trial %d reports %.10g for %.10g", trial, a.cost, costOf(q, a.labels));

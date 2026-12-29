@@ -39,6 +39,10 @@ static bool onlyOneAnswer(const Graph& P, Meter& meter, Best& b) {
   return true;
 }
 
+// Reference machine seconds for effort 1. Small maps are searched well enough with less; how the rule was
+// chosen is in docs/library-design.md.
+static double workFor(int n) { return 5 * std::min(1.0, n / 500.0) + 5 * n / 1000.0; }
+
 Answer solve(const Problem& problem, const Options& options) {
   Answer out;
   bool byClock = options.seconds > 0;
@@ -48,7 +52,7 @@ Answer solve(const Problem& problem, const Options& options) {
     return out;
   }
   Meter meter(byClock, options.interrupted);
-  double end = byClock ? options.seconds : options.effort * (5 + 5 * std::max(0, problem.n) / 1000.0);
+  double end = byClock ? options.seconds : options.effort * workFor(std::max(0, problem.n));
   try {
     Graph P;
     Verdict v = build(problem, P, meter);

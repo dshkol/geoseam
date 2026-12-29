@@ -34,7 +34,7 @@ nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE) |>
 set.seed(1)
 
 fit <- nc |>
-  geoseam(c(sids, nonwhite, growth), k = 6, effort = 0.05)
+  geoseam(c(sids, nonwhite, growth), k = 6, effort = 0.25)
 
 fit
 ```
@@ -65,7 +65,7 @@ augment(fit) |>
 compact <- nc |>
   geoseam(c(sids, nonwhite, growth),
     k = c(4, 8), compactness = 0.3,
-    weight = BIR74, min_size = 25000, effort = 0.05
+    weight = BIR74, min_size = 25000, effort = 0.25
   )
 
 compact |>
@@ -93,7 +93,7 @@ road <- st_sfc(
 along <- nc |>
   geoseam(c(sids, nonwhite, growth),
     k = 6, compactness = 0.4,
-    seams = seam(road, strength = 2), effort = 0.05
+    seams = seam(road, strength = 2), effort = 0.25
   )
 
 glance(along)
@@ -114,7 +114,7 @@ With `strength = 1` a border on the seam is free, and above 1 it is rewarded. `n
 nc |>
   mutate(half = if_else(st_coordinates(st_centroid(geometry))[, 1] < -79, "west", "east")) |>
   group_by(half) |>
-  mutate(region = geoseam_vec(pick(sids, nonwhite), geometry, k = 3, effort = 0.02)) |>
+  mutate(region = geoseam_vec(pick(sids, nonwhite), geometry, k = 3, effort = 0.1)) |>
   count(half, region)
 ```
 
