@@ -3,10 +3,11 @@
 Dmitry's rule for the R package: "maximize compatibilty with sf+tidy workflows".
 
 ## Layout
-- `src/`: the C++ core. Numbers in, numbers out. No files, JSON, zlib, printing, exits, global state or machine-specific settings.
-- `cli/`: the present command line (JSON, gzip) on top of the core, kept for the benchmark and the lab.
-- `r/`: the R package `geoseam`. It must build alone, so it holds a copy of the core made by a script; a test fails if the copies differ.
-- `python/`: unchanged for now, still working through the command line.
+- `core/src/`: the C++ core. Numbers in, numbers out. No files, JSON, zlib, printing, exits, global state or machine-specific settings.
+- `core/cli/`: the present command line (JSON, gzip) on top of the core, kept for the benchmark and the lab.
+- `r/`: the R package `geoseam`. It must build alone, so it holds a copy of the core made by `tools/sync-core.sh`; a test fails if the copies differ.
+- `python/`: the Python package `geoseam`, for now working through the command line, of which it holds a copy too.
+- The rest of the repository is in [repository.md](repository.md).
 
 ## Core
 One call: values, neighbour pairs, a price per pair, place weights, limits, k or a range, seed, and how long to search. Back: labels, cost, moves tried, or a reason for failure.
@@ -76,7 +77,7 @@ Not in this round: long data, sfnetworks, parallel runs, a website.
 `effort = 1` has been 5 + 5n / 1000 seconds of the reference machine, so never under 5 s. The fixed part is to shrink with the number of places: **5 min(1, n / 1000)^a + 5n / 1000**, with a larger `a` for less work. From 1,000 places on nothing changes.
 
 - **Candidates:** a = 1/2, 1, 2, 4, against the present amount (a = 0).
-- **Maps:** generated only, by `tests/effort.py`: irregular maps of 20, 50, 100, 200, 350, 500, 700 and 850 places, 16 at each size, k = 3, 8 and 20 (where k is at most half the places), border price 0 and 0.1.
+- **Maps:** generated only, by `core/tests/effort.py`: irregular maps of 20, 50, 100, 200, 350, 500, 700 and 850 places, 16 at each size, k = 3, 8 and 20 (where k is at most half the places), border price 0 and 0.1.
 - **Choice:** the largest `a` whose mean cost, over the maps, k and prices of a size, is at most 0.05 points above the present amount, at every size.
 - **Two confirmations, each of which sends the choice back to the next smaller `a` if it fails:** the same bar on 16 fresh maps per size, and check 3 (every answer listed, up to 12 places) at `effort = 1`.
 - Then check 1 again for `effort = 1`, with its original bar.

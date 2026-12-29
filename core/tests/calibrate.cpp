@@ -1,5 +1,5 @@
 // What a unit of work costs on this machine: searches generated maps by the clock and prints the work
-// counted next to the seconds it took. tests/calibrate.py fits the weights in src/meter.h to these.
+// counted next to the seconds it took. core/tests/calibrate.py fits the weights in core/src/meter.h to these.
 //   calibrate ROWS COLS VARIABLES K PRICE LIMITS SECONDS SEED
 #include <cstdio>
 #include <cstdlib>

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geoseam"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Connected regions of similar places, by Split, Exchange, Anneal, Merge"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,7 +16,9 @@ dev = ["pytest", "scikit-learn"]
 
 [tool.setuptools]
 packages = ["geoseam"]
-package-dir = { "" = "python" }
+
+[tool.setuptools.dynamic]
+version = { attr = "geoseam._version.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

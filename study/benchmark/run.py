@@ -1,7 +1,7 @@
 """geoSEAM against established methods on the real maps, scored on the data used and on a second measurement.
 
-    python benchmark/run.py --maps chi-311,nyc-311 --jobs 4        # all 18 maps if --maps is left out
-    python benchmark/run.py --methods geoseam,ward                 # without R
+    python study/benchmark/run.py --maps chi-311,nyc-311 --jobs 4        # all 18 maps if --maps is left out
+    python study/benchmark/run.py --methods geoseam,ward                 # without R
 
 Regions are made from one measurement of a map and scored on the other, both ways round, for 8 regions, 20
 regions and one region per 50 places. Every method gets the same time, 5 seconds plus 5 per 1,000 places.

@@ -1,6 +1,6 @@
-"""Fits the weights in src/meter.h: nanoseconds for each kind of work, on generated maps. Run on a quiet machine.
+"""Fits the weights in core/src/meter.h: nanoseconds for each kind of work, on generated maps. Run on a quiet machine.
 
-    python tests/calibrate.py            # about a minute on ten processes"""
+    python core/tests/calibrate.py            # about a minute on ten processes"""
 import itertools, os, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

@@ -4,37 +4,16 @@ Divides places on a map into connected regions that are as alike inside as possi
 
 The name is the search: **s**plit, **e**xchange, **a**nneal, **m**erge.
 
-## Install
-
-For Python you need a C++14 compiler, zlib and Python 3.10 or later. Tested on macOS with Apple silicon; Linux has not been tried yet.
+There is one solver, in C++, and two packages called `geoseam` that hold it: one for [R](r) and one for [Python](python). Both need a C++14 compiler to install. Tested on macOS with Apple silicon; Linux and Windows have not been tried yet.
 
 ```sh
 git clone https://github.com/dshkol/geoseam
 cd geoseam
-pip install .
 ```
 
-## Use
+## R
 
-```python
-import geoseam
-
-labels = geoseam.regions(X, neighbours, k=12)
-geoseam.cost(X, labels)         # variation left inside regions, % of all there is
-geoseam.cost(X_again, labels)   # the same regions, judged on a second measurement of the same places
-```
-
-`X` has one row per place and one column per variable. `neighbours` can be pairs of row numbers, a square matrix, a libpysal `W`, a dict keyed by row number, or a list of each row's neighbours. Columns are given equal spread unless you pass `standardize=False`. Square arrays and square nested lists are treated as adjacency matrices (including 2 by 2). For a plain list of exactly *n* edge pairs pass a two-column NumPy array; for a 2-regular neighbour list pass a dict. Masked arrays, non-finite values, and DataFrames are rejected. Inputs are checked, and so are the region count, connections and weight limits of the answer.
-
-With a minimum population, and somewhere between 8 and 15 regions:
-
-```python
-labels = geoseam.regions(X, neighbours, k=(8, 15), weights=population, lower=50_000)
-```
-
-### R
-
-The R package is in [r/](r) and needs only sf and packages that come with the tidyverse:
+For `sf` objects in tidyverse pipelines. Needs only sf and packages that come with the tidyverse:
 
 ```r
 # install.packages("remotes")
@@ -55,7 +34,24 @@ glance(fit)     # one row for the fit, with how much of each seam is used
 
 `seam()` draws the borders of the regions towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. The [vignette](r/vignettes/geoseam.Rmd) has more. In R the search stops after a fixed amount of work, so the same seed gives the same answer.
 
-### How long it searches
+## Python
+
+For arrays and neighbour lists. It has the regions and the limits on their size, but not yet compactness, seams or repeatable answers. Needs zlib and Python 3.10 or later:
+
+```sh
+pip install ./python
+```
+
+```python
+import geoseam
+
+labels = geoseam.regions(X, neighbours, k=12)
+geoseam.cost(X, labels)         # variation left inside regions, % of all there is
+```
+
+More in [python/](python/README.md).
+
+## How long it searches
 
 In Python, the search stops by the clock, after 5 seconds plus 5 for every 1,000 places unless you set `seconds`. The same seed can therefore give a slightly different answer each time.
 
@@ -85,7 +81,7 @@ On 18 real maps of 160 to 10,849 places, each measured twice. Regions were made 
 | Ward with contiguity | 12% [8, 15] | 17 of 18 |
 | SKATER | 21% [15, 27] | 17 of 18 |
 
-Brackets are 95% intervals from resampling maps. The one loss, deaths in European districts, is the noisiest map. [results/](results/README.md) has every map, the rivals added later, and the limits of the test.
+Brackets are 95% intervals from resampling maps. The one loss, deaths in European districts, is the noisiest map. [study/results/](study/results/README.md) has every map, the rivals added later, and the limits of the test.
 
 ## When to use something else
 
@@ -101,7 +97,7 @@ None of the parts is new.
 
 ## Formalizing it
 
-Everything here is an experiment, not a proof. If you want to analyse the method, extend it or write it up, please do. The solver is in [src/](src), its command line in [cli/](cli), and [maps/](maps/README.md) and [benchmark/](benchmark/run.py) rebuild the test of `v0.1.0`.
+Everything here is an experiment, not a proof. If you want to analyse the method, extend it or write it up, please do. The solver is in [core/](core), and [study/](study) rebuilds the test of `v0.1.0`. [docs/repository.md](docs/repository.md) says how the repository is arranged.
 
 ## Who made it
 

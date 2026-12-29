@@ -10,7 +10,7 @@ For agents working on this package, not for people using it.
 - Private for now: no CRAN, no website, no outside check services.
 
 ## The core
-- `src/*.h` and `src/geoseam.cpp` are copies of `../src`, because the package must build alone. Never edit them here: edit `../src`, run `sh tools/copy-core.sh`, and `../tests/test_geoseam.py` checks that they are equal.
+- `src/*.h` and `src/geoseam.cpp` are copies of `../core/src`, because the package must build alone. Never edit them here: edit `../core/src`, run `sh ../tools/sync-core.sh`, and `../core/tests/test_core.py` checks that they are equal.
 - `src/glue.cpp` is the only file that includes Rcpp. Exports use `rng = false`: with the default, Rcpp writes `.Random.seed` on every call, and a call with a seed must leave R's generator alone.
 - Interrupts: the core asks a callback, which runs `R_CheckUserInterrupt()` under `R_ToplevelExec()` so that no longjmp crosses C++ frames.
 - Changing a weight in `src/meter.h` changes every answer for a given seed and effort. Say so in NEWS.
@@ -31,7 +31,7 @@ For agents working on this package, not for people using it.
 `NAMESPACE`, `man/`, `R/RcppExports.R`, `src/RcppExports.cpp`, `src/` copies of the core.
 
 ## Validation
-- The solver is a method of its own (see `../docs/algorithm.md`), so there is no oracle. The evidence is: every answer listed on small maps, costs worked out from the definition, repeatability, and a comparison with an earlier build. The first three run in `../tests` and here.
+- The solver is a method of its own (see `../docs/algorithm.md`), so there is no oracle. The evidence is: every answer listed on small maps, costs worked out from the definition, repeatability, and a comparison with an earlier build. The first three run in `../core/tests` and here.
 - "Variance explained", "borders cut" and `tidy()` totals are recomputed in tests from their definitions.
 
 ## Pitfalls

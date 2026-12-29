@@ -1,0 +1,2 @@
+include setup.py LICENSE
+recursive-include core *.h *.cpp *.sh

@@ -1,6 +1,6 @@
 """How much work small maps need. The rule for choosing is in docs/library-design.md, written before the first run.
 
-    python tests/effort.py SOLVER first|second|confirm [arm ...]
+    python core/tests/effort.py SOLVER first|second|confirm [arm ...]
 
 An arm is an exponent, a1, or the number of places from which the fixed part is full, m500.
 

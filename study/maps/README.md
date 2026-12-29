@@ -1,6 +1,6 @@
 # The 18 maps
 
-The map data is not in this repository. `bash maps/make.sh` downloads the sources, about 400 MB, and builds each map as two measurements of the same places in `maps/built`. Phoenix and Philadelphia need a free Census key in `CENSUS_API_KEY`. The rules for shares, missing values and separate pieces are at the top of [build.py](build.py).
+The map data is not in this repository. `bash study/maps/make.sh` downloads the sources, about 400 MB, and builds each map as two measurements of the same places in `study/maps/built`. Phoenix and Philadelphia need a free Census key in `CENSUS_API_KEY`. The rules for shares, missing values and separate pieces are at the top of [build.py](build.py).
 
 | Map | Places | Values | The two measurements | Source |
 |---|--:|---|---|---|

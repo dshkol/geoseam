@@ -12,13 +12,13 @@ from scipy.sparse import coo_matrix, issparse
 from scipy.sparse.csgraph import connected_components
 
 __all__ = ["regions", "cost", "check", "edges_of"]
-__version__ = "0.2.0"
+from ._version import __version__
 
 
 def _binary() -> str:
     b = os.environ.get("GEOSEAM_BIN") or str(Path(__file__).with_name("geoseam-solver"))
     if not Path(b).is_file():
-        raise RuntimeError(f"the compiled solver is not at {b}; reinstall the package, or build it with cli/build.sh and set GEOSEAM_BIN")
+        raise RuntimeError(f"the compiled solver is not at {b}; reinstall the package, or build it with core/cli/build.sh and set GEOSEAM_BIN")
     return b
 
 

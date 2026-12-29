@@ -1,10 +1,7 @@
-import json, os, subprocess, itertools
-from pathlib import Path
+import json, subprocess, itertools
 import numpy as np, pytest
 from scipy.sparse import coo_matrix
 import geoseam
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def grid(rows, cols):
@@ -69,31 +66,9 @@ def test_says_what_is_wrong():
     with pytest.raises(RuntimeError, match="no valid"): geoseam.regions(X, e, 5, lower=20, seconds=.3)
 
 
-@pytest.fixture(scope="session")
-def core_test(tmp_path_factory):
-    exe = tmp_path_factory.mktemp("core") / "core_test"
-    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++14", "-O2", "-pthread", "-o", exe, ROOT / "tests/core_test.cpp", ROOT / "src/geoseam.cpp"], check=True)
-    return exe
-
-
-@pytest.mark.parametrize("name", ["totals", "hub", "start", "small", "answers", "same", "stop", "refused"])
-def test_core(core_test, name):
-    """What each one checks is written in core_test.cpp."""
-    r = subprocess.run([core_test, name], capture_output=True, text=True)
-    assert r.returncode == 0 and r.stdout.endswith("ok\n"), r.stdout
-
-
 def test_effort_gives_the_same_answer_each_time(tmp_path):
     e, X = grid(15, 15), noisy(15, 15, 4); t = tmp_path / "t.json"
     t.write_text(json.dumps({"problem": {"k": 7, "lambda": 0.1}, "instance": {"n": 225, "edges": e.tolist(), "x": X.tolist()}})); got = set()
     for i in range(3):
         subprocess.run([geoseam._binary(), "--task", t, "--out", tmp_path / f"{i}.json", "--effort", "0.2", "--seed", "3"], check=True); got.add((tmp_path / f"{i}.json").read_text())
     assert len(got) == 1 and geoseam.check(e, json.loads(got.pop()), 7) == []
-
-
-def test_the_r_package_holds_the_same_core():
-    """r/ must build alone, so it keeps a copy, made by r/tools/copy-core.sh."""
-    want = {f.name: f.read_bytes() for f in (ROOT / "src").iterdir() if f.suffix in (".h", ".cpp")}
-    assert want and all((ROOT / "r/src" / name).read_bytes() == text for name, text in want.items()), "run: sh r/tools/copy-core.sh"
-    ours = {"glue.cpp", "RcppExports.cpp"}
-    assert {f.name for f in (ROOT / "r/src").iterdir() if f.suffix in (".h", ".cpp")} == set(want) | ours
