@@ -52,3 +52,30 @@ If 2 or 3 fails, today's search stays the default whatever the speed.
 - C++14 and `std::thread` only: no OpenMP, which Apple's compiler lacks. No warnings. Clean under ThreadSanitizer.
 - Memory: the map is shared; each core may add what one search needs today.
 - As short and readable as now where possible.
+
+**What was measured while it was made** (29 December 2026, draws 1 to 5; the judgement on other maps is C0's). The design is in [algorithm.md](algorithm.md), "Several cores".
+
+Extra cost against 54a7e82 at equal work, in points, with 95% intervals:
+
+| Maps | Effort 1 | Effort 1/4 |
+|---|--:|--:|
+| `tools/cores.py`, draws 1 to 3, without the 10,500 places | +0.001 (-0.004 to 0.006), 189 maps | -0.003 (-0.008 to 0.002), 189 maps |
+| The 10,500 places alone, at a tenth of that work, draws 1 to 5 | -0.12 (-0.28 to 0.05), 15 maps | -0.21 (-0.84 to 0.41), 15 maps |
+| `core/tests/effort.py`, 300, 900 and 2,500 places, fresh numbers | -0.006 (-0.041 to 0.030), 144 maps | +0.042 (0.006 to 0.077), 144 maps |
+| The same, today's version against itself with other seeds | +0.018 (-0.016 to 0.053) | +0.012 (-0.019 to 0.043) |
+
+Times as fast as 54a7e82 in `--part speed`, by draw:
+
+| Draw | 1 core | 2 | 4 | 8 |
+|--:|--:|--:|--:|--:|
+| 1 | 0.97 | 1.80 | 3.27 | 3.99 |
+| 3 | 0.99 | 1.82 | 3.37 | 3.99 |
+| 4 | 1.00 | 1.82 | 3.30 | 4.44 |
+| 5 | 0.98 | 1.81 | 3.26 | 4.27 |
+
+- **Where cores do not help enough.** Where time is short for the size of the regions, the population is three long runs, which take most of the time: 1.5 times as fast at 2 cores, 2.6 at 4, and nothing more beyond. This is so at 10,500 places here, and at `effort = 1` for large maps in few regions. Above 4 cores the population of four also leaves cores idle.
+- **80 variables at 1 core:** 11% slower than before at the same counted work. There a child takes 0.86 s for each second counted and a run 0.57 s, so a larger share of children shows on the clock. That is the likely cause; it was not followed up.
+- **Tried and dropped:** four runs instead of three where time is short (worse by 0.9 points at 10,500 places and a quarter of the effort); 3, 4 or 16 children under way instead of 8 (no difference in cost that could be told from chance; 16 was no faster at 8 cores); restarts with runs of full length as before (a lone run at the end while the other cores wait: 1.66 times at 2 cores, 3.06 at 4).
+- **As many regions as possible.** The maps called "most regions" in `core/tests/same.cpp` allow a range of numbers but do not set `most_regions`, so `tools/cores.py` does not test it. With a copy that sets it, and `k_max` at the number of places: 5,155 regions against 5,077 at a quarter of the effort (90 searches each) and 2,085 against 2,056 at effort 1 (36 each).
+- **By the clock,** 20 maps, a tenth of the usual time: 0.38 points better at 2 cores than today's version, 0.48 at 4, 0.47 at 10, most of it on the largest maps. All within 1% of the time.
+- **Stopping:** at up to 160,000 places, 40 variables and 10 cores, all threads were gone 0.04 s after a yes at most, and the question came at most 0.073 s apart.

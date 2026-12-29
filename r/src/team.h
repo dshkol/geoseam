@@ -66,7 +66,7 @@ struct Team {
             else while (!entries.empty() && entries.front().stage == done) accept(entries.begin());
             changed.notify_all();
           } else if (caller) {   // it goes on asking whether to stop
-            changed.wait_for(hold, std::chrono::milliseconds(50));
+            changed.wait_for(hold, std::chrono::milliseconds(10));
             hold.unlock();
             meter.poll();
             hold.lock();
