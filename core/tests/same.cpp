@@ -1,6 +1,8 @@
 // One line per case: what the solver answered, bit for bit, and how long it took. tools/same.py builds this
 // against two versions of core/src and compares them.
-//   same FIRST STEP SCALE     cases FIRST, FIRST + STEP, ...; effort is multiplied by SCALE
+//   same FIRST STEP SCALE [DRAW SEED CORES]     cases FIRST, FIRST + STEP, ...; effort is multiplied by SCALE, or is -SCALE
+//   for all if SCALE is below 0 (a tenth of that from 10,000 places on). Another DRAW gives other maps, another SEED other
+//   searches on the same maps. tools/cores.py uses these.
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -17,11 +19,16 @@ static const Case cases[] = {
   {10, 20, 4, 8, 8, .4, 1, 1}, {25, 40, 3, 20, 20, 0, .4, 1}, {40, 50, 16, 12, 12, .4, .2, 1}, {10, 20, 3, 1, 30, .1, 1, 2}, {25, 40, 6, 1, 60, 0, .4, 2}, {20, 25, 4, 9, 9, .4, .5, 3},
   {20, 25, 5, 8, 8, .4, .5, 4}, {30, 33, 2, 15, 15, .8, .4, 4}, {1, 301, 3, 5, 5, .4, .5, 5}, {20, 25, 9, 12, 12, .2, .5, 6}, {12, 12, 13, 144, 144, .4, 1, 0}, {12, 12, 24, 1, 1, .4, 1, 0}};
 
+// A version of the core from before there was a choice of cores has no such option.
+template <class O> auto setCores(O& o, int c, int) -> decltype(o.cores = c, void()) { o.cores = c; }
+template <class O> void setCores(O&, int, long) {}
+
 int main(int argc, char** argv) {
   int first = atoi(argv[1]), step = atoi(argv[2]), N = 3 * sizeof(cases) / sizeof(cases[0]); double scale = atof(argv[3]);
+  int draw = argc > 4 ? atoi(argv[4]) : 0, seed = argc > 5 ? atoi(argv[5]) : 0, cores = argc > 6 ? atoi(argv[6]) : 1;
   for (int c = first; c < N; c += step) {
     const Case& q = cases[c / 3];
-    R r{static_cast<uint64_t>(1000 + c)};
+    R r{static_cast<uint64_t>(1000 + c + 1000 * draw)};
     geoseam::Problem P;
     int n = P.n = q.rows * q.cols; P.p = q.p; P.k_min = q.k; P.k_max = q.k2;
     for (int v = 0; v < n; v++) for (int j = 0; j < q.p; j++) P.x.push_back(std::floor(1024 * (std::sin(.1 * (v / q.cols) * (j + 1)) + std::cos(.13 * (v % q.cols) + j) + r.u() + r.u())) / 1024);
@@ -41,7 +48,7 @@ int main(int argc, char** argv) {
     if (q.kind == 1 || q.kind == 2 || q.kind == 6) for (int v = 0; v < n; v++) P.weight.push_back(1 + std::floor(9 * r.u()));
     if (q.kind == 1) { P.lower = 3. * n / q.k; P.upper = 8. * n / q.k; }
     if (q.kind == 2) P.lower = 5. * n / q.k2 * .8;
-    geoseam::Options o; o.seed = 7 + c; o.effort = q.effort * scale;
+    geoseam::Options o; o.seed = 7 + c + 1000 * seed; o.effort = scale > 0 ? q.effort * scale : -scale * (n >= 10000 ? .1 : 1); setCores(o, cores, 0);
     auto t = std::chrono::steady_clock::now();
     geoseam::Answer a = geoseam::solve(P, o);
     double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count();
