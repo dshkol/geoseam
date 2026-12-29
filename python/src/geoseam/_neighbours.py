@@ -62,8 +62,8 @@ def pieces(n: int, *pairs: Pairs) -> NDArray[np.int32]:
     return _core.pieces(n, a.copy(), b.copy())
 
 
-def pairs_from_polygons(shapes: Shapes) -> Pairs:
-    """Places are neighbours when they share an edge or a point."""
+def pairs_from_polygons(shapes: Shapes, corners: bool) -> Pairs:
+    """Places are neighbours when they share an edge, or with `corners` also when they only touch at a point."""
     if not all_polygons(shapes):
         raise GeoseamError(
             "Neighbours can only be worked out from polygons. Give them in nb, for instance from "
@@ -71,7 +71,11 @@ def pairs_from_polygons(shapes: Shapes) -> Pairs:
         )
     with valid_shapes("The neighbours could not be worked out."):
         a, b = shapely.STRtree(shapes).query(shapes, predicate="intersects")
-    return new_pairs(a, b, len(shapes))
+        pairs = new_pairs(a, b, len(shapes))
+        if not corners:  # their edges meet along a line, or the places overlap
+            a, b = shapes[pairs[:, 0]], shapes[pairs[:, 1]]
+            pairs = pairs[shapely.relate_pattern(a, b, "****1****") | shapely.relate_pattern(a, b, "T********")]
+    return pairs
 
 
 def pairs_from_nb(nb: Any, index: pd.Index) -> Pairs:
@@ -196,14 +200,17 @@ def _positions(names: pd.Index, a: Any, b: Any, index: pd.Index) -> tuple[NDArra
     )
 
 
-def check_islands(pairs: Pairs, names: pd.Index) -> None:
+def check_islands(pairs: Pairs, names: pd.Index, touching: Callable[[], Pairs] | None = None) -> None:
+    """Stop if the map is in pieces. `touching` gives the pairs with corners, if those were not counted."""
     piece = pieces(len(names), pairs)
     if piece.max() == 0:
         return
     apart = names[piece != np.bincount(piece).argmax()]
+    fewer = touching is not None and pieces(len(names), touching()).max() < piece.max()
     raise GeoseamError(
         f"The map is in {piece.max() + 1} separate pieces. Apart from the largest piece: {places(apart)}. Use "
         "islands='link' to join each piece to its nearest one, or give the links in nb."
+        + (" Some touch at a corner; corners=True counts that as being neighbours." if fewer else "")
     )
 
 
@@ -327,8 +334,10 @@ def _nearest_link(
     near = outside[shapely.STRtree(shapes[outside]).nearest(shapes[inside])]
     far = shapely.distance(shapes[inside], shapes[near])
     best = far.argmin()
-    if free is None or free(np.array([[inside[best], near[best]]]))[0]:
-        return inside[best], near[best], far[best]
+    # Several places can be equally near, for instance at a corner. Take the first, whatever order the tree has.
+    to = outside[shapely.distance(shapes[inside[best]], shapes[outside]).argmin()]
+    if free is None or free(np.array([[inside[best], to]]))[0]:
+        return inside[best], to, far[best]
     # Only places in the same part of the land, or on different islands, can be joined without crossing a wall.
     hope = (part[outside][:, None] == part[inside]) | (whole[outside][:, None] != whole[inside])
     b, a = np.nonzero(hope)

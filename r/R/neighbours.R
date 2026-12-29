@@ -24,7 +24,8 @@ new_pairs <- function(from, to, n) {
 
 pick_pairs <- function(pairs, keep) list(from = pairs$from[keep], to = pairs$to[keep])
 
-pairs_from_polygons <- function(geometry, call) {
+# Places are neighbours when they share an edge, or with `corners` also when they only touch at a point.
+pairs_from_polygons <- function(geometry, corners, call) {
   dims <- sf::st_dimension(geometry)
   if (!all(is.na(dims) | dims == 2L)) {
     stop_geoseam(
@@ -35,8 +36,14 @@ pairs_from_polygons <- function(geometry, call) {
       "nb", call
     )
   }
-  touching <- sf::st_intersects(flat(geometry))
-  new_pairs(rep(seq_along(touching), lengths(touching)), unlist(touching), length(geometry))
+  shape <- flat(geometry)
+  found <- if (corners) {
+    list(sf::st_intersects(shape))
+  } else { # their edges meet along a line, or the places overlap
+    lapply(c("****1****", "T********"), function(p) sf::st_relate(shape, shape, pattern = p))
+  }
+  from <- unlist(lapply(found, function(v) rep(seq_along(v), lengths(v))))
+  new_pairs(from, unlist(found), length(geometry))
 }
 
 pairs_from_nb <- function(nb, n, call) {
@@ -61,15 +68,18 @@ pairs_from_nb <- function(nb, n, call) {
 pieces <- function(n, pairs) pieces_cpp(n, pairs$from, pairs$to)
 
 # A map in several pieces is an error that names the rows, unless they are to be linked.
-check_islands <- function(pairs, rows, call) {
+# `touching` gives the pairs with corners, if those were not counted.
+check_islands <- function(pairs, rows, call, touching = NULL) {
   piece <- pieces(length(rows), pairs)
   if (max(piece) == 1L) return(invisible())
   apart <- which(piece != which.max(tabulate(piece)))
+  fewer <- !is.null(touching) && max(pieces(length(rows), touching())) < max(piece)
   stop_geoseam(
     c(
       "The map is in {max(piece)} separate pieces.",
       "x" = "Apart from the largest piece: {rows_text(rows[apart])}.",
-      "i" = "Use {.code islands = \"link\"} to join each piece to its nearest one, or give the links in {.arg nb}."
+      "i" = "Use {.code islands = \"link\"} to join each piece to its nearest one, or give the links in {.arg nb}.",
+      "i" = if (fewer) "Some touch at a corner; {.code corners = TRUE} counts that as being neighbours."
     ),
     "islands", call
   )
@@ -152,7 +162,9 @@ nearest_link <- function(inside, outside, shape, free) {
   near <- outside[sf::st_nearest_feature(shape[inside], shape[outside])]
   far <- sf::st_distance(shape[inside], shape[near], by_element = TRUE)
   best <- which.min(far)
-  if (is.null(free) || free(inside[best], near[best])) return(cbind(inside[best], near[best], far[best]))
+  # Several places can be equally near, for instance at a corner. Take the first, whatever order the tree has.
+  to <- outside[which.min(sf::st_distance(shape[inside[best]], shape[outside]))]
+  if (is.null(free) || free(inside[best], to)) return(cbind(inside[best], to, far[best]))
   far <- sf::st_distance(shape[inside], shape[outside])
   ways <- order(far)
   for (some in split(ways, ceiling(seq_along(ways) / 1000))) {

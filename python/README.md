@@ -13,8 +13,8 @@ import geoseam
 from geoseam import seam
 
 fit = geoseam.geoseam(
-    tracts, ["income", "rent"], k=8, min_size=20,
-    seams=[seam("county", strength=2), seam(rivers)], seed=1,
+    tracts, ["income", "rent"], k=8, weight="population", min_size=50_000,
+    seams=seam("county"), seed=1,
 )
 
 tracts["region"] = fit.labels    # a categorical Series on the index of tracts
@@ -30,9 +30,10 @@ fit.plot()
 ## What the options do
 
 - **`compactness`** is the price of borders. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps.
-- **`seams`** draw borders towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. A wide river drawn as a polygon needs `kind="barrier"`. With `never_cross=True` no region lies on both sides.
 - **`min_size`** and **`max_size`** count places, or the units of `weight`, such as people.
-- **`nb`** gives the neighbours, if they are not those that touch: a libpysal `Graph` or `W`, a dict, a list with the neighbours of each place, pairs of positions, a square array or a SciPy sparse matrix. Names are matched to the index of the data.
+- **`seams`** draw borders towards lines people already work with: a column such as the county, or the regions of an earlier year. With `never_cross=True` no region lies on both sides. The [main README](../README.md#borders-along-existing-lines) says how strong to make them, and what to know about rivers and roads.
+- **`corners=True`** counts places that touch only at a corner as neighbours too.
+- **`nb`** gives the neighbours, if they are not those that share an edge: a libpysal `Graph` or `W`, a dict, a list with the neighbours of each place, pairs of positions, a square array or a SciPy sparse matrix. Names are matched to the index of the data.
 - **`islands="link"`** joins separate pieces of the map to the nearest place, and **`na="omit"`** leaves out places with missing values.
 
 The search stops after a fixed amount of work, so the same `seed` gives the same regions on the same installation. `effort=1` takes 1 to 2 seconds for 100 places and 10 for 1,000; lower it while exploring. Without a seed a new one is drawn, and `fit.seed` has it.

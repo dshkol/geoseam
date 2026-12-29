@@ -32,10 +32,11 @@
 #' regions in it. A high share of variance explained does not show that the
 #' regions are real.
 #'
-#' Neighbours are places whose polygons share an edge or a point. For longitude
-#' and latitude this is judged on the coordinates as they stand, so the answer
-#' does not depend on [sf::sf_use_s2()], and places are not joined across the
-#' antimeridian. Give `nb` for anything else.
+#' Neighbours are places whose polygons share an edge. With `corners = TRUE`,
+#' touching at a point is enough. For longitude and latitude this is judged on
+#' the coordinates as they stand, so the answer does not depend on
+#' [sf::sf_use_s2()], and places are not joined across the antimeridian. Give
+#' `nb` for anything else.
 #'
 #' @param data An sf object with one row per place, or a data frame if `nb` is
 #'   given. Groups are ignored; see [geoseam_vec()] for regions within groups.
@@ -57,6 +58,8 @@
 #' @param nb <[`data-masking`][rlang::args_data_masking]> The neighbours of
 #'   each place, if not those worked out from the polygons: an spdep `nb`
 #'   object, a list of row numbers, or a list column such as sfdep makes.
+#' @param corners Count places that touch only at a corner as neighbours too?
+#'   A region can then hang together at a single point.
 #' @param islands What to do when the map is in separate pieces: stop and name
 #'   the rows, or `"link"` each piece to the nearest place. With a seam that is
 #'   never crossed, a piece is linked to the nearest place on its own side, also
@@ -71,7 +74,7 @@
 #'
 #' @returns A `geoseam` object, for `augment()`, `tidy()`, `glance()`,
 #'   [summary()], [plot()] and [compare_options()].
-#' @seealso [seam()] for borders along rivers, roads and counties.
+#' @seealso [seam()] for borders along counties and other existing lines.
 #' @export
 #' @examples
 #' library(sf)
@@ -94,7 +97,7 @@
 #'     effort = 0.1, seed = 1) |>
 #'   glance()
 geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0.4,
-                    border = c("count", "length"), seams = NULL, nb = NULL, islands = c("error", "link"),
+                    border = c("count", "length"), seams = NULL, nb = NULL, corners = FALSE, islands = c("error", "link"),
                     na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL) {
   call <- rlang::current_env()
   rlang::check_dots_empty()
@@ -118,7 +121,7 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
     x = x, geometry = geometry, k = k, weight = rlang::eval_tidy(enquo(weight), mask), min_size = min_size,
     max_size = max_size, compactness = compactness, border = rlang::arg_match(border),
     seams = evaluate_seams(seams, mask, geometry, nrow(data), call), nb = rlang::eval_tidy(enquo(nb), mask),
-    islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize,
+    corners = corners, islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize,
     effort = effort, seconds = seconds, seed = seed, call = call
   )
   result <- solve_problem(problem, call)
@@ -164,7 +167,7 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
 #'   group_by(region) |>
 #'   summarise(births = sum(BIR74))
 geoseam_vec <- function(x, geometry, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0.4,
-                        border = c("count", "length"), seams = NULL, nb = NULL, islands = c("error", "link"),
+                        border = c("count", "length"), seams = NULL, nb = NULL, corners = FALSE, islands = c("error", "link"),
                         na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL) {
   call <- rlang::current_env()
   rlang::check_dots_empty()
@@ -184,8 +187,8 @@ geoseam_vec <- function(x, geometry, k, ..., weight = NULL, min_size = NULL, max
   problem <- new_problem(
     x = x, geometry = geometry, k = k, weight = weight, min_size = min_size, max_size = max_size,
     compactness = compactness, border = rlang::arg_match(border),
-    seams = evaluate_seams(seams, mask, geometry, nrow(x), call), nb = nb, islands = rlang::arg_match(islands),
-    na = rlang::arg_match(na), standardize = standardize, effort = effort, seconds = seconds, seed = seed, call = call
+    seams = evaluate_seams(seams, mask, geometry, nrow(x), call), nb = nb, corners = corners,
+    islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize, effort = effort, seconds = seconds, seed = seed, call = call
   )
   region_factor(solve_problem(problem, call), problem)
 }

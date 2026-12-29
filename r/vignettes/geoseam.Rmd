@@ -103,32 +103,27 @@ sized |>
 compare_options(sized)
 ```
 
-## Borders along seams
+## Borders along existing lines
 
-A seam is where borders should preferably run. It can be a column, such as a state or an earlier set of regions, or a layer of polygons or lines. The road below is made up.
+A seam is where borders should preferably run: a column such as the county, or an earlier set of regions. Here the regions made from 1974 to 1978 are redrawn with the births and deaths of 1979 to 1984, with a preference for the old borders, drawn in black.
 
 ```{r}
-road <- st_sfc(
-  st_linestring(rbind(c(-84.3, 35.5), c(-80.8, 35.2), c(-78.6, 35.8), c(-75.9, 36.5))),
-  crs = st_crs(nc)
-)
+update <- augment(fit) |>
+  rename(before = .region) |>
+  mutate(sids79 = 1000 * SID79 / BIR79, nonwhite79 = NWBIR79 / BIR79)
 
-along <- nc |>
-  geoseam(c(sids, nonwhite, growth),
-    k = 6,
-    seams = seam(road, strength = 2), effort = 0.25
-  )
+updated <- update |>
+  geoseam(c(sids79, nonwhite79), k = 6, seams = seam(before, strength = 2), effort = 0.25)
 
-glance(along)
-glance(along)$seam_pairs[[1]] # how many pairs of neighbours the road separates, and how many are borders
+glance(updated)$seam_pairs[[1]] # how many pairs of neighbours the old regions separate, and how many are still borders
 
-augment(along) |>
+augment(updated) |>
   ggplot() +
   geom_sf(aes(fill = .region)) +
-  geom_sf(data = road, linewidth = 1)
+  geom_sf(data = summarise(group_by(update, before)), fill = NA, colour = "black", linewidth = 0.8)
 ```
 
-With `strength = 1` a border on the seam is free, and above 1 it is rewarded. Seams change prices, so they do nothing with `compactness = 0`. `never_cross = TRUE` rules out regions that lie on both sides.
+With `strength = 1`, the default, a border on the seam is free. Above 1 it is rewarded, and around 2 the seam is clearly preferred. From about 4 the reward can shape regions by itself, so look for thin strips along the seam. These steps are a rule of thumb. Seams change prices, so they do nothing with `compactness = 0`. `never_cross = TRUE` rules out regions that lie on both sides, whatever the price.
 
 ## Regions within groups
 
@@ -140,6 +135,24 @@ nc |>
   group_by(half) |>
   mutate(region = geoseam_vec(pick(sids, nonwhite), geometry, k = 3, effort = 0.1)) |>
   count(half, region)
+```
+
+## Advanced: rivers and roads
+
+A seam can also be a layer of polygons or lines. If the river or road must divide the regions, use `never_cross = TRUE`. As a mere preference it moves borders to the line, which does not make better regions by itself. Keep to a few main lines, and give a wide river drawn as a polygon with `as = "barrier"`. The road below is made up.
+
+```{r}
+road <- st_sfc(
+  st_linestring(rbind(c(-84.5, 35.5), c(-80.8, 35.2), c(-78.6, 35.8), c(-75.4, 36.5))),
+  crs = st_crs(nc)
+)
+
+nc |>
+  geoseam(c(sids, nonwhite, growth), k = 6, seams = seam(road, never_cross = TRUE), islands = "link", effort = 0.25) |>
+  augment() |>
+  ggplot() +
+  geom_sf(aes(fill = .region)) +
+  geom_sf(data = road, linewidth = 1)
 ```
 
 ## Before you believe a region

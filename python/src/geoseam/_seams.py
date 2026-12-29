@@ -40,7 +40,7 @@ def seam(
     kind: Literal["auto", "areas", "barrier"] = "auto",
     name: str | None = None,
 ) -> Seam:
-    """Say where borders should run: along counties or earlier regions, a river, a road.
+    """Say where borders should run: along counties, earlier regions, or a map layer.
 
     Give one, or a list of several, to the `seams` argument of :func:`geoseam`.
 
@@ -51,7 +51,7 @@ def seam(
         an array goes by position.
     strength : float
         How strongly borders are drawn to the seam. With 0 a border on it costs as much as any other, with 1 it is free,
-        and above 1 it is rewarded. Where several seams meet, the strongest one counts.
+        and above 1 it is rewarded. Where several seams meet, the strongest one counts. See Notes.
     never_cross : bool
         If True, no region may lie on both sides of the seam.
     kind : {"auto", "areas", "barrier"}
@@ -63,11 +63,16 @@ def seam(
 
     Notes
     -----
+    **Strength.** Around 2 the seam is clearly preferred. From about 4 the reward can shape regions by itself: look for thin
+    strips along the seam whose places have little in common. These steps are a rule of thumb from one map. If no region may
+    cross the seam, use `never_cross` and not a high strength.
+
     **Areas.** A column or a layer of polygons puts every place in one area, and the border between two neighbours is on
     the seam when their areas differ. A place goes to the polygon that covers the largest part of it, however small, and
     places outside every polygon count as an area of their own.
 
-    **Barriers.** A layer of lines separates two neighbours when the straight line between a point well inside one and a
+    **Barriers.** For rivers and roads, think first about whether they must divide the regions, and use `never_cross` if so.
+    As a preference they move borders to the line, which does not make better regions by itself. A layer of lines separates two neighbours when the straight line between a point well inside one and a
     point well inside the other crosses the layer at least once. The layer does not have to follow the borders of the
     places exactly. Maps often draw a wide river as a polygon and not as a line: give it with `kind="barrier"`, or the
     places along both of its banks become one area. A line that ends halfway separates only the places it passes between. In a dense street network nearly

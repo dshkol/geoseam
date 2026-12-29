@@ -16,6 +16,7 @@ geoseam_vec(
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
+  corners = FALSE,
   islands = c("error", "link"),
   na = c("error", "omit"),
   standardize = TRUE,
@@ -50,6 +51,9 @@ them. Does not work with \code{compactness = 0}, unless the seam is never crosse
 
 \item{nb}{The neighbours of each place, if not those worked out from the
 polygons.}
+
+\item{corners}{Count places that touch only at a corner as neighbours too?
+A region can then hang together at a single point.}
 
 \item{islands}{What to do when the map is in separate pieces: stop and name
 the rows, or \code{"link"} each piece to the nearest place. With a seam that is

@@ -16,6 +16,16 @@ nc_map <- function() {
   nc
 }
 
+# For each place those with some length of border in common, and itself.
+sharing <- function(map) {
+  shape <- sf::st_set_crs(sf::st_geometry(map), NA)
+  near <- sf::st_intersects(shape)
+  lapply(seq_along(near), function(i) {
+    long <- vapply(near[[i]], function(j) j == i || any(sf::st_dimension(sf::st_intersection(shape[i], shape[j])) >= 1), NA)
+    near[[i]][long]
+  })
+}
+
 quick <- function(...) geoseam(..., effort = 0.2, seed = 1)
 
 regions_of <- function(fit) as.integer(fit$region)

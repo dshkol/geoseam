@@ -35,6 +35,7 @@ def geoseam(
     border: Literal["count", "length"] = "count",
     seams: Seam | Sequence[Seam] | None = None,
     nb: Any = None,
+    corners: bool = False,
     islands: Literal["error", "link"] = "error",
     na: Literal["error", "omit"] = "error",
     standardize: bool = True,
@@ -71,6 +72,8 @@ def geoseam(
         The neighbours of each place, if not those worked out from the polygons: a libpysal Graph or W, a dict, a list with
         the neighbours of each place, an array of pairs of positions, a square array or a SciPy sparse matrix. Names in a
         Graph, W or dict are matched to the index of `data`; if they are not in it, they are taken as positions.
+    corners : bool
+        Count places that touch only at a corner as neighbours too. A region can then hang together at a single point.
     islands : {"error", "link"}
         What to do when the map is in separate pieces: stop and name the places, or join each piece to the nearest place.
         With a seam that is never crossed, that is the nearest place on its own side.
@@ -118,9 +121,9 @@ def geoseam(
     **A caution.** Some division always comes out, also from data without any regions in it. A high share of variance
     explained does not show that the regions are real.
 
-    Neighbours are places whose polygons share an edge or a point. For longitude and latitude this is worked out on the
-    coordinates as they stand, so places that meet only across the antimeridian are not neighbours. Give `nb` if that
-    matters.
+    Neighbours are places whose polygons share an edge. With `corners=True`, touching at a point is enough. For longitude
+    and latitude this is worked out on the coordinates as they stand, so places that meet only across the antimeridian are
+    not neighbours. Give `nb` if that matters.
 
     Examples
     --------
@@ -129,7 +132,7 @@ def geoseam(
     >>> squares = [shapely.box(x, y, x + 1, y + 1) for y in range(4) for x in range(5)]
     >>> places = gpd.GeoDataFrame({"income": np.arange(20) % 5}, geometry=squares)
     >>> fit = geoseam.geoseam(places, "income", k=2, effort=0.1, seed=1)
-    >>> fit.labels.value_counts().sort_index().to_list()
+    >>> sorted(fit.labels.value_counts())
     [8, 12]
     """
     if not isinstance(data, pd.DataFrame):
@@ -163,6 +166,7 @@ def geoseam(
         border=border,
         guides=read_seams(seams, data, data.index, shapes, crs),
         nb=nb,
+        corners=corners,
         islands=islands,
         na=na,
         standardize=standardize,
@@ -231,6 +235,7 @@ def regions(
         border="count",
         guides=read_seams(seams, None, index, None, None),
         nb=nb,
+        corners=False,
         islands="error",
         na=na,
         standardize=standardize,

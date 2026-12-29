@@ -51,11 +51,13 @@ def numbers(fit):
     return fit.labels.cat.codes.to_numpy()
 
 
-def touching(data):
-    """Pairs of places that share an edge or a point, by position, worked out one by one."""
+def sharing(data):
+    """Pairs of places with some length of border in common, by position, worked out one by one."""
     shapes = data.geometry.to_list()
     n = len(shapes)
-    return np.array([(i, j) for i in range(n) for j in range(i + 1, n) if shapes[i].intersects(shapes[j])]).reshape(-1, 2)
+    return np.array(
+        [(i, j) for i in range(n) for j in range(i + 1, n) if shapes[i].intersection(shapes[j]).length > 0]
+    ).reshape(-1, 2)
 
 
 def lists(pairs, n):

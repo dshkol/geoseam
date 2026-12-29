@@ -24,12 +24,12 @@ remotes::install_local("r")
 library(sf); library(dplyr); library(geoseam)
 
 fit <- tracts |>
-  geoseam(c(income, rent), k = 8,
-          seams = list(seam(county, strength = 2), seam(rivers)))
+  geoseam(c(income, rent), k = 8, weight = population, min_size = 50000,
+          seams = seam(county))
 
 augment(fit)    # the tracts, with a column .region
 tidy(fit)       # one row per region
-glance(fit)     # one row for the fit, with how much of each seam is used
+glance(fit)     # one row for the fit
 ```
 
 The [vignette](r/vignettes/geoseam.Rmd) has more.
@@ -46,21 +46,35 @@ pip install ./python
 import geoseam
 from geoseam import seam
 
-fit = geoseam.geoseam(tracts, ["income", "rent"], k=8, seams=[seam("county", strength=2), seam(rivers)])
+fit = geoseam.geoseam(tracts, ["income", "rent"], k=8, weight="population", min_size=50_000, seams=seam("county"))
 
 tracts["region"] = fit.labels    # a Series on the index of tracts
 fit.regions                      # one row per region
 fit.summary                      # one row for the fit
-fit.seams                        # how much of each seam is used
 ```
 
 `geoseam.regions(X, nb, k=12)` does the same for arrays without a map. More in [python/](python/README.md).
 
-## Seams and the price of borders
-
-`seam()` draws the borders of the regions towards existing lines: a column such as a county, a layer of polygons, or lines such as rivers and roads. Maps often draw a wide river as a polygon; it then needs `as = "barrier"` in R, `kind="barrier"` in Python.
+## The price of borders
 
 Asked only for places that are alike, the search winds borders around single places to gain a sliver of similarity. So each border has a price, `compactness`. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps; `compare_options(fit)` in R and `fit.compare_options()` in Python show what the price costs.
+
+Regions are connected through shared edges. `corners` also counts places that touch at a single point, and then a region can hang together at one.
+
+## Borders along existing lines
+
+`seam()` draws borders towards lines people already work with: a column such as the county, or the regions of an earlier year. Its `strength` says how much:
+
+- **Up to 1** borders on the seam get cheaper. At 1, the default, they are free.
+- **Around 2** they are clearly preferred, because above 1 a border on the seam is rewarded.
+- **From about 4** the reward can shape regions by itself. Look for thin strips along the seam whose places have little in common.
+- **`never_cross`** is for lines that no region may cross.
+
+These steps are a rule of thumb from one map, not limits.
+
+### Advanced: rivers and roads
+
+A seam can also be a map layer. Think first about whether the river or road must divide the regions. If so, use `never_cross`, for instance for service areas on two sides of a river with few bridges. As a mere preference it moves borders to the line, which does not make better regions by itself. Keep to a few main lines; a dense network separates nearly everything and guides nothing. Maps often draw a wide river as a polygon, which needs `as = "barrier"` in R and `kind="barrier"` in Python.
 
 ## How long it searches
 

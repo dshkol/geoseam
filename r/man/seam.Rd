@@ -25,12 +25,16 @@ An object to pass to the \code{seams} argument of \code{\link[=geoseam]{geoseam(
 }
 \description{
 A seam is a line on the map that region borders are drawn towards: the edges
-of counties or of an earlier set of regions, a river, a road. Give one, or a
+of counties or of an earlier set of regions, or a map layer. Give one, or a
 list of several, to the \code{seams} argument of \code{\link[=geoseam]{geoseam()}}.
 }
 \details{
 With \code{strength = 0} a border on the seam costs as much as any other, with 1
-it is free, and above 1 it is rewarded. Where several seams meet, the
+it is free, and above 1 it is rewarded. Around 2 the seam is clearly
+preferred. From about 4 the reward can shape regions by itself: look for thin
+strips along the seam whose places have little in common. These steps are a
+rule of thumb from one map. If no region may cross the seam, use
+\code{never_cross} and not a high strength. Where several seams meet, the
 strongest one counts. The cost of an ordinary border is set by
 \code{compactness} in \code{\link[=geoseam]{geoseam()}}, so strength means nothing while that is 0.
 
@@ -39,7 +43,10 @@ the border between two neighbours is on the seam when their areas differ.
 A place goes to the polygon that covers the largest part of it, however
 small, and places outside every polygon count as an area of their own.
 
-\strong{Barriers.} A layer of lines separates two neighbours when the straight
+\strong{Barriers.} For rivers and roads, think first about whether they must
+divide the regions, and use \code{never_cross} if so. As a preference they move
+borders to the line, which does not make better regions by itself.
+A layer of lines separates two neighbours when the straight
 line between a point well inside one and a point well inside the other (see
 \code{\link[sf:geos_unary]{sf::st_point_on_surface()}}) crosses the layer at least once. The layer does
 not have to follow the borders of the places exactly. Where a

@@ -18,9 +18,8 @@ places = gpd.GeoDataFrame(
     },
     geometry=shapely.box(col, row, col + 1, row + 1),
 )
-river = gpd.GeoSeries([shapely.LineString([(0, 12), (12, 16), (30, 18)])])
 
-fit = geoseam.geoseam(places, ["income", "rent"], k=12, seams=[seam("county"), seam(river, name="river")], seed=1)
+fit = geoseam.geoseam(places, ["income", "rent"], k=12, min_size=40, seams=seam("county"), seed=1)
 print(fit)
 print()
 print(fit.regions.drop(columns="geometry").round(2))

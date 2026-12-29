@@ -45,7 +45,7 @@ test_that("a renamed geometry column keeps its name, wherever it stands", {
 test_that("a plain data frame works with nb and gives a tibble of regions", {
   map <- squares(4, 5)
   plain <- sf::st_drop_geometry(map)
-  nb <- lapply(sf::st_intersects(map), as.integer)
+  nb <- sharing(map)
   out <- expect_untouched(plain, quick(plain, a, k = 3, nb = nb))
   expect_identical(out$.region, quick(map, a, k = 3)$region)
   regions <- tidy(quick(plain, a, k = 3, nb = nb))
@@ -87,7 +87,7 @@ test_that("glance() counts the pairs on each seam and those used as borders", {
   data <- squares(4, 6)
   data$side <- data$col > 3
   fit <- quick(data, c(a, b), k = 4, compactness = 0.5, seams = list(seam(side, strength = 2), seam(row > 2)))
-  nb <- sf::st_intersects(data)
+  nb <- sharing(data)
   pairs <- cbind(rep(seq_along(nb), lengths(nb)), unlist(nb))
   pairs <- pairs[pairs[, 1] < pairs[, 2], ]
   differ <- function(v) v[pairs[, 1]] != v[pairs[, 2]]

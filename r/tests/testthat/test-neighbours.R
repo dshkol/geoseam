@@ -1,19 +1,36 @@
-test_that("places are neighbours when they share an edge or a point", {
-  expect_length(quick(squares(3, 3), a, k = 2)$problem$pairs$from, 20)
+test_that("places that touch at a corner are neighbours only if asked", {
+  data <- squares(3, 3)
+  count <- function(...) length(quick(..., a, k = 2)$problem$pairs$from)
+  expect_identical(count(data), 12L)
+  expect_identical(count(data, corners = TRUE), 20L)
+  over <- sf::st_buffer(data, 0.01) # overlapping, as in careless data: every pair that touched now shares an area
+  expect_identical(count(over), 20L)
+  apart <- data[c(1, 5), ]
+  expect_error(quick(apart, a, k = 1), "touch at a corner.*corners = TRUE", class = "geoseam_error_islands")
+  expect_identical(glance(quick(apart, a, k = 1, corners = TRUE))$k, 1L)
+  told <- tryCatch(quick(data[c(1, 3), ], a, k = 1), error = conditionMessage)
+  expect_no_match(told, "corners")
+  expect_error(quick(data, a, k = 2, nb = sharing(data), corners = TRUE), "already gives them", class = "geoseam_error_nb")
+})
+
+test_that("a piece that touches several places is linked to the first", {
+  data <- squares(3, 3)[c(1, 5, 3, 7, 9), ] # a square in the middle, and one at each of its corners
+  pairs <- suppressMessages(quick(data, a, k = 2, islands = "link"))$problem$pairs
+  expect_identical(pairs, list(from = c(1L, 2L, 2L, 2L), to = c(2L, 3L, 4L, 5L)))
 })
 
 test_that("nb takes spdep, sfdep, lists and list columns", {
   nc <- nc_map()
   want <- regions_of(quick(nc, sids, k = 5))
-  neighbours <- lapply(sf::st_intersects(nc), as.integer) # each place among its own neighbours does no harm
+  neighbours <- sharing(nc) # each place among its own neighbours does no harm
   expect_identical(regions_of(quick(nc, sids, k = 5, nb = neighbours)), want)
   nc$near <- neighbours
   expect_identical(regions_of(quick(nc, sids, k = 5, nb = near)), want)
   skip_if_not_installed("spdep")
-  nb <- spdep::poly2nb(nc)
+  nb <- spdep::poly2nb(nc, queen = FALSE)
   expect_identical(regions_of(quick(nc, sids, k = 5, nb = nb)), want)
   skip_if_not_installed("sfdep")
-  tbl <- dplyr::mutate(nc, nb = sfdep::st_contiguity(geometry))
+  tbl <- dplyr::mutate(nc, nb = sfdep::st_contiguity(geometry, queen = FALSE))
   expect_identical(regions_of(quick(tbl, sids, k = 5, nb = nb)), want)
 })
 
@@ -28,7 +45,7 @@ test_that("points need nb", {
   points <- sf::st_centroid(sf::st_geometry(squares(3, 3)))
   map <- sf::st_sf(a = 1:9, geometry = points)
   expect_error(quick(map, a, k = 2), class = "geoseam_error_nb")
-  nb <- lapply(sf::st_intersects(squares(3, 3)), as.integer)
+  nb <- sharing(squares(3, 3))
   expect_identical(glance(quick(map, a, k = 2, nb = nb))$k, 2L)
 })
 
@@ -42,7 +59,7 @@ test_that("islands are an error that names the rows, or linked to the nearest pl
   expect_identical(sum(over), 1L)
   expect_identical(sort(c(map$col[pairs$from[over]], map$col[pairs$to[over]])), c(3L, 5L))
   plain <- sf::st_drop_geometry(map)
-  nb <- lapply(sf::st_intersects(map), as.integer)
+  nb <- sharing(map)
   expect_error(quick(plain, a, k = 3, nb = nb, islands = "link"), class = "geoseam_error_islands")
 })
 

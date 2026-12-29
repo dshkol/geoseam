@@ -27,10 +27,10 @@ test_that("a line through the middle of a column separates the inner points on i
 
 test_that("a line exactly through the inner points puts them all on one side of it", {
   got <- marked(map(), line(c(3.5, -1), c(3.5, 5)))
-  expect_identical(sum(got$on), 10L)
+  expect_identical(sum(got$on), 4L)
   expect_between(got, map(), 3)
   level <- marked(map(), line(c(-1, 2.5), c(9, 2.5)))
-  expect_identical(sum(level$on), 16L)
+  expect_identical(sum(level$on), 6L)
   expect_identical(level$on, map()$row[level$from] <= 2 & map()$row[level$to] > 2)
 })
 
@@ -91,11 +91,11 @@ test_that("a seam is a column, a vector or something from outside the data", {
   expect_between(marked(data, quote(side)), data, 3)
   expect_between(marked(data, quote(col > 3)), data, 3)
   outside <- factor(data$side)
-  expect_identical(pairs_marked(quick(data, a, k = 3, compactness = 0.4, seams = seam(outside))), 10L)
+  expect_identical(pairs_marked(quick(data, a, k = 3, compactness = 0.4, seams = seam(outside))), 4L)
   expect_between(marked(data, quote(.data[["side"]])), data, 3)
   plain <- sf::st_drop_geometry(data)
-  fit <- geoseam(plain, a, k = 3, nb = lapply(sf::st_intersects(data), as.integer), compactness = 0.4, seams = seam(side), effort = 0.2, seed = 1)
-  expect_identical(pairs_marked(fit), 10L)
+  fit <- geoseam(plain, a, k = 3, nb = sharing(data), compactness = 0.4, seams = seam(side), effort = 0.2, seed = 1)
+  expect_identical(pairs_marked(fit), 4L)
 })
 
 test_that("strength draws borders to the seam, and passes 1", {
@@ -117,7 +117,7 @@ test_that("the price of a border is what the documentation says", {
   expect_equal(price, 50 / nrow(marks) * (1 - strength))
   expect_lt(min(price), 0)
   expect_identical(glance(fit)$seam_pairs[[1]]$seam, c("side", "row > 2", "col > 1"))
-  expect_identical(pairs_marked(fit), c(10L, 16L, 10L))
+  expect_identical(pairs_marked(fit), c(4L, 6L, 4L))
 })
 
 test_that("seams without a price are an error, unless they are never crossed", {
@@ -134,7 +134,7 @@ test_that("never_cross holds for columns, lines and polygons", {
     for (k in list(2, 5, c(1, 6))) {
       fit <- quick(data, c(a, b), k = k, seams = s)
       expect_true(all(tapply(data$col > 3, fit$region, function(v) length(unique(v))) == 1))
-      expect_true(connected(fit$region, lapply(sf::st_intersects(data), as.integer)))
+      expect_true(connected(fit$region, sharing(data)))
     }
   }
 })

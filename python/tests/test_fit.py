@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import shapely
-from maps import connected, irregular, lists, numbers, quick, squares, touching
+from maps import connected, irregular, lists, numbers, quick, sharing, squares
 
 import geoseam
 from geoseam import GeoseamError, GeoseamWarning, NoDivision, seam
@@ -89,7 +89,7 @@ def test_labels_go_on_through_pandas_and_files(tmp_path):
 def test_a_plain_table_with_neighbours_gives_a_plain_table_of_regions():
     data = squares(4, 5)
     plain = pd.DataFrame(data.drop(columns="geometry"))
-    fit = quick(plain, "a", 3, nb=touching(data))
+    fit = quick(plain, "a", 3, nb=sharing(data))
     assert fit.labels.equals(quick(data, "a", 3).labels)
     assert type(fit.regions) is pd.DataFrame and fit.regions.columns.to_list() == ["places", "size", "variation", "a"]
     with pytest.raises(GeoseamError, match="no geometry"):
@@ -255,7 +255,7 @@ def test_summary_stacks_and_seams_count_pairs():
     assert one.columns.to_list() == ["k", "variance_explained", "borders_cut", "along_seams"] and len(one) == 1
     stacked = pd.concat({"with": one, "without": quick(data, "a", 3).summary})
     assert stacked["k"].to_list() == [one["k"][0], 3] and np.isnan(stacked["along_seams"].iloc[1])
-    a, b = touching(data).T
+    a, b = sharing(data).T
     differ = lambda v: np.asarray(v)[a] != np.asarray(v)[b]
     cut, side, north = differ(numbers(fit)), differ(data["col"] > 3), differ(data["row"] > 2)
     assert fit.seams.to_dict("list") == {
@@ -276,7 +276,7 @@ def test_printing_says_what_the_r_package_says():
         "Variables: a, b",
         f"Variance explained: {s['variance_explained']:.1f}%",
         f"Borders cut: {s['borders_cut']:.1f}%, {s['along_seams']:.1f}% of them along seams",
-        f"Seam north: strength 2, on 13 of 55 pairs of neighbours, {100 * fit.seams['used'][0] / 13:.1f}% of them used",
+        f"Seam north: strength 2, on 5 of 31 pairs of neighbours, {100 * fit.seams['used'][0] / 5:.1f}% of them used",
         f"Region sizes: {places.min()} to {places.max()}",
         "Search: effort 0.05, seed 1",
     ]
@@ -346,7 +346,7 @@ def test_regions_within_groups_by_the_recipe_in_the_readme():
 
 def test_regions_on_arrays_gives_the_same_as_geoseam():
     data = irregular(60)
-    pairs, x = touching(data), data[["income", "rent"]].to_numpy(copy=True)
+    pairs, x = sharing(data), data[["income", "rent"]].to_numpy(copy=True)
     west = (data["county"] == "west").to_numpy()
     for options in (
         {},
@@ -409,4 +409,4 @@ def test_examples_in_the_documentation_run():
 
 def test_neighbours_worked_out_are_those_that_touch():
     data = irregular(50)
-    assert lists(quick(data, "income", 3)._problem.pairs, 50) == lists(touching(data), 50)
+    assert lists(quick(data, "income", 3)._problem.pairs, 50) == lists(sharing(data), 50)

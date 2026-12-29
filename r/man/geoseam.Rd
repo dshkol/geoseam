@@ -16,6 +16,7 @@ geoseam(
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
+  corners = FALSE,
   islands = c("error", "link"),
   na = c("error", "omit"),
   standardize = TRUE,
@@ -54,6 +55,9 @@ them. Does not work with \code{compactness = 0}, unless the seam is never crosse
 \item{nb}{<\code{\link[rlang:args_data_masking]{data-masking}}> The neighbours of
 each place, if not those worked out from the polygons: an spdep \code{nb}
 object, a list of row numbers, or a list column such as sfdep makes.}
+
+\item{corners}{Count places that touch only at a corner as neighbours too?
+A region can then hang together at a single point.}
 
 \item{islands}{What to do when the map is in separate pieces: stop and name
 the rows, or \code{"link"} each piece to the nearest place. With a seam that is
@@ -109,10 +113,11 @@ Lower it while exploring.
 regions in it. A high share of variance explained does not show that the
 regions are real.
 
-Neighbours are places whose polygons share an edge or a point. For longitude
-and latitude this is judged on the coordinates as they stand, so the answer
-does not depend on \code{\link[sf:s2]{sf::sf_use_s2()}}, and places are not joined across the
-antimeridian. Give \code{nb} for anything else.
+Neighbours are places whose polygons share an edge. With \code{corners = TRUE},
+touching at a point is enough. For longitude and latitude this is judged on
+the coordinates as they stand, so the answer does not depend on
+\code{\link[sf:s2]{sf::sf_use_s2()}}, and places are not joined across the antimeridian. Give
+\code{nb} for anything else.
 }
 \examples{
 library(sf)
@@ -136,5 +141,5 @@ nc |>
   glance()
 }
 \seealso{
-\code{\link[=seam]{seam()}} for borders along rivers, roads and counties.
+\code{\link[=seam]{seam()}} for borders along counties and other existing lines.
 }

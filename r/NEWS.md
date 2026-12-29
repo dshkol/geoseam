@@ -3,7 +3,8 @@
 * First version as a package. It replaces the script `r/geoseam.R`, which needed the solver built by hand.
 * `geoseam()` divides an sf object or a data frame into connected regions, with limits on size, a price on borders, and seams that borders are drawn towards. Its results are read with `augment()`, `tidy()` and `glance()`.
 * `geoseam_vec()` returns the regions as a factor, for `mutate()`, also within groups.
-* `seam()` takes columns, polygons and lines such as rivers and roads.
+* Places are neighbours when they share an edge. `corners = TRUE` also counts those that touch only at a corner.
+* `seam()` takes columns, polygons and lines, and says so when a river drawn as a polygon was probably meant as a barrier.
 * `compare_options()` shows what each option costs.
 * Borders have a price by default, `compactness = 0.4`: a starting point for readable maps, not a derived or best value. `compactness = 0` looks only at how alike places are.
 * `islands = "link"` joins separate pieces to the nearest place, also those that a seam with `never_cross = TRUE` and missing neighbours cut off inside their own side.

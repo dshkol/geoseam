@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import shapely
-from maps import connected, irregular, lists, numbers, quick, squares, touching
+from maps import connected, irregular, lists, numbers, quick, sharing, squares
 
 from geoseam import GeoseamError, GeoseamWarning, regions, seam
 from geoseam._neighbours import pairs_from_nb
@@ -18,7 +18,7 @@ def in_text(n):
 def test_every_form_by_position_gives_the_same_pairs():
     sparse = pytest.importorskip("scipy.sparse")
     data = irregular(30)
-    pairs, n = touching(data), 30
+    pairs, n = sharing(data), 30
     square = np.zeros((n, n))
     square[pairs[:, 0], pairs[:, 1]] = 2.5
     near = lists(pairs, n)
@@ -53,7 +53,7 @@ def test_graph_and_w_are_matched_by_name_in_any_order():
     graph = pytest.importorskip("libpysal.graph")
     weights = pytest.importorskip("libpysal.weights")
     data = irregular(30).set_axis(in_text(30))
-    pairs = touching(data)
+    pairs = sharing(data)
     mixed = data.sample(frac=1, random_state=2)
     for given in (data, mixed):
         g = graph.Graph.build_contiguity(given, rook=False)
@@ -140,7 +140,7 @@ def test_points_need_neighbours_and_a_multipoint_or_line_too():
     points = data.set_geometry(data.centroid)
     with pytest.raises(GeoseamError, match="only be worked out from polygons"):
         quick(points, "a", 2)
-    nb = touching(data)
+    nb = sharing(data)
     assert quick(points, "a", 2, nb=nb).labels.equals(quick(data, "a", 2).labels)
     with pytest.raises(GeoseamError, match="needs polygons"):
         quick(points, "a", 2, nb=nb, border="length")
@@ -156,7 +156,7 @@ def test_islands_are_an_error_that_names_them_or_linked():
     col = data["col"].to_numpy()[fit._problem.pairs]
     assert col[(col[:, 0] <= 3) != (col[:, 1] <= 3)].tolist() in ([[3, 5]], [[5, 3]])
     with pytest.raises(GeoseamError, match="needs the geometry"):
-        quick(pd.DataFrame(data.drop(columns="geometry")), "a", 3, nb=lists(touching(data), 15), islands="link")
+        quick(pd.DataFrame(data.drop(columns="geometry")), "a", 3, nb=lists(sharing(data), 15), islands="link")
 
 
 @pytest.mark.filterwarnings("ignore::geoseam.GeoseamWarning")
@@ -190,6 +190,31 @@ def test_links_go_to_the_nearest_place_also_in_degrees():
     assert len(caught) == 1 and connected(numbers(fit), fit._problem.pairs)
 
 
+def test_places_that_touch_at_a_corner_are_neighbours_only_if_asked():
+    data = squares(3, 3)
+    assert len(quick(data, "a", 2)._problem.pairs) == 12
+    assert len(quick(data, "a", 2, corners=True)._problem.pairs) == 20
+    over = data.copy()
+    over.geometry = over.buffer(0.01)  # overlapping, as in careless data: every pair that touched now shares an area
+    assert len(quick(over, "a", 2)._problem.pairs) == 20
+    apart = data.iloc[[0, 4]]
+    with pytest.raises(GeoseamError, match="2 separate pieces.*touch at a corner; corners=True"):
+        quick(apart, "a", 1)
+    assert quick(apart, "a", 1, corners=True).summary["k"][0] == 1
+    with pytest.raises(GeoseamError) as told:
+        quick(data.iloc[[0, 2]], "a", 1)
+    assert "corners" not in str(told.value)
+    with pytest.raises(GeoseamError, match="nb already gives them"):
+        quick(data, "a", 2, nb=sharing(data), corners=True)
+
+
+def test_a_piece_that_touches_several_places_is_linked_to_the_first():
+    data = squares(3, 3).iloc[[0, 4, 2, 6, 8]]  # a square in the middle, and one at each of its corners
+    with pytest.warns(GeoseamWarning):
+        pairs = quick(data, "a", 2, islands="link")._problem.pairs
+    assert pairs.tolist() == [[0, 1], [1, 2], [1, 3], [1, 4]]
+
+
 def test_shared_borders_are_measured():
     data = squares(2, 2)
     data.geometry = [shapely.box(0, 0, 1.5, 1), shapely.box(1.5, 0, 2, 1), *data.geometry[2:]]
@@ -202,7 +227,7 @@ def test_shared_borders_are_measured():
     assert metres.sum() == pytest.approx(flat.sum(), rel=1e-3)
     corners = squares(2, 2).iloc[[0, 3]]
     with pytest.raises(GeoseamError, match="found no shared borders"):
-        quick(corners, "a", 1, border="length")
+        quick(corners, "a", 1, border="length", corners=True)
 
 
 def test_heights_in_the_coordinates_do_not_matter():

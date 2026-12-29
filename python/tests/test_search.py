@@ -12,7 +12,7 @@ from itertools import product
 
 import numpy as np
 import pytest
-from maps import connected, irregular, left_inside, numbers, quick, squares, touching
+from maps import connected, irregular, left_inside, numbers, quick, sharing, squares
 
 import geoseam
 from geoseam import seam
@@ -59,7 +59,7 @@ def test_the_best_of_all_answers_is_found_on_small_maps(divisions, seed, way):
     x = r.normal(size=(12, 2)) + np.linspace(0, 3, 12)[:, None]
     data["a"], data["b"] = x.T
     weight = r.integers(1, 9, 12).astype(float)
-    pairs = touching(data)
+    pairs = sharing(data)
     side = data["col"] > 2
     on = side.to_numpy()[pairs[:, 0]] != side.to_numpy()[pairs[:, 1]]
     whole = in_one_piece(divisions, pairs)
@@ -98,7 +98,7 @@ def test_the_best_of_all_answers_is_found_on_small_maps(divisions, seed, way):
 @pytest.mark.parametrize("k", [1, 7, (3, 9), 100])
 def test_answers_are_connected_have_k_regions_and_report_their_real_cost(k):
     data = irregular()
-    pairs = touching(data)
+    pairs = sharing(data)
     fit = quick(data, ["income", "rent"], k, compactness=0.3)
     got = numbers(fit)
     assert np.min(k) <= len(np.unique(got)) == got.max() + 1 <= np.max(k)
@@ -115,7 +115,7 @@ def test_clear_regions_are_recovered():
     data = squares(20, 20)
     truth = (data["row"] > 10) * 2 + (data["col"] > 10)
     x = np.eye(4)[truth] * 5 + np.random.default_rng(1).normal(size=(400, 4)) * 0.3
-    got = geoseam.regions(x, touching(data), 4, effort=0.1, seed=1)
+    got = geoseam.regions(x, sharing(data), 4, effort=0.1, seed=1)
     assert len(set(zip(truth, got, strict=True))) == 4
 
 

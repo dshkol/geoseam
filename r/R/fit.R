@@ -4,7 +4,7 @@
 # problem without missing places, with every pair of neighbours, what a border on it costs before
 # seams, and which seams it lies on. compare_options() changes one part of it and solves again.
 new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness, border, seams, nb,
-                        islands, na, standardize, effort, seconds, seed, call) {
+                        corners, islands, na, standardize, effort, seconds, seed, call) {
   n <- nrow(x)
   k <- check_k(k, n, call)
   min_size <- check_limit(min_size, "min_size", call)
@@ -16,6 +16,9 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
   effort <- check_number(effort, "effort", call, above = 0)
   if (!is.null(seconds)) seconds <- check_number(seconds, "seconds", call, above = 0)
   check_flag(standardize, "standardize", call)
+  if (check_flag(corners, "corners", call) && !is.null(nb)) {
+    stop_geoseam("{.arg corners} says how to work out neighbours from the polygons, and {.arg nb} already gives them. Leave one out.", "nb", call)
+  }
   weight <- check_weight(weight, n, call)
   priced <- !vapply(seams, function(s) s$never_cross, NA)
   if (compactness == 0 && any(priced)) {
@@ -41,13 +44,15 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
         "nb", call
       )
     }
-    pairs <- pairs_from_polygons(geometry, call)
+    pairs <- pairs_from_polygons(geometry, corners, call)
   } else {
     pairs <- pairs_from_nb(nb, n, call)
     keep <- pairs$from %in% used & pairs$to %in% used
     pairs <- lapply(pick_pairs(pairs, keep), match, table = used)
   }
-  if (islands == "error") check_islands(pairs, used, call)
+  if (islands == "error") {
+    check_islands(pairs, used, call, if (is.null(nb) && !corners) function() pairs_from_polygons(geometry, TRUE, call))
+  }
   was_apart <- max(pieces(m, pairs)) > 1L
 
   seams <- lapply(seams, function(s) {

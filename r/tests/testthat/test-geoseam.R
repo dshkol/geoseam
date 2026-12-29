@@ -1,6 +1,6 @@
 test_that("answers are connected, have k regions, and report their real cost", {
   nc <- nc_map()
-  nb <- lapply(sf::st_intersects(nc), as.integer)
+  nb <- sharing(nc)
   for (k in list(1, 7, c(3, 9), 100)) {
     fit <- quick(nc, c(sids, nonwhite), k = k, compactness = 0.3)
     region <- regions_of(fit)

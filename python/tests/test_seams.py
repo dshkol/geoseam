@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import shapely
-from maps import connected, line, numbers, quick, squares, touching
+from maps import connected, line, numbers, quick, sharing, squares
 
 from geoseam import GeoseamError, GeoseamWarning, NoDivision, seam
 
@@ -39,7 +39,7 @@ def test_a_line_exactly_through_the_inner_points_of_a_row():
     data = squares(4, 6)
     pairs, on = marked(data, line((-1, 2.5), (9, 2.5)))
     row = data["row"].to_numpy()[pairs]
-    assert on.sum() == 16 and (on == ((row.min(1) <= 2) & (row.max(1) > 2))).all()
+    assert on.sum() == 6 and (on == ((row.min(1) <= 2) & (row.max(1) > 2))).all()
 
 
 def test_a_double_line_counts_once_not_as_crossed_and_crossed_back():
@@ -102,7 +102,7 @@ def test_places_go_to_the_polygon_that_covers_most_of_them():
     with pytest.warns(GeoseamWarning, match="more than a tenth"):
         assert between(marked(data, halves), data, 3)
     points = data.set_geometry(data.centroid)
-    p = quick(points, "a", 3, nb=touching(data), seams=seam(areas))._problem
+    p = quick(points, "a", 3, nb=sharing(data), seams=seam(areas))._problem
     assert between((p.pairs, p.marks[:, 0]), data, 3)
 
 
@@ -122,7 +122,7 @@ def test_a_seam_is_a_column_or_values():
         assert between(marked(data, x), data, 3)
     assert quick(data, "a", 3, seams=seam(side)).seams["seam"].to_list() == ["side"]
     plain = pd.DataFrame(data.drop(columns="geometry"))
-    assert quick(plain, "a", 3, nb=touching(data), seams=seam("side")).seams["pairs"].to_list() == [10]
+    assert quick(plain, "a", 3, nb=sharing(data), seams=seam("side")).seams["pairs"].to_list() == [4]
 
 
 def test_seams_have_names_that_differ():
@@ -161,7 +161,7 @@ def test_the_price_of_a_border_is_what_the_documentation_says():
     p = fit._problem
     strength = np.maximum(0.5 * p.marks[:, 0], 3 * p.marks[:, 1])
     assert np.allclose(p.prices(), 50 / len(p.pairs) * (1 - strength)) and p.prices().min() < 0
-    assert fit.seams["pairs"].to_list() == [10, 16, 10]
+    assert fit.seams["pairs"].to_list() == [4, 6, 4]
 
 
 def test_seams_without_a_price_are_an_error_unless_never_crossed():
@@ -182,7 +182,7 @@ def test_never_cross_holds_for_columns_lines_and_polygons(k):
         seam(road.buffer(0.1), never_cross=True, kind="barrier"),
     ):
         fit = quick(data, ["a", "b"], k, seams=s)
-        assert undivided(fit, data["col"] > 3) and connected(numbers(fit), touching(data))
+        assert undivided(fit, data["col"] > 3) and connected(numbers(fit), sharing(data))
 
 
 def test_never_cross_that_leaves_too_many_areas_says_so():
@@ -297,7 +297,7 @@ def test_seams_that_make_no_sense_are_refused():
     with pytest.raises(GeoseamError):
         seam(None)
     with pytest.raises(GeoseamError, match="no geometry"):
-        quick(pd.DataFrame(data.drop(columns="geometry")), "a", 3, nb=touching(data), seams=seam(road))
+        quick(pd.DataFrame(data.drop(columns="geometry")), "a", 3, nb=sharing(data), seams=seam(road))
 
 
 def test_an_empty_list_of_seams_is_none():
