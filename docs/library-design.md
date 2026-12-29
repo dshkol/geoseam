@@ -80,3 +80,23 @@ Not in this round: long data, sfnetworks, parallel runs, a website.
 - **Choice:** the largest `a` whose mean cost, over the maps, k and prices of a size, is at most 0.05 points above the present amount, at every size.
 - **Two confirmations, each of which sends the choice back to the next smaller `a` if it fails:** the same bar on 16 fresh maps per size, and check 3 (every answer listed, up to 12 places) at `effort = 1`.
 - Then check 1 again for `effort = 1`, with its original bar.
+
+**Result of the first round: no candidate passes.** Mean cost above the present amount, in points (standard errors 0.02 to 0.04 from 200 places on):
+
+| Places | a = 1/2 | 1 | 2 | 4 |
+|--:|--:|--:|--:|--:|
+| 20 | 0.000 | 0.019 | 0.000 | 0.000 |
+| 50 | 0.000 | 0.007 | 0.008 | 0.006 |
+| 100 | 0.019 | 0.025 | 0.060 | 0.074 |
+| 200 | 0.030 | 0.050 | 0.074 | 0.097 |
+| 350 | 0.054 | 0.064 | 0.105 | 0.175 |
+| 500 | 0.038 | 0.035 | 0.096 | 0.143 |
+| 700 | 0.015 | -0.006 | 0.069 | 0.040 |
+| 850 | 0.008 | -0.008 | -0.021 | 0.040 |
+
+Maps of 200 to 500 places need nearly all of the present work, and those below 100 very little of it. So a second round, also written before its results, with a fixed part that is full from fewer places on: **5 min(1, n / m) + 5n / 1000**.
+
+- **Candidates:** m = 700, 500, 350, 200; a larger m is less work. From m places on nothing changes.
+- **Maps:** the same kinds, sizes, k and prices, but fresh ones and 32 at each size, because the noise was as large as the bar.
+- **Choice:** the largest m within the same 0.05 points at every size. If none passes, `effort = 1` stays as it is.
+- **Confirmations:** the same two, the first on 32 more fresh maps; a failure sends the choice to the next smaller m.

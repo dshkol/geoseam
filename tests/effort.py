@@ -1,6 +1,8 @@
 """How much work small maps need. The rule for choosing is in docs/library-design.md, written before the first run.
 
-    python tests/effort.py SOLVER choose|confirm [a ...]
+    python tests/effort.py SOLVER first|second|confirm [arm ...]
+
+An arm is an exponent, a1, or the number of places from which the fixed part is full, m500.
 
 SOLVER is the command line of a build in which effort 1 is 5 + 5 n / 1000 seconds at every size (before commit
 "Less work on small maps"); amounts are asked for as fractions of that."""
@@ -11,7 +13,8 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import Delaunay
 
-SIZES, KS, PRICES, MAPS = (20, 50, 100, 200, 350, 500, 700, 850), (3, 8, 20), (0.0, 0.1), 16
+SIZES, KS, PRICES = (20, 50, 100, 200, 350, 500, 700, 850), (3, 8, 20), (0.0, 0.1)
+ROUNDS = {"first": (range(16), "a0.5 a1 a2 a4"), "second": (range(200, 232), "m700 m500 m350 m200"), "confirm": (range(300, 332), "")}   # which maps, which arms
 
 
 def make(n, seed):
@@ -31,19 +34,20 @@ def cost(e, X, g, price):
     return 100 * ((X - m[g]) ** 2).sum() / (X ** 2).sum() + 100 * price * (g[e[:, 0]] != g[e[:, 1]]).mean()
 
 
-def work(n, a): return 5 * (min(1, n / 1000) ** a if a else 1) + 5 * n / 1000
+def work(n, arm):
+    share = 1 if arm == "now" else min(1, n / 1000) ** float(arm[1:]) if arm[0] == "a" else min(1, n / float(arm[1:]))
+    return 5 * share + 5 * n / 1000
 
 
 def main():
-    solver, step, arms = sys.argv[1], sys.argv[2], [float(a) for a in sys.argv[3:]] or [0.5, 1, 2, 4]
-    seeds = range(MAPS) if step == "choose" else range(100, 100 + MAPS); D = {}
+    solver, seeds, arms = sys.argv[1], ROUNDS[sys.argv[2]][0], sys.argv[3:] or ROUNDS[sys.argv[2]][1].split()
     with tempfile.TemporaryDirectory() as d:
         def one(q):
             n, s, k, price, a = q; e, X = make(n, s); f = f"{d}/{n}.{s}.{k}.{price}.{a}"
             Path(f).write_text(json.dumps({"problem": {"k": k, "lambda": price}, "instance": {"n": n, "edges": e.tolist(), "x": X.tolist()}}))
-            subprocess.run([solver, "--task", f, "--out", f + ".out", "--effort", repr(work(n, a) / work(n, 0)), "--seed", str(s + 1)], check=True)
+            subprocess.run([solver, "--task", f, "--out", f + ".out", "--effort", repr(work(n, a) / work(n, "now")), "--seed", str(s + 1)], check=True)
             return q, cost(e, X, json.loads(Path(f + ".out").read_text()), price)
-        todo = [(n, s, k, price, a) for n in SIZES[::-1] for s in seeds for k in KS if k <= n / 2 for price in PRICES for a in [0.0] + arms]
+        todo = [(n, s, k, price, a) for n in SIZES[::-1] for s in seeds for k in KS if k <= n / 2 for price in PRICES for a in ["now"] + arms if a == "now" or work(n, a) < work(n, "now") - 1e-9]
         with ThreadPoolExecutor(10) as ex: D = dict(ex.map(one, todo))
     print("Mean cost above the present amount, points (standard error), and the largest mean over any k and price")
     for a in arms:
@@ -51,10 +55,11 @@ def main():
         for n in SIZES:
             v = defaultdict(list)
             for (m, s, k, price, b), c in D.items():
-                if m == n and b == a: v[k, price].append(c - D[n, s, k, price, 0.0])
+                if m == n and b == a: v[k, price].append(c - D[n, s, k, price, "now"])
+            if not v: print(f"{a}  n {n:4d}  as now"); continue
             x = np.concatenate(list(v.values())); by_map = np.mean(list(v.values()), axis=0); ok &= x.mean() <= 0.05
-            print(f"a {a:3g}  n {n:4d}  work {work(n, a):5.2f} of {work(n, 0):5.2f} s  {x.mean():+.4f} ({by_map.std(ddof=1) / MAPS ** .5:.4f})  worst cell {max(map(np.mean, v.values())):+.3f}")
-        print(f"a {a:g}: {'within' if ok else 'NOT within'} 0.05 points at every size\n")
+            print(f"{a}  n {n:4d}  work {work(n, a):5.2f} of {work(n, 'now'):5.2f} s  {x.mean():+.4f} ({by_map.std(ddof=1) / len(seeds) ** .5:.4f})  worst cell {max(map(np.mean, v.values())):+.3f}")
+        print(f"{a}: {'within' if ok else 'NOT within'} 0.05 points at every size\n")
 
 
 if __name__ == "__main__":
