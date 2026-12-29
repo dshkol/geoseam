@@ -13,6 +13,12 @@ check_number <- function(x, arg, call, above = -Inf, least = -Inf) {
   as.double(x)
 }
 
+check_count <- function(x, arg, call) {
+  x <- check_number(x, arg, call, least = 1)
+  if (x != round(x)) stop_geoseam("{.arg {arg}} must be a whole number.", "input", call)
+  as.integer(min(x, 1024))
+}
+
 check_flag <- function(x, arg, call) {
   if (!is.logical(x) || length(x) != 1L || is.na(x)) {
     stop_geoseam("{.arg {arg}} must be {.code TRUE} or {.code FALSE}.", "input", call)

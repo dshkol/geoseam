@@ -9,6 +9,9 @@ test_that("geoseam_vec() gives the regions geoseam() gives", {
   expect_identical(geoseam_vec(nc[c("sids", "nonwhite")], sf::st_geometry(nc), k = 5, effort = 0.2, seed = 1), want)
   one <- geoseam_vec(nc$sids, nc$geometry, k = 5, effort = 0.2, seed = 1)
   expect_identical(one, quick(nc, sids, k = 5)$region)
+  skip_if_not_installed("spdep")
+  nb <- spdep::poly2nb(nc, queen = FALSE)
+  expect_identical(geoseam_vec(nc$sids, k = 5, nb = nb, effort = 0.2, seed = 1), one)
 })
 
 test_that("geoseam_vec() works within groups", {
@@ -34,6 +37,7 @@ test_that("geoseam_vec() refuses what does not fit together", {
   expect_error(geoseam_vec(map$a[-1], map$geometry, k = 2), class = "geoseam_error_input")
   expect_error(geoseam_vec(map$a, map$b, k = 2), class = "geoseam_error_input")
   expect_error(geoseam_vec(map$geometry, map$geometry, k = 2), class = "geoseam_error_input")
+  expect_error(geoseam_vec(map$a, k = 2), class = "geoseam_error_nb")
   expect_error(geoseam_vec(map$a, NULL, k = 2), class = "geoseam_error_nb")
   expect_error(geoseam_vec(letters[1:9], map$geometry, k = 2), class = "geoseam_error_input")
   expect_identical(geoseam_vec(numeric(), map$geometry[0], k = 2), factor(character()))

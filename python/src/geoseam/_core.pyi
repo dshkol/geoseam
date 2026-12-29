@@ -16,5 +16,6 @@ def solve(
     seed: int,
     effort: float,
     seconds: float,
+    cores: int,
 ) -> dict[str, Any]: ...
 def pieces(n: int, start: NDArray[np.int32], end: NDArray[np.int32]) -> NDArray[np.int32]: ...

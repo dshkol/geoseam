@@ -6,7 +6,7 @@
 \usage{
 geoseam_vec(
   x,
-  geometry,
+  geometry = NULL,
   k,
   ...,
   weight = NULL,
@@ -22,14 +22,15 @@ geoseam_vec(
   standardize = TRUE,
   effort = 1,
   seconds = NULL,
-  seed = NULL
+  seed = NULL,
+  cores = getOption("geoseam.cores", 2)
 )
 }
 \arguments{
 \item{x}{The variables: a data frame, such as \code{dplyr::pick()} returns, a
 matrix or one numeric vector. Geometry columns are left out.}
 
-\item{geometry}{The geometry column, or \code{NULL} if \code{nb} is given.}
+\item{geometry}{The geometry column. Not needed if \code{nb} is given.}
 
 \item{k}{The number of regions, or \code{c(fewest, most)}.}
 
@@ -71,6 +72,10 @@ and give them the region \code{NA}.}
 
 \item{seed}{A whole number that decides the random choices. By default it is
 drawn from R's generator, so \code{\link[=set.seed]{set.seed()}} works.}
+
+\item{cores}{The number of processor cores to use. With \code{effort} it changes
+how long the search takes and not the regions. \code{options(geoseam.cores = 4)}
+sets it for the whole session.}
 }
 \value{
 A factor with a region for each place, with levels \code{"1"} to \code{k} in

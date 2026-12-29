@@ -71,6 +71,9 @@
 #' @param seconds Search for this long instead.
 #' @param seed A whole number that decides the random choices. By default it is
 #'   drawn from R's generator, so [set.seed()] works.
+#' @param cores The number of processor cores to use. With `effort` it changes
+#'   how long the search takes and not the regions. `options(geoseam.cores = 4)`
+#'   sets it for the whole session.
 #'
 #' @returns A `geoseam` object, for `augment()`, `tidy()`, `glance()`,
 #'   [summary()], [plot()] and [compare_options()].
@@ -98,7 +101,8 @@
 #'   glance()
 geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0.4,
                     border = c("count", "length"), seams = NULL, nb = NULL, corners = FALSE, islands = c("error", "link"),
-                    na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL) {
+                    na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL,
+                    cores = getOption("geoseam.cores", 2)) {
   call <- rlang::current_env()
   rlang::check_dots_empty()
   if (!is.data.frame(data)) {
@@ -122,7 +126,8 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
     max_size = max_size, compactness = compactness, border = rlang::arg_match(border),
     seams = evaluate_seams(seams, mask, geometry, nrow(data), call), nb = rlang::eval_tidy(enquo(nb), mask),
     corners = corners, islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize,
-    effort = effort, seconds = seconds, seed = seed, call = call
+    effort = effort, seconds = seconds, seed = seed,
+    cores = cores, call = call
   )
   result <- solve_problem(problem, call)
   structure(
@@ -148,7 +153,7 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
 #'
 #' @param x The variables: a data frame, such as `dplyr::pick()` returns, a
 #'   matrix or one numeric vector. Geometry columns are left out.
-#' @param geometry The geometry column, or `NULL` if `nb` is given.
+#' @param geometry The geometry column. Not needed if `nb` is given.
 #' @param weight A number for each place, such as its population.
 #' @param nb The neighbours of each place, if not those worked out from the
 #'   polygons.
@@ -166,14 +171,14 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
 #'   mutate(region = geoseam_vec(pick(BIR74, SID74), geometry, k = 5, effort = 0.1)) |>
 #'   group_by(region) |>
 #'   summarise(births = sum(BIR74))
-geoseam_vec <- function(x, geometry, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0.4,
+geoseam_vec <- function(x, geometry = NULL, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0.4,
                         border = c("count", "length"), seams = NULL, nb = NULL, corners = FALSE, islands = c("error", "link"),
-                        na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL) {
+                        na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL,
+                        cores = getOption("geoseam.cores", 2)) {
   call <- rlang::current_env()
   rlang::check_dots_empty()
   rlang::check_required(x)
   rlang::check_required(k)
-  rlang::check_required(geometry)
   mask <- if (is.data.frame(x)) as.list(x) else list()
   x <- as_values(x, call)
   if (nrow(x) == 0L) return(factor(character()))
@@ -188,7 +193,8 @@ geoseam_vec <- function(x, geometry, k, ..., weight = NULL, min_size = NULL, max
     x = x, geometry = geometry, k = k, weight = weight, min_size = min_size, max_size = max_size,
     compactness = compactness, border = rlang::arg_match(border),
     seams = evaluate_seams(seams, mask, geometry, nrow(x), call), nb = nb, corners = corners,
-    islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize, effort = effort, seconds = seconds, seed = seed, call = call
+    islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize, effort = effort, seconds = seconds, seed = seed,
+    cores = cores, call = call
   )
   region_factor(solve_problem(problem, call), problem)
 }

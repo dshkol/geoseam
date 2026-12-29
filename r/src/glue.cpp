@@ -9,7 +9,7 @@ static bool interrupted() { return R_ToplevelExec(ask, nullptr) == FALSE; }
 // [[Rcpp::export(rng = false)]]
 Rcpp::List solve_cpp(Rcpp::NumericMatrix x, Rcpp::IntegerVector from, Rcpp::IntegerVector to, Rcpp::NumericVector price,
                      Rcpp::NumericVector weight, double lower, double upper, int k_min, int k_max, double seed,
-                     double effort, double seconds) {
+                     double effort, double seconds, int cores) {
   geoseam::Problem p;
   p.n = x.ncol();
   p.p = x.nrow();
@@ -28,6 +28,7 @@ Rcpp::List solve_cpp(Rcpp::NumericMatrix x, Rcpp::IntegerVector from, Rcpp::Inte
   o.seed = static_cast<uint64_t>(seed);
   o.effort = effort;
   o.seconds = seconds;
+  o.cores = cores;
   o.interrupted = interrupted;
   geoseam::Answer a = geoseam::solve(p, o);
   if (a.status == geoseam::Status::interrupted) throw Rcpp::internal::InterruptedException();

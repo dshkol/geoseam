@@ -28,6 +28,7 @@ from ._checks import (
     plain,
     region_range,
     tell,
+    whole,
 )
 from ._neighbours import (
     Pairs,
@@ -71,6 +72,7 @@ class Problem:
     effort: float
     seconds: float | None
     seed: int
+    cores: int
 
     def prices(self) -> NDArray[np.float64]:
         """Points, percent of all variation, that a border on each pair costs."""
@@ -115,6 +117,7 @@ def new_problem(
     effort: Any,
     seconds: Any,
     seed: Any,
+    cores: Any,
 ) -> Problem:
     n = len(index)
     k = region_range(k, n)
@@ -130,6 +133,7 @@ def new_problem(
     compactness = number(compactness, "compactness", least=0)
     effort = number(effort, "effort", above=0)
     seconds = None if seconds is None else number(seconds, "seconds", above=0)
+    cores = min(whole(cores, "cores", least=1), 1024)
     standardize = flag(standardize, "standardize")
     seed = new_seed(seed)
     if weight is not None:
@@ -209,6 +213,7 @@ def new_problem(
         effort=effort,
         seconds=seconds,
         seed=seed,
+        cores=cores,
     )
 
 
@@ -277,6 +282,7 @@ def solve(p: Problem, quiet: bool = False) -> Answer:
         seed=p.seed,
         effort=p.effort,
         seconds=p.seconds or 0.0,
+        cores=p.cores,
     )
     if got["status"] == "impossible":
         raise NoDivision(f"No division into {k_text(p.k)} regions can meet these conditions: {got['reason']}.")

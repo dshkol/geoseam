@@ -169,3 +169,14 @@ test_that("a map of one place is one region, and nothing is said about seams", {
   expect_silent(fit <- geoseam(one, a, k = 1, effort = 0.01, seed = 1))
   expect_equal(as.integer(augment(fit)$.region), 1L)
 })
+
+test_that("the number of cores changes nothing but the time", {
+  nc <- nc_map()
+  one <- quick(nc, c(sids, nonwhite), k = 5, cores = 1)
+  for (cores in 2:4) expect_identical(quick(nc, c(sids, nonwhite), k = 5, cores = cores)$region, one$region)
+  withr::local_options(geoseam.cores = 3)
+  fit <- quick(nc, c(sids, nonwhite), k = 5)
+  expect_identical(fit$problem$cores, 3L)
+  expect_identical(fit$region, one$region)
+  for (bad in list(0, 1.5, NA, "2", 1:2)) expect_error(quick(nc, sids, k = 5, cores = bad), class = "geoseam_error_input")
+})

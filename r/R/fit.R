@@ -4,7 +4,7 @@
 # problem without missing places, with every pair of neighbours, what a border on it costs before
 # seams, and which seams it lies on. compare_options() changes one part of it and solves again.
 new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness, border, seams, nb,
-                        corners, islands, na, standardize, effort, seconds, seed, call) {
+                        corners, islands, na, standardize, effort, seconds, seed, cores, call) {
   n <- nrow(x)
   k <- check_k(k, n, call)
   min_size <- check_limit(min_size, "min_size", call)
@@ -15,6 +15,7 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
   compactness <- check_number(compactness, "compactness", call, least = 0)
   effort <- check_number(effort, "effort", call, above = 0)
   if (!is.null(seconds)) seconds <- check_number(seconds, "seconds", call, above = 0)
+  cores <- check_count(cores, "cores", call)
   check_flag(standardize, "standardize", call)
   if (check_flag(corners, "corners", call) && !is.null(nb)) {
     stop_geoseam("{.arg corners} says how to work out neighbours from the polygons, and {.arg nb} already gives them. Leave one out.", "nb", call)
@@ -91,7 +92,8 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
     standardize = standardize,
     effort = effort,
     seconds = seconds,
-    seed = new_seed(seed, call)
+    seed = new_seed(seed, call),
+    cores = cores
   )
 }
 
@@ -180,7 +182,7 @@ solve_problem <- function(problem, call) {
   answer <- solve_cpp(
     t(scaled_values(problem$x, problem$standardize)), open$from, open$to, border_prices(problem)[!blocked],
     problem$weight %||% numeric(), problem$min_size %||% -Inf, problem$max_size %||% Inf,
-    problem$k[1], problem$k[2], problem$seed, problem$effort, problem$seconds %||% 0
+    problem$k[1], problem$k[2], problem$seed, problem$effort, problem$seconds %||% 0, problem$cores
   )
   if (answer$status != "ok") {
     head <- switch(answer$status,

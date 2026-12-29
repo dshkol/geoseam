@@ -1,0 +1,3 @@
+# The search can use several threads.
+PKG_CXXFLAGS = -pthread
+PKG_LIBS = -pthread

@@ -33,7 +33,8 @@ static Out array(const std::vector<int>& v) {
 
 // x has one row per place. Pairs count from 0. An empty weight is 1 for each place.
 static nb::dict solve(In<double, nb::ndim<2>> x, Places start, Places end, Numbers price, Numbers weight, double lower,
-                      double upper, int k_min, int k_max, uint64_t seed, double effort, double seconds) {
+                      double upper, int k_min, int k_max, uint64_t seed, double effort, double seconds,
+                      int cores) {
   geoseam::Problem p;
   p.n = static_cast<int>(x.shape(0));
   p.p = static_cast<int>(x.shape(1));
@@ -50,6 +51,7 @@ static nb::dict solve(In<double, nb::ndim<2>> x, Places start, Places end, Numbe
   o.seed = seed;
   o.effort = effort;
   o.seconds = seconds;
+  o.cores = cores;
   // Runs the handlers of signals that have come in. Python only does so on its main thread; elsewhere this does nothing.
   o.interrupted = [] {
     nb::gil_scoped_acquire held;
@@ -94,6 +96,6 @@ static Out pieces(int n, Places start, Places end) {
 NB_MODULE(_core, m) {
   m.doc() = "The solver in C++. Used by the rest of the package; not a public interface.";
   m.def("solve", &solve, "x"_a, "start"_a, "end"_a, "price"_a, "weight"_a, "lower"_a, "upper"_a, "k_min"_a, "k_max"_a,
-        "seed"_a, "effort"_a, "seconds"_a);
+        "seed"_a, "effort"_a, "seconds"_a, "cores"_a);
   m.def("pieces", &pieces, "n"_a, "start"_a, "end"_a);
 }

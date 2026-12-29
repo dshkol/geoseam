@@ -65,6 +65,13 @@ def number(x: Any, arg: str, *, above: float | None = None, least: float | None 
     return float(x)
 
 
+def whole(x: Any, arg: str, *, least: int) -> int:
+    v = number(x, arg, least=least)
+    if v != round(v):
+        raise GeoseamError(f"{arg} must be a whole number, not {x!r}.")
+    return int(v)
+
+
 def limit(x: Any, arg: str) -> float | None:
     return None if x is None else number(x, arg, least=0)
 

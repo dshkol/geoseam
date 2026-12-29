@@ -11,8 +11,8 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
 // solve_cpp
-Rcpp::List solve_cpp(Rcpp::NumericMatrix x, Rcpp::IntegerVector from, Rcpp::IntegerVector to, Rcpp::NumericVector price, Rcpp::NumericVector weight, double lower, double upper, int k_min, int k_max, double seed, double effort, double seconds);
-RcppExport SEXP _geoseam_solve_cpp(SEXP xSEXP, SEXP fromSEXP, SEXP toSEXP, SEXP priceSEXP, SEXP weightSEXP, SEXP lowerSEXP, SEXP upperSEXP, SEXP k_minSEXP, SEXP k_maxSEXP, SEXP seedSEXP, SEXP effortSEXP, SEXP secondsSEXP) {
+Rcpp::List solve_cpp(Rcpp::NumericMatrix x, Rcpp::IntegerVector from, Rcpp::IntegerVector to, Rcpp::NumericVector price, Rcpp::NumericVector weight, double lower, double upper, int k_min, int k_max, double seed, double effort, double seconds, int cores);
+RcppExport SEXP _geoseam_solve_cpp(SEXP xSEXP, SEXP fromSEXP, SEXP toSEXP, SEXP priceSEXP, SEXP weightSEXP, SEXP lowerSEXP, SEXP upperSEXP, SEXP k_minSEXP, SEXP k_maxSEXP, SEXP seedSEXP, SEXP effortSEXP, SEXP secondsSEXP, SEXP coresSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type x(xSEXP);
@@ -27,7 +27,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< double >::type seed(seedSEXP);
     Rcpp::traits::input_parameter< double >::type effort(effortSEXP);
     Rcpp::traits::input_parameter< double >::type seconds(secondsSEXP);
-    rcpp_result_gen = Rcpp::wrap(solve_cpp(x, from, to, price, weight, lower, upper, k_min, k_max, seed, effort, seconds));
+    Rcpp::traits::input_parameter< int >::type cores(coresSEXP);
+    rcpp_result_gen = Rcpp::wrap(solve_cpp(x, from, to, price, weight, lower, upper, k_min, k_max, seed, effort, seconds, cores));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -45,7 +46,7 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_geoseam_solve_cpp", (DL_FUNC) &_geoseam_solve_cpp, 12},
+    {"_geoseam_solve_cpp", (DL_FUNC) &_geoseam_solve_cpp, 13},
     {"_geoseam_pieces_cpp", (DL_FUNC) &_geoseam_pieces_cpp, 3},
     {NULL, NULL, 0}
 };

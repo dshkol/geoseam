@@ -144,6 +144,20 @@ def test_the_same_seed_gives_the_same_regions_also_on_a_busy_machine_and_side_by
         assert all(got == want for got in pool.map(go, range(16)))
 
 
+def test_the_number_of_cores_changes_nothing_but_the_time():
+    data = irregular()
+    pairs = sharing(data)
+    want = numbers(quick(data, ["income", "rent"], 6, cores=1)).tolist()
+    x = data[["income", "rent"]].to_numpy()
+    alone = geoseam.regions(x, pairs, 6, effort=0.1, seed=1, cores=1).tolist()
+    for cores in (2, 3, np.int64(4), 7):
+        assert numbers(quick(data, ["income", "rent"], 6, cores=cores)).tolist() == want
+        assert geoseam.regions(x, pairs, 6, effort=0.1, seed=1, cores=cores).tolist() == alone
+    for bad in (0, 1.5, None, "2", True):
+        with pytest.raises(geoseam.GeoseamError, match="cores"):
+            quick(data, "income", 6, cores=bad)
+
+
 def test_the_seed_used_can_be_given_again():
     data = irregular()
     first, other = (quick(data, "income", 6, seed=None) for _ in range(2))

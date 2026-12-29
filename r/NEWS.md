@@ -1,3 +1,9 @@
+# geoseam 0.4.0
+
+* The search can use several processor cores: `cores`, 2 by default, or `options(geoseam.cores = )` for the whole session. The regions do not depend on it.
+* The same seed gives other regions than in 0.3.0, because the search is planned differently.
+* `geoseam_vec()` no longer asks for `geometry` when `nb` is given.
+
 # geoseam 0.3.0
 
 * First version as a package. It replaces the script `r/geoseam.R`, which needed the solver built by hand.

@@ -42,6 +42,7 @@ def geoseam(
     effort: float = 1,
     seconds: float | None = None,
     seed: int | np.random.Generator | None = None,
+    cores: int = 2,
 ) -> Fit:
     """Divide a map into connected regions of similar places.
 
@@ -87,6 +88,8 @@ def geoseam(
         Search for this long instead.
     seed : int or numpy.random.Generator, optional
         Decides the random choices. By default a new one each time, kept in the `seed` of the result.
+    cores : int
+        The number of processor cores to use. With `effort` it changes how long the search takes and not the regions.
 
     Returns
     -------
@@ -173,6 +176,7 @@ def geoseam(
         effort=effort,
         seconds=seconds,
         seed=seed,
+        cores=cores,
     )
     return Fit(problem, solve(problem), data.index.copy(), geometry)
 
@@ -192,6 +196,7 @@ def regions(
     effort: float = 1,
     seconds: float | None = None,
     seed: int | np.random.Generator | None = None,
+    cores: int = 2,
 ) -> NDArray[np.int64]:
     """The same as :func:`geoseam`, for arrays without a map.
 
@@ -201,7 +206,7 @@ def regions(
         One row per place, one column per variable.
     nb
         The neighbours of each place, by position. All the forms :func:`geoseam` takes.
-    k, weight, min_size, max_size, compactness, seams, na, standardize, effort, seconds, seed
+    k, weight, min_size, max_size, compactness, seams, na, standardize, effort, seconds, seed, cores
         As in :func:`geoseam`. A seam is an array with a value for each place.
 
     Returns
@@ -242,6 +247,7 @@ def regions(
         effort=effort,
         seconds=seconds,
         seed=seed,
+        cores=cores,
     )
     return _spread(solve(problem), problem)
 

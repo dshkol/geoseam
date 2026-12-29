@@ -22,7 +22,8 @@ geoseam(
   standardize = TRUE,
   effort = 1,
   seconds = NULL,
-  seed = NULL
+  seed = NULL,
+  cores = getOption("geoseam.cores", 2)
 )
 }
 \arguments{
@@ -75,6 +76,10 @@ and give them the region \code{NA}.}
 
 \item{seed}{A whole number that decides the random choices. By default it is
 drawn from R's generator, so \code{\link[=set.seed]{set.seed()}} works.}
+
+\item{cores}{The number of processor cores to use. With \code{effort} it changes
+how long the search takes and not the regions. \code{options(geoseam.cores = 4)}
+sets it for the whole session.}
 }
 \value{
 A \code{geoseam} object, for \code{augment()}, \code{tidy()}, \code{glance()},
