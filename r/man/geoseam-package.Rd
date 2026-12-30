@@ -17,7 +17,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Dmitry Shkolnik \email{maintainer@example.com} [copyright holder]
+\strong{Maintainer}: Dmitry Shkolnik \email{shkolnikd@gmail.com} [copyright holder]
 
 }
 \keyword{internal}

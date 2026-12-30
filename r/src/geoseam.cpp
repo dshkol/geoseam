@@ -40,7 +40,7 @@ static bool onlyOneAnswer(const Graph& P, Meter& meter, Best& b) {
 }
 
 // Reference machine seconds for effort 1. Small maps are searched well enough with less; how the rule was
-// chosen is in docs/library-design.md.
+// chosen is in design/library-design.md.
 static double workFor(int n) { return 5 * std::min(1.0, n / 500.0) + 5 * n / 1000.0; }
 
 Answer solve(const Problem& problem, const Options& options) {

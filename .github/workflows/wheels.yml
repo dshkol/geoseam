@@ -3,8 +3,7 @@ name: wheels
 on:
   workflow_dispatch:
   push:
-    branches: [release]
-    paths: ["python/**", ".github/workflows/wheels.yml"]
+    tags: ["v*"]
 permissions:
   contents: read
 concurrency:

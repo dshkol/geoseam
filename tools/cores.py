@@ -5,7 +5,7 @@
 Quality: 24 kinds of generated map (those of core/tests/same.cpp), --maps of each, the same total work for both versions, one core each.
 Same: the new version at 1, 2, 3, 4 and 7 cores, bit for bit. Speed: the new version at 1, 2, 4 and 8 cores, one search at a time,
 with nothing else running. A higher --draw gives maps not seen before. Results of the old version are kept in the temporary folder
-of the system. The rule is in docs/speed.md. About a minute in all, and 20 seconds more the first time."""
+of the system. The rule is in design/speed.md. About a minute in all, and 20 seconds more the first time."""
 import argparse, json, math, random, statistics, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

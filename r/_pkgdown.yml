@@ -1,9 +1,21 @@
-# Built locally only until the repository is public: Rscript -e 'options(pkgdown.internet = FALSE); pkgdown::build_site()'
+# Build from r/ with: Rscript -e 'pkgdown::build_site()'. GitHub Pages serves ../docs from main.
 url: https://dshkol.github.io/geoseam/
-destination: docs
+destination: ../docs
+
 template:
   bootstrap: 5
-  light-switch: true
+  bootswatch: flatly
+  bslib:
+    primary: "#0054AD"
+    border-radius: 0.5rem
+    btn-border-radius: 0.25rem
+
+home:
+  title: Divide a Map into Connected Regions of Similar Places
+  description: >
+    Connected regions of similar places for sf objects in tidyverse pipelines,
+    with limits on size, simpler shapes, borders along existing lines, and a
+    measure of how settled each border is.
 
 reference:
   - title: Make regions

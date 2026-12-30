@@ -30,7 +30,7 @@ stability(fit)  # which borders come back when the data change a little
 
 ![Household income around Philadelphia, with the borders of ten regions](r/man/figures/README-example-1.png)
 
-Vignettes: [get started](r/vignettes/geoseam.Rmd), [shape, size and number of regions](r/vignettes/shape-and-size.Rmd), [borders along counties, rivers and earlier regions](r/vignettes/seams.Rmd), [how settled the borders are](r/vignettes/stability.Rmd), [missing values, islands and your own neighbours](r/vignettes/your-data.Rmd), and [how it works and when to use something else](r/vignettes/method.Rmd).
+The [website](https://dshkol.github.io/geoseam/) has the reference and six vignettes: [get started](r/vignettes/geoseam.Rmd), [shape, size and number of regions](r/vignettes/shape-and-size.Rmd), [borders along counties, rivers and earlier regions](r/vignettes/seams.Rmd), [how settled the borders are](r/vignettes/stability.Rmd), [missing values, islands and your own neighbours](r/vignettes/your-data.Rmd), and [how it works and when to use something else](r/vignettes/method.Rmd).
 
 ## Python
 
@@ -92,20 +92,20 @@ It starts from random connected regions and improves them by simulated annealing
 
 The number of regions may be off by one during the search, at a price; the answer always has the number you asked for. Several searches are run, and their answers are then combined. On the real maps, with `v0.1.0`, either splits and merges or the combining was enough for most of the lead below; without both, most of it was lost.
 
-The full description, meant to be enough to rebuild it from, is in [docs/algorithm.md](docs/algorithm.md).
+The full description, meant to be enough to rebuild it from, is in [design/algorithm.md](design/algorithm.md).
 
 ## How well it does
 
 On 18 real maps of 160 to 10,849 places, each measured twice. Regions were made from one measurement and scored on the other. The lead is how much less variation geoSEAM leaves inside regions, in points of all the variation in the map, with 95% intervals from resampling maps.
 
-| geoSEAM against | First test, `v0.1.0` | Maps ahead | Version 0.5, no price | Maps ahead | Version 0.5, default options | Maps ahead |
+| geoSEAM against | First test, `v0.1.0` | Maps ahead | Version 0.2, no price | Maps ahead | Version 0.2, default options | Maps ahead |
 |---|--:|--:|--:|--:|--:|--:|
 | AZP annealing started from REDCAP, the strongest established variant run | 3.2 [2.0, 4.5] | 17 of 18 | 2.2 [1.4, 3.1] | 17 of 18 | 0.0 [-0.5, 0.5] | 8 of 18 |
 | Ward with contiguity | 4.5 [3.2, 5.9] | 17 of 18 | 4.6 [3.3, 5.9] | 17 of 18 | 2.4 [1.5, 3.3] | 17 of 18 |
 | SKATER | 8.8 [6.3, 11.4] | 17 of 18 | 8.9 [6.4, 11.4] | 17 of 18 | 6.7 [4.4, 9.1] | 18 of 18 |
 
 - **The first test** is the evidence for maps nobody has seen: the solver was frozen and the pass mark written down before the first run. The solver was developed further after that, so the second shows that the released one has kept its lead.
-- **In the second test AZP often ran past its time limit** on the five largest maps, which helped it. [study/results/0.5.0/](study/results/0.5.0/README.md) has the details.
+- **In the second test AZP often ran past its time limit** on the five largest maps, which helped it. [study/results/0.2.0/](study/results/0.2.0/README.md) has the details.
 - **The default options** buy simpler shapes with some similarity. They end level with AZP, and separate about 21% of neighbouring pairs instead of 33% on the eight smaller maps where this was counted.
 - **The one loss** without a price on borders, deaths in European districts, is the noisiest map.
 
@@ -125,7 +125,7 @@ None of the parts is new.
 
 ## Formalizing it
 
-Everything here is an experiment, not a proof. If you want to analyse the method, extend it or write it up, please do. The solver is in [core/](core), and [study/](study) rebuilds the test of `v0.1.0`. [docs/repository.md](docs/repository.md) says how the repository is arranged.
+Everything here is an experiment, not a proof. If you want to analyse the method, extend it or write it up, please do. The solver is in [core/](core), and [study/](study) rebuilds the test of `v0.1.0`. [design/repository.md](design/repository.md) says how the repository is arranged.
 
 ## Who made it
 

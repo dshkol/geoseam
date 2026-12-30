@@ -1,4 +1,4 @@
-"""How much work small maps need. The rule for choosing is in docs/library-design.md, written before the first run.
+"""How much work small maps need. The rule for choosing is in design/library-design.md, written before the first run.
 
     python core/tests/effort.py SOLVER first|second|confirm [arm ...]
 

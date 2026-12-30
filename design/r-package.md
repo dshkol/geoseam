@@ -1,13 +1,13 @@
-# AGENTS.md
+# Working on the R package
 
-For agents working on this package, not for people using it.
+For whoever changes `r/`, people and agents. Commands and paths start from that folder.
 
 ## Constraints
 - The owner's rule: "maximize compatibilty with sf+tidy workflows". When in doubt, do what sf and dplyr users expect.
-- `../docs/library-design.md` is the specification. Behaviour it fixes has a test; change both together.
+- `../design/library-design.md` is the specification. Behaviour it fixes has a test; change both together.
 - R floor 4.1: `|>` and `\()` are allowed, `_` is not. The C++ is C++14, so that no standard needs to be named in DESCRIPTION.
 - Imports: cli, generics, Rcpp, rlang, sf, tibble, tidyselect, all of which sf and tidyverse users have. Do not add any. dplyr and ggplot2 stay in Suggests, for tests, examples and vignettes. The data come from `data-raw/philadelphia.R`.
-- Private for now: no CRAN, no public website (build it locally), no outside check services. The steps are in `../docs/release.md`.
+- The website is built from here into `../docs`. The steps of a release are in `../design/release.md`.
 
 ## The core
 - `src/*.h` and `src/geoseam.cpp` are copies of `../core/src`, because the package must build alone. Never edit them here: edit `../core/src`, run `sh ../tools/sync-core.sh`, and `../core/tests/test_core.py` checks that they are equal.
@@ -31,7 +31,7 @@ For agents working on this package, not for people using it.
 `NAMESPACE`, `man/`, `R/RcppExports.R`, `src/RcppExports.cpp`, `src/` copies of the core.
 
 ## Validation
-- The solver is a method of its own (see `../docs/algorithm.md`), so there is no oracle. The evidence is: every answer listed on small maps, costs worked out from the definition, repeatability, and a comparison with an earlier build. The first three run in `../core/tests` and here.
+- The solver is a method of its own (see `../design/algorithm.md`), so there is no oracle. The evidence is: every answer listed on small maps, costs worked out from the definition, repeatability, and a comparison with an earlier build. The first three run in `../core/tests` and here.
 - "Variance explained", "borders cut" and `tidy()` totals are recomputed in tests from their definitions.
 
 ## Pitfalls

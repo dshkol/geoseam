@@ -1,4 +1,4 @@
-"""The same options in Python and R, which should give the same regions: the first check of docs/python-design.md.
+"""The same options in Python and R, which should give the same regions: the first check of design/python-design.md.
 
     python tools/against_r.py                    # a generated map, in metres and in degrees
     python tools/against_r.py tracts.gpkg --variables a1,a2 --group county --weight people

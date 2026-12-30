@@ -1,4 +1,4 @@
-// Annealing with three kinds of change: exchange, merge and split. See docs/algorithm.md.
+// Annealing with three kinds of change: exchange, merge and split. See design/algorithm.md.
 #pragma once
 #include "state.h"
 

@@ -1,4 +1,4 @@
-"""Tables of this folder from the runs of run.py and those of v0.1.0: python study/results/0.5.0/summarise.py [runs.json]
+"""Tables of this folder from the runs of run.py and those of v0.1.0: python study/results/0.2.0/summarise.py [runs.json]
 With a file of runs it first writes real-maps.csv. Every map counts once; intervals come from drawing maps again 10,000 times."""
 import csv, json, sys
 from pathlib import Path
@@ -37,7 +37,7 @@ for title, a in (("no price on borders", new["geoSEAM"]), ("default options", ne
     print(f"\n{title}: lead in points | maps ahead | less variation left")
     for m in ("AZP annealing from REDCAP", "Ward (scikit-learn)", "SKATER"):
         for w, n in ((0, "data used"), (1, "second measurement")): print(f"  {m}, {n}: {lead(a, new[m], w)[0]}")
-print("\n0.5.0 against v0.1.0, positive is better")
+print("\n0.2.0 against v0.1.0, positive is better")
 for m in ("geoSEAM", "AZP annealing from REDCAP", "Ward (scikit-learn)", "SKATER"):
     for w, n in ((0, "data used"), (1, "second measurement")):
         t, d = lead(new[m], old[m], w); print(f"  {m}, {n}: {t}", {k: round(float(v), 2) for k, v in d.items() if abs(v) > .15})

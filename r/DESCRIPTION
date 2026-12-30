@@ -1,8 +1,8 @@
 Package: geoseam
 Title: Divide a Map into Connected Regions of Similar Places
-Version: 0.5.1
+Version: 0.2.0
 Authors@R:
-    person("Dmitry", "Shkolnik", , "maintainer@example.com", role = c("aut", "cre", "cph"))
+    person("Dmitry", "Shkolnik", , "shkolnikd@gmail.com", role = c("aut", "cre", "cph"))
 Description: Groups the places on a map, such as counties or census tracts,
     into connected regions that are as alike inside as possible. The number of
     regions can be fixed or a range, regions can be held to limits on size or

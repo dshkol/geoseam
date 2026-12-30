@@ -31,7 +31,7 @@ geoSEAM starts from random connected regions and keeps changing them. It is name
 
 Exchanges tidy up borders. Merges and splits move whole regions to another part of the map, which would take a great many exchanges. Several searches are run, and good answers are then combined: where two of them agree is kept, and the search goes on with the rest.
 
-Borders have a price, set by `compactness`, and limits on size are kept by a penalty that grows until they are met. The full description is in [docs/algorithm.md](https://github.com/dshkol/geoseam/blob/main/docs/algorithm.md).
+Borders have a price, set by `compactness`, and limits on size are kept by a penalty that grows until they are met. The full description is in [design/algorithm.md](https://github.com/dshkol/geoseam/blob/main/design/algorithm.md).
 
 ## An example beside SKATER
 

@@ -1,4 +1,4 @@
-"""What geoseam() takes and gives back, as docs/python-design.md promises."""
+"""What geoseam() takes and gives back, as design/python-design.md promises."""
 
 import doctest
 import warnings

@@ -5,6 +5,6 @@ type: software
 authors:
   - family-names: Shkolnik
     given-names: Dmitry
-version: 0.5.1
+version: 0.2.0
 license: MIT
 repository-code: https://github.com/dshkol/geoseam

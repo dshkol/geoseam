@@ -1,4 +1,6 @@
-# Results of version 0.5.0
+# Results of version 0.2.0
+
+It was called 0.5.0 when this was run, a number used only during development. The search has not changed since.
 
 The main test of `v0.1.0`, run again with the solver that is released. Written before the run, 30 December 2026.
 
@@ -14,13 +16,13 @@ Everything above was written before the run; this was written after it. [real-ma
 
 **The mark is met.** Variation left inside regions, in points of all the variation, on the second measurement:
 
-| geoSEAM 0.5.0 against | Lead, no price on borders | Maps ahead | Lead, default options | Maps ahead |
+| geoSEAM 0.2.0 against | Lead, no price on borders | Maps ahead | Lead, default options | Maps ahead |
 |---|--:|--:|--:|--:|
 | AZP annealing from REDCAP | 2.2 [1.4, 3.1] | 17 of 18 | 0.0 [-0.5, 0.5] | 8 of 18 |
 | Ward | 4.6 [3.3, 5.9] | 17 of 18 | 2.4 [1.5, 3.3] | 17 of 18 |
 | SKATER | 8.9 [6.4, 11.4] | 17 of 18 | 6.7 [4.4, 9.1] | 18 of 18 |
 
-**It has not slipped.** Against `v0.1.0`, run for run, 0.5.0 leaves 0.06 points less on the second measurement [-0.03, 0.15], and 0.11 less on the data used [0.06, 0.17]. The one loss without a price is again deaths in European districts.
+**It has not slipped.** Against `v0.1.0`, run for run, 0.2.0 leaves 0.06 points less on the second measurement [-0.03, 0.15], and 0.11 less on the data used [0.06, 0.17]. The one loss without a price is again deaths in European districts.
 
 **AZP came closer than in the first test,** where the lead was 3.2 points. Here it was not held to its time: rgeoda cannot be stopped inside a run, and the script waits for at least one to end. On the five largest maps it ran past its time, on the US election map for up to 637 seconds with 20.5 allowed and on sea temperature for up to 852 with 59. That makes AZP look better than equal time would, and is not the whole difference: on Philadelphia and Phoenix it did 1.8 and 1.1 points better mostly within its time. Eight of its 104 runs, on the three largest of these maps, ended without an answer after ten minutes or more and are left out.
 

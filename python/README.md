@@ -3,7 +3,7 @@
 Divides a map into connected regions of similar places, for people who work in GeoPandas. The same solver and the same options as the R package.
 
 ```sh
-pip install ./python          # from a copy of the repository; needs a C++ compiler
+pip install "git+https://github.com/dshkol/geoseam#subdirectory=python"   # needs a C++ compiler
 ```
 
 It needs Python 3.12, NumPy 2.0, pandas 2.2.2, GeoPandas 1.0 and Shapely 2.0.5, or later. `fit.plot()` also needs matplotlib.
