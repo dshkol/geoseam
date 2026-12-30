@@ -7,19 +7,19 @@ One repository holds the solver and both packages, because both hold the same so
 | `core/` | The C++ solver: `src/`, a command line in `cli/`, and its own `tests/`. The only place to edit the solver |
 | `r/` | The R package |
 | `python/` | The Python package |
-| `docs/` | [algorithm.md](algorithm.md), enough to rebuild the solver from; [library-design.md](library-design.md), what the packages promise; [python-design.md](python-design.md), what is particular to Python; this file |
+| `docs/` | [algorithm.md](algorithm.md), enough to rebuild the solver from; [library-design.md](library-design.md), what the packages promise; [python-design.md](python-design.md), what is particular to Python; [release.md](release.md), the steps of a release; this file |
 | `study/` | The test of `v0.1.0` on 18 real maps: scripts for the maps, the benchmark, the results |
 | `tools/` | `sync-core.sh`, `check.sh`, and `against_r.py`, which compares the two packages |
 
-Exploration stays out: ideas, trials and the record of who decided what are in the separate lab repository. A thing comes here once it has been tested and chosen.
+Exploration stays out: ideas, trials and the record of who decided what are kept in a separate repository. A thing comes here once it has been tested and chosen.
 
 ## The solver is copied, not linked
 
-R and Python each build a package from its own folder, without the rest of the repository. So `r/src/` and `python/core/src/` hold copies of `core/src/`. One file in each package calls it: `r/src/glue.cpp` and `python/src/geoseam/_core.cpp`. The command line is not copied; it is for the lab and the benchmark. After a change to `core/`, run `sh tools/sync-core.sh`; a test fails while a copy is out of date.
+R and Python each build a package from its own folder, without the rest of the repository. So `r/src/` and `python/core/src/` hold copies of `core/src/`. One file in each package calls it: `r/src/glue.cpp` and `python/src/geoseam/_core.cpp`. The command line is not copied; it is for the benchmark. After a change to `core/`, run `sh tools/sync-core.sh`; a test fails while a copy is out of date.
 
 ## Checks
 
-`sh tools/check.sh` runs the tests of the core and the command line, the tests of the Python package and `R CMD check`, side by side, and then compares the regions of the two packages on generated maps. It takes about a minute on the lab machine. Run it before every merge into `main`.
+`sh tools/check.sh` runs the tests of the core and the command line, the tests of the Python package and `R CMD check`, side by side, and then compares the regions of the two packages on generated maps. It takes about a minute on an Apple M4 Pro. Run it before every merge into `main`.
 
 - The Python package is built the way others get it: the source archive first, then a wheel from that archive alone.
 - Nothing is downloaded. What Python needs is in `python/pyproject.toml`, under `[build-system]`, the dependencies and the group `test`; the script says what is missing.
@@ -32,7 +32,7 @@ GitHub runs the same on Linux and Windows after each push to `main` and on pull 
 - Both packages have the same version number, in `r/DESCRIPTION` and `python/src/geoseam/_version.py`; a test compares them. The same number means the same solver.
 - A release is one tag for both, `v0.4.0`. If only one package changed, the other is raised with it.
 - A change that gives different regions for the same seed raises the middle number, and says so in the notes.
-- `r/NEWS.md` has the changes to R. Python gets its own notes with its first release on the new core.
+- `r/NEWS.md` has the changes to R. Python follows the same numbers.
 - `v0.1.0` is the solver that was tested on real maps, and is never moved.
 
 ## Branches

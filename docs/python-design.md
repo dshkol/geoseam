@@ -84,7 +84,7 @@ The rules for neighbours, areas, barriers, links and prices are R's, worked out 
 - A wheel built from the source archive alone, away from the repository, works. Building wheels for release comes later, with cibuildwheel.
 
 ## Checks fixed before building
-1. **Against R, same seed:** the same regions from both packages on the lab's Philadelphia tracts and on a generated map, for: the defaults; `compactness=0`; a range of k with `weight` and `min_size`; a county column at strength 0.5, 2 and 4; county lines as a layer; polygons as areas; `never_cross` with `islands="link"`; `border="length"`; missing values left out. Where regions differ, what was handed to the core is compared, and differences above 1e-9 are faults. (`tools/against_r.py`; the generated maps also in `tools/check.sh`.)
+1. **Against R, same seed:** the same regions from both packages on the tracts of Philadelphia and on a generated map, for: the defaults; `compactness=0`; a range of k with `weight` and `min_size`; a county column at strength 0.5, 2 and 4; county lines as a layer; polygons as areas; `never_cross` with `islands="link"`; `border="length"`; missing values left out. Where regions differ, what was handed to the core is compared, and differences above 1e-9 are faults. (`tools/against_r.py`; the generated maps also in `tools/check.sh`.)
 2. **Repeatable:** the same seed ten times, with the machine loaded, and with two threads at once.
 3. **Every answer listed** on small maps (existing test) through both `geoseam()` and `regions()`.
 4. **The contract above:** a test for each line, with a range index, text index, shuffled index, repeated index, another geometry name, no CRS, longitude and latitude.

@@ -6,40 +6,38 @@ The name is the search: **s**plit, **e**xchange, **a**nneal, **m**erge.
 
 There is one solver, in C++, and two packages called `geoseam` that hold it: one for [R](r) and one for [Python](python). Both need a C++ compiler to install, and give the same regions for the same data, options and seed on the same machine. Both are checked on macOS, Linux and Windows.
 
-```sh
-git clone https://github.com/dshkol/geoseam
-cd geoseam
-```
-
 ## R
 
 For `sf` objects in tidyverse pipelines. Needs only sf and packages that come with the tidyverse:
 
 ```r
 # install.packages("remotes")
-remotes::install_local("r")
+remotes::install_github("dshkol/geoseam", subdir = "r")
 ```
 
 ```r
 library(sf); library(dplyr); library(geoseam)
 
-fit <- tracts |>
-  geoseam(c(income, rent), k = 8, weight = population, min_size = 50000,
-          seams = seam(county))
+fit <- philadelphia |>            # 998 census tracts that come with the package
+  geoseam(c(income, degree, renters), k = 8, weight = population, min_size = 200000,
+          seams = seam(county), na = "omit", islands = "link")
 
 augment(fit)    # the tracts, with a column .region
 tidy(fit)       # one row per region
 glance(fit)     # one row for the fit
+stability(fit)  # which borders come back when the data change a little
 ```
 
-The [vignette](r/vignettes/geoseam.Rmd) has more.
+![Household income around Philadelphia, with the borders of ten regions](r/man/figures/README-example-1.png)
+
+Vignettes: [get started](r/vignettes/geoseam.Rmd), [shape, size and number of regions](r/vignettes/shape-and-size.Rmd), [borders along counties, rivers and earlier regions](r/vignettes/seams.Rmd), [how settled the borders are](r/vignettes/stability.Rmd), [missing values, islands and your own neighbours](r/vignettes/your-data.Rmd), and [how it works and when to use something else](r/vignettes/method.Rmd).
 
 ## Python
 
 For GeoPandas. Needs Python 3.12, GeoPandas 1.0 and what comes with it, or later:
 
 ```sh
-pip install ./python
+pip install "git+https://github.com/dshkol/geoseam#subdirectory=python"
 ```
 
 ```python

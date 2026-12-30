@@ -1,17 +1,17 @@
 # Library design: one core, R first, Python after
 
-Dmitry's rule for the R package: "maximize compatibilty with sf+tidy workflows".
+The rule for the R package: "maximize compatibilty with sf+tidy workflows".
 
 ## Layout
 - `core/src/`: the C++ core. Numbers in, numbers out. No files, JSON, zlib, printing, exits, global state or machine-specific settings.
-- `core/cli/`: the present command line (JSON, gzip) on top of the core, kept for the benchmark and the lab.
+- `core/cli/`: the present command line (JSON, gzip) on top of the core, kept for the benchmark.
 - `r/`: the R package `geoseam`. It must build alone, so it holds a copy of the core made by `tools/sync-core.sh`; a test fails if the copies differ.
 - `python/`: the Python package `geoseam`, described in [python-design.md](python-design.md).
 - The rest of the repository is in [repository.md](repository.md).
 
 ## Core
 One call: values, neighbour pairs, a price per pair, place weights, limits, k or a range, seed, and how long to search. Back: labels, cost, moves tried, or a reason for failure.
-- **Search length** is an amount of work (`effort`; 1 = what 5 min(1, n / 500) + 5n / 1000 s give on the lab machine, chosen as told below) or a time limit in seconds. With `effort`, the same seed gives the same answer on the same build, however busy the machine is. All internal shares of time become shares of work. `cores`, 2 by default, does not change the answer; what `effort = 1` takes today is in the README.
+- **Search length** is an amount of work (`effort`; 1 = what 5 min(1, n / 500) + 5n / 1000 s give on an Apple M4 Pro, chosen as told below) or a time limit in seconds. With `effort`, the same seed gives the same answer on the same build, however busy the machine is. All internal shares of time become shares of work. `cores`, 2 by default, does not change the answer; what `effort = 1` takes today is in the README.
 - **Prices may be negative** (seams stronger than 1). Everything that assumed otherwise is checked, contraction and "is this region worth merging" included.
 - An interrupt callback, polled at least every 0.1 s or so. Two calls at once in one process must not touch each other.
 
@@ -76,13 +76,13 @@ Imports: Rcpp, sf, rlang, tidyselect, generics, tibble, cli. All of them are alr
 Not in this round: long data, sfnetworks, parallel runs, a website.
 
 ## Checks fixed before building
-1. **Core against the tested build** (b39e088), same time budget, the lab's 28 maps, no border price and 0.1, two seeds: mean cost no more than 0.1 points worse overall, no map more than 0.5 worse on average. (These prices are not the 0.4 that is the default in the packages.) `effort = 1` meets the same bar.
+1. **Core against the tested build** (b39e088), same time budget, 28 maps from the project's trials, no border price and 0.1, two seeds: mean cost no more than 0.1 points worse overall, no map more than 0.5 worse on average. (These prices are not the 0.4 that is the default in the packages.) `effort = 1` meets the same bar.
 2. Same seed and effort: identical labels ten times, also with the machine loaded and with two calls at once.
 3. Small maps where every answer can be listed (n up to 12, with limits, positive and negative prices): the best one is found.
 4. Every answer: connected, k right, limits kept, `never_cross` kept, the reported cost equal to one worked out separately.
 5. `R CMD check --as-cran` clean without network; tests skip nothing silently.
 6. The tidy contract above has a test for each line, including grouped data, renamed geometry columns, s2 on and off, and an sf that is not a tibble.
-7. The line rule on the lab's Philadelphia map (2,743 pairs, 184 on a county line), with the county lines simplified and shifted: at least 95% of the true pairs found and at least 90% of the marked pairs right, at each of the three offsets.
+7. The line rule on a map of Philadelphia (2,743 pairs, 184 on a county line), with the county lines simplified and shifted: at least 95% of the true pairs found and at least 90% of the marked pairs right, at each of the three offsets.
 
 ## Search length on small maps: the rule, written before the results
 `effort = 1` has been 5 + 5n / 1000 seconds of the reference machine, so never under 5 s. The fixed part is to shrink with the number of places: **5 min(1, n / 1000)^a + 5n / 1000**, with a larger `a` for less work. From 1,000 places on nothing changes.

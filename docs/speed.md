@@ -1,6 +1,6 @@
 # Making the core faster
 
-Asked for by Dmitry on 28 December 2026. Two stages, judged separately. Baseline: `origin/main` at ea473f1, Apple M4 Pro, `-O2`.
+Done on 28 and 29 December 2026, in two stages, judged separately. Baseline: `origin/main` at ea473f1, Apple M4 Pro, `-O2`.
 
 ## Where the time goes
 
@@ -34,7 +34,7 @@ Written on 29 December 2026, before any change to the solver. Baseline: `origin/
 
 **What the user sees.** One new option, `cores`. It changes how long a search by `effort` takes and never what it finds: the same seed gives the same regions at 1, 2 or 14 cores. So the plan of the search may not depend on `cores`; pieces of work are handed out by number, each with random numbers and an amount of work of its own, and gathered in the order of their numbers. This does change the answers of today's version once, for everyone. A search by `seconds` does more work in the same time with more cores, and its answers vary, as they do now.
 
-**The rule.** `tools/cores.py`, on generated maps not used while the change was made, drawn by C0 after the code is final:
+**The rule.** `tools/cores.py`, on generated maps not used while the change was made, drawn by a reviewer after the code was final:
 
 1. The same answer at 1, 2, 3, 4 and 7 cores, bit for bit.
 2. At equal total work the cost is no worse than today's: the upper end of the 95% interval of the mean difference is below 0.05 points, and no kind of map is worse by more than 0.1 on average. For scale: two seeds of today's version differ by 0.044 on average, and geoSEAM's lead over the next best method on real maps was 0.8 to 3.6.
@@ -53,7 +53,7 @@ If 2 or 3 fails, today's search stays the default whatever the speed.
 - Memory: the map is shared; each core may add what one search needs today.
 - As short and readable as now where possible.
 
-**What was measured while it was made** (29 December 2026, draws 1 to 5; the judgement on other maps is C0's). The design is in [algorithm.md](algorithm.md), "Several cores".
+**What was measured while it was made** (29 December 2026, draws 1 to 5; the judgement was made on other maps, by a reviewer). The design is in [algorithm.md](algorithm.md), "Several cores".
 
 Extra cost against 54a7e82 at equal work, in points, with 95% intervals:
 
@@ -80,11 +80,11 @@ Times as fast as 54a7e82 in `--part speed`, by draw:
 - **By the clock,** 20 maps, a tenth of the usual time: 0.38 points better at 2 cores than today's version, 0.48 at 4, 0.47 at 10, most of it on the largest maps. All within 1% of the time.
 - **Stopping:** at up to 160,000 places, 40 variables and 10 cores, all threads were gone 0.04 s after a yes at most, and the question came at most 0.073 s apart.
 
-**The judgement** (C0, 29 December 2026, 7466107 against 54a7e82). All rules hold.
+**The judgement** (29 December 2026, 7466107 against 54a7e82). All rules hold.
 
 | | Effort 1 | Effort 1/4 |
 |---|--:|--:|
-| Maps of the lab, kept from the author: extra cost, 70 maps | -0.036 (-0.072 to -0.004) | +0.018 (-0.024 to 0.063) |
+| Other maps, not shown to the author: extra cost, 70 maps | -0.036 (-0.072 to -0.004) | +0.018 (-0.024 to 0.063) |
 | Allowed: upper end of the interval | 0.05 | 0.10 |
 | Valid answers, new and old | 124 and 124 | 124 and 124 |
 

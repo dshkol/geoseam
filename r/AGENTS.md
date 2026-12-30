@@ -6,8 +6,8 @@ For agents working on this package, not for people using it.
 - The owner's rule: "maximize compatibilty with sf+tidy workflows". When in doubt, do what sf and dplyr users expect.
 - `../docs/library-design.md` is the specification. Behaviour it fixes has a test; change both together.
 - R floor 4.1: `|>` and `\()` are allowed, `_` is not. The C++ is C++14, so that no standard needs to be named in DESCRIPTION.
-- Imports: cli, generics, Rcpp, rlang, sf, tibble, tidyselect, all of which sf and tidyverse users have. Do not add any. dplyr and ggplot2 stay in Suggests, for tests, examples and the vignette.
-- Private for now: no CRAN, no website, no outside check services.
+- Imports: cli, generics, Rcpp, rlang, sf, tibble, tidyselect, all of which sf and tidyverse users have. Do not add any. dplyr and ggplot2 stay in Suggests, for tests, examples and vignettes. The data come from `data-raw/philadelphia.R`.
+- Private for now: no CRAN, no public website (build it locally), no outside check services. The steps are in `../docs/release.md`.
 
 ## The core
 - `src/*.h` and `src/geoseam.cpp` are copies of `../core/src`, because the package must build alone. Never edit them here: edit `../core/src`, run `sh ../tools/sync-core.sh`, and `../core/tests/test_core.py` checks that they are equal.
