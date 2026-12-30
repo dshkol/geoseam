@@ -83,8 +83,8 @@ cut <- function(region) {
 }
 
 tibble(
-  method = c("SKATER", "geoSEAM, compactness 0", "geoSEAM, compactness 0.4"),
-  region = list(city$skater, city$geoseam, city$geoseam_default)
+  method = c("SKATER", "geoSEAM, default options", "geoSEAM, similarity only"),
+  region = list(city$skater, city$geoseam_default, city$geoseam)
 ) |>
   mutate(
     variance_explained = vapply(region, explained, 0),
@@ -95,8 +95,8 @@ tibble(
 #>   method                   variance_explained borders_cut
 #>   <chr>                                 <dbl>       <dbl>
 #> 1 SKATER                                 56.0        13.8
-#> 2 geoSEAM, compactness 0                 67.0        28.4
-#> 3 geoSEAM, compactness 0.4               65.6        17.4
+#> 2 geoSEAM, default options               65.6        17.4
+#> 3 geoSEAM, similarity only               67.0        28.4
 ```
 
 ``` r
@@ -104,49 +104,63 @@ outlines <- function(column, name) {
   city |>
     group_by(region = as.integer({{ column }})) |>
     summarise(income = median(income)) |>
-    mutate(method = name)
+    mutate(method = sprintf(
+      "%s\nexplains %.0f%% of the variation\nsplits %.0f%% of neighbours",
+      name, explained(pull(city, {{ column }})), cut(pull(city, {{ column }}))
+    ))
 }
 
 bind_rows(
-  outlines(skater, "1. SKATER"),
-  outlines(geoseam, "2. geoSEAM, compactness 0"),
-  outlines(geoseam_default, "3. geoSEAM, compactness 0.4")
+  outlines(skater, "SKATER"),
+  outlines(geoseam_default, "geoSEAM, default options"),
+  outlines(geoseam, "geoSEAM, similarity only")
 ) |>
+  mutate(method = factor(method, unique(method))) |>
   ggplot() +
   geom_sf(aes(fill = income), colour = "black", linewidth = 0.3) +
   facet_wrap(vars(method)) +
-  scale_fill_viridis_c(option = "mako", direction = -1, name = "median income, $") +
+  scale_fill_viridis_c(option = "mako", direction = -1, name = "median income", labels = function(v) paste0("$", v / 1000, "k")) +
   theme_void() +
-  theme(legend.position = "bottom")
+  theme(legend.position = "bottom", strip.text = element_text(size = 11, lineheight = 1.1, margin = margin(b = 6)))
 ```
 
-![Philadelphia in eight regions, by SKATER, by geoSEAM without a price
-on borders and by geoSEAM with the default
-price.](method_files/figure-html/unnamed-chunk-3-1.png)
+![Philadelphia in eight regions by SKATER, by geoSEAM with its default
+options, and by geoSEAM on similarity only, where the borders wind
+more.](method_files/figure-html/three-maps-1.png)
 
-One map proves little. This version was also run on 18 real maps of 160
-to 10,849 places, from crime and crops to rainfall, each measured twice.
-Regions were made from one measurement and scored on the other. The
-table shows how much less variation geoSEAM leaves inside regions, in
-points of all the variation, with 95 percent intervals:
+Neighbours are split when two tracts that touch end up in different
+regions, so a low number means simple borders.
 
-| geoSEAM against | No price on borders | Maps ahead | Default options | Maps ahead |
-|----|---:|---:|---:|---:|
-| AZP annealing started from REDCAP | 2.2 \[1.4, 3.1\] | 17 of 18 | 0.0 \[-0.5, 0.5\] | 8 of 18 |
-| Ward’s method with neighbours | 4.6 \[3.3, 5.9\] | 17 of 18 | 2.4 \[1.5, 3.3\] | 17 of 18 |
-| SKATER | 8.9 \[6.4, 11.4\] | 17 of 18 | 6.7 \[4.4, 9.1\] | 18 of 18 |
+One map proves little. The same comparison on 18 real maps, from crime
+in Chicago to rainfall around the world:
 
-The default options give up some similarity for simpler shapes. They end
-level with AZP, the strongest of the three, while separating about 21
-percent of neighbouring pairs instead of 33 on the eight smaller maps
-where this was counted. If only similarity counts for you, set
-`compactness = 0`.
+| Method | How it makes regions | Average score |
+|----|----|---:|
+| geoSEAM, similarity only (`compactness = 0`) |  | 56.7 |
+| geoSEAM, default options |  | 54.5 |
+| AZP, from GeoDa | moves places between regions, one at a time | 54.5 |
+| Ward’s method, from scikit-learn | joins the two most similar neighbouring regions, over and over | 52.6 |
+| SKATER, from GeoDa | links all places in a tree and cuts it | 48.8 |
 
-The solver was developed further after these maps had first been used,
-so this shows that it kept its lead, and not how it would do on maps
-nobody has seen. That was the first test, of version 0.1.0, which gave
-the same order. All runs, conditions and limits are in
-[study/results](https://github.com/dshkol/geoseam/tree/main/study/results).
+All of them make connected regions. The score is an average over 8
+regions, 20 regions and one region for every 50 places.
+
+- **If only similarity counts,** geoSEAM scored higher than each of the
+  other three on 17 of the 18 maps.
+- **With the default options** it scores the same as AZP, the best of
+  the others, with simpler borders: they split 21% of neighbours, and
+  those of AZP 33%. This was counted on the eight maps of up to 700
+  places.
+- **SKATER and Ward’s method** are quicker, and good for a first look.
+  For 1,000 places they take a fraction of a second, and geoSEAM about 3
+  seconds. SKATER also has the simplest borders, and the lowest score.
+
+Each of the 18 maps came with two sets of measurements of the same
+places, for example from two years. Regions were made from one set and
+scored on the other. That way a method gets no credit for following
+chance differences that are gone the next time. [How the test was done,
+every result, and what it does not
+show](https://github.com/dshkol/geoseam/blob/main/study/results/0.2.0/README.md).
 
 ## When to use something else
 

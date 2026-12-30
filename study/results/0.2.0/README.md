@@ -1,6 +1,32 @@
-# Results of version 0.2.0
+# How version 0.2.0 was tested
 
-It was called 0.5.0 when this was run, a number used only during development. The search has not changed since.
+**The question.** Given the same map, the same variables and the same number of regions, which method puts places together that are most alike?
+
+**The maps.** 18 real ones, of 160 to 10,849 places: crime, city service requests, jobs, crops, climate, elections, deaths, poverty and census figures. [study/maps/](../../maps/README.md) lists them. Each has two sets of measurements of the same places.
+
+**The score.** Variance explained: how much of the variation between places lies between regions and not inside them, from 0 to 100. Regions were made from one set of measurements and scored on the other, then the other way round. Each map counts once, as an average over 8 regions, 20 regions and one region for every 50 places.
+
+| Method | Average score |
+|---|--:|
+| geoSEAM, similarity only | 56.7 |
+| geoSEAM, default options | 54.5 |
+| AZP | 54.5 |
+| Ward's method | 52.6 |
+| SKATER | 48.8 |
+
+AZP is the version with simulated annealing, started from the regions of REDCAP. That was the strongest of the established methods in the [first test](../README.md), which tried nine. AZP and SKATER are from rgeoda 0.1.1, the R package of GeoDa, and Ward's method is from scikit-learn. The averages use the 96 of 104 cases that every method finished; AZP did not finish the other 8.
+
+**What this does not show**
+
+- How geoSEAM does on maps it has never met. It was developed further after its first test on these same maps. The first test is the evidence for new maps: an early version, fixed before it saw any of them, led AZP by 3.2 points, Ward's method by 4.5 and SKATER by 8.8, scored on similarity only.
+- That the regions exist in the world. A high score only says that places in a region are alike.
+- That the same holds everywhere. The maps were chosen for variety, not at random, and most are in the Americas.
+
+The rest of this page is the full record: the conditions, written down before the run, and what came out. It gives the results as variation *left inside* regions, which is 100 less the score, so lower is better there. "A price on borders" is the option `compactness`.
+
+## The conditions, written before the run
+
+The version was called 0.5.0 when this was run, a number used only during development. The search has not changed since.
 
 The main test of `v0.1.0`, run again with the solver that is released. Written before the run, 30 December 2026.
 

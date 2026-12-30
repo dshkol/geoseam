@@ -3,9 +3,9 @@
 `geoseam()` groups the rows of an sf object, such as counties or census
 tracts, into `k` connected regions that are as alike inside as possible
 on the variables you choose. `fit$region` is the region of each row,
-[`plot()`](https://r-spatial.github.io/sf/reference/plot.html) draws the
-map, and [`summary()`](https://rdrr.io/r/base/summary.html) describes
-the regions.
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the map,
+and [`summary()`](https://rdrr.io/r/base/summary.html) describes the
+regions.
 [`augment()`](https://generics.r-lib.org/reference/augment.html),
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) and
 [`glance()`](https://generics.r-lib.org/reference/glance.html) return
@@ -180,9 +180,12 @@ shows what the price costs in variance explained.
 find slightly better answers. It stops after a fixed amount of work, so
 the same seed and `effort` give the same regions on the same
 installation, however busy the computer is. With `seconds` it stops by
-the clock instead, and answers can vary. On a recent laptop with two
-cores `effort = 1` takes under a second for 100 places, about 2.5 for
-500, 3 for 1,000 and 6.5 for 3,000. Lower it while exploring.
+the clock instead, and answers can vary. With `effort = 1` and two cores
+a whole call takes 0.5 seconds for 100 places, 2.2 for 500, 3.1 for
+1,000 and 6.9 for 3,000: medians measured with the bench package on an
+Apple M4 Pro, by [this
+script](https://github.com/dshkol/geoseam/tree/main/study/speed). Lower
+`effort` while exploring.
 
 **A caution.** Some division always comes out, also from data without
 any regions in it. A high share of variance explained does not show that
@@ -205,6 +208,8 @@ borders along counties and other existing lines.
 
 ``` r
 library(sf)
+#> Warning: package ‘sf’ was built under R version 4.5.2
+#> Linking to GEOS 3.13.0, GDAL 3.8.5, PROJ 9.5.1; sf_use_s2() is TRUE
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 nc$sids <- 1000 * nc$SID74 / nc$BIR74
 nc$nonwhite <- nc$NWBIR74 / nc$BIR74

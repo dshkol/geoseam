@@ -1,8 +1,8 @@
 # geoSEAM
 
-Divides places on a map into connected regions that are as alike inside as possible. You choose the number of regions, and can set limits on the total weight of each, such as a minimum population.
+Divides places on a map into connected regions that are as alike inside as possible. You choose the number of regions, and can set limits on the size of each, such as a minimum population.
 
-The name is the search: **s**plit, **e**xchange, **a**nneal, **m**erge.
+It is named after the steps of its search: **s**plit, **e**xchange, **a**nneal, **m**erge. They are explained [below](#how-it-searches).
 
 There is one solver, in C++, and two packages called `geoseam` that hold it: one for [R](r) and one for [Python](python). Both need a C++ compiler to install, and give the same regions for the same data, options and seed on the same machine. Both are checked on macOS, Linux and Windows.
 
@@ -19,8 +19,15 @@ remotes::install_github("dshkol/geoseam", subdir = "r")
 library(sf); library(dplyr); library(geoseam)
 
 fit <- philadelphia |>            # 998 census tracts that come with the package
-  geoseam(c(income, degree, renters), k = 8, weight = population, min_size = 200000,
-          seams = seam(county), na = "omit", islands = "link")
+  geoseam(
+    c(income, degree, renters),   # the variables that should be alike inside a region
+    k = 8,                        # the number of regions
+    weight = population,
+    min_size = 200000,            # at least 200,000 people in each
+    seams = seam(county),         # borders along county lines where that costs little
+    na = "omit",                  # leave out tracts with missing values
+    islands = "link"              # join separate pieces of the map to the nearest place
+  )
 
 plot(fit)
 fit$region      # the region of each tract
@@ -29,7 +36,7 @@ summary(fit)    # the fit and its regions
 stability(fit)  # which borders come back when the data change a little
 ```
 
-Names can be in quotes too: `geoseam(tracts, c("income", "rent"), k = 8)`. Those who know broom can use `augment()`, `tidy()` and `glance()`.
+Names can be in quotes too: `geoseam(tracts, c("income", "rent"), k = 8)`. If you know the broom package, `augment()`, `tidy()` and `glance()` work too.
 
 ![Household income around Philadelphia, with the borders of ten regions](r/man/figures/README-example-1.png)
 
@@ -54,13 +61,13 @@ fit.regions                      # one row per region
 fit.summary                      # one row for the fit
 ```
 
-`geoseam.regions(X, nb, k=12)` does the same for arrays without a map. More in [python/](python/README.md).
+`geoseam.regions(X, nb, k=12)` does the same without a map, from an array of values `X` with a row for each place and the neighbours `nb` of each. More in [python/](python/README.md).
 
 ## The price of borders
 
-Asked only for places that are alike, the search winds borders around single places to gain a sliver of similarity. So each border has a price, `compactness`. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps; `compare_options(fit)` in R and `fit.compare_options()` in Python show what the price costs.
+Asked only for places that are alike, the search winds borders around single places to gain a sliver of similarity. So each border has a price, `compactness`. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation between places, out of 100. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps; `compare_options(fit)` in R and `fit.compare_options()` in Python show what the price costs.
 
-Regions are connected through shared edges. `corners` also counts places that touch at a single point, and then a region can hang together at one.
+Regions are connected through shared edges. `corners = TRUE` also counts places that touch at a single point, and then a region can hang together at one.
 
 ## Very small regions
 
@@ -100,40 +107,49 @@ bench::mark(`1 core` = fit(1), `2 cores` = fit(2), `4 cores` = fit(4), iteration
 
 Medians of 5 runs, which differ by less than 3%, on an Apple M4 Pro with R 4.5.0. Two cores are 1.9 times as fast as one, and four 3.3 to 3.4 times. With `check = TRUE` bench stops if the results differ, so the regions are the same with any of these numbers of cores. [study/speed/](study/speed) has the script and every run; `Rscript study/speed/bench.R` repeats it on your computer in about four minutes.
 
-This is at `effort = 1`, a fixed amount of work, so the same seed gives the same answer. With `seconds` the search stops by the clock instead, and the same seed can give a slightly different answer each time.
+This is at `effort = 1`, the default. Half the `effort` takes about half the time, and finds slightly worse regions on average. It is a fixed amount of work, so the same seed gives the same answer. With `seconds` the search stops by the clock instead, and the same seed can give a slightly different answer each time.
 
 ## How it searches
 
-It starts from random connected regions and improves them by simulated annealing, with three kinds of change:
+It starts from random connected regions and improves them step by step, with three kinds of change:
 
 - **Exchange:** one place moves to a neighbouring region.
 - **Merge:** two neighbouring regions become one.
-- **Split:** one region is cut in two, at the best edge of a random spanning tree that favours links between similar places.
+- **Split:** one region is cut in two, where a random tree that links its places, preferably similar ones, is best cut.
 
-The number of regions may be off by one during the search, at a price; the answer always has the number you asked for. Several searches are run, and their answers are then combined. On the real maps, with `v0.1.0`, either splits and merges or the combining was enough for most of the lead below; without both, most of it was lost.
+**Annealing** means that a change for the worse is sometimes accepted, often at first and hardly ever at the end, so the search can leave a mediocre answer behind. The number of regions may be off by one along the way; the answer always has the number you asked for. Several searches are run, and their answers are then combined.
 
 The full description, meant to be enough to rebuild it from, is in [design/algorithm.md](design/algorithm.md).
 
 ## How well it does
 
-On 18 real maps of 160 to 10,849 places, each measured twice. Regions were made from one measurement and scored on the other. The lead is how much less variation geoSEAM leaves inside regions, in points of all the variation in the map, with 95% intervals from resampling maps.
+A good set of regions puts places that are alike together. The score used here is how much of the variation between places the regions explain. It is 0 if knowing a place's region tells you nothing about the place, and 100 if all places within each region are the same. The packages report it as `variance_explained`.
 
-| geoSEAM against | First test, `v0.1.0` | Maps ahead | Version 0.2, no price | Maps ahead | Version 0.2, default options | Maps ahead |
-|---|--:|--:|--:|--:|--:|--:|
-| AZP annealing started from REDCAP, the strongest established variant run | 3.2 [2.0, 4.5] | 17 of 18 | 2.2 [1.4, 3.1] | 17 of 18 | 0.0 [-0.5, 0.5] | 8 of 18 |
-| Ward with contiguity | 4.5 [3.2, 5.9] | 17 of 18 | 4.6 [3.3, 5.9] | 17 of 18 | 2.4 [1.5, 3.3] | 17 of 18 |
-| SKATER | 8.8 [6.3, 11.4] | 17 of 18 | 8.9 [6.4, 11.4] | 17 of 18 | 6.7 [4.4, 9.1] | 18 of 18 |
+Here is the city of Philadelphia in eight regions, made from the income, education and share of renters of its census tracts. SKATER is a widely used method for the same task. Neighbours are split when two tracts that touch end up in different regions, so a low number means simple borders. The colour is the median income of each region, one of the three variables.
 
-- **The first test** is the evidence for maps nobody has seen: the solver was frozen and the pass mark written down before the first run. The solver was developed further after that, so the second shows that the released one has kept its lead.
-- **In the second test AZP often ran past its time limit** on the five largest maps, which helped it. [study/results/0.2.0/](study/results/0.2.0/README.md) has the details.
-- **The default options** buy simpler shapes with some similarity. They end level with AZP, and separate about 21% of neighbouring pairs instead of 33% on the eight smaller maps where this was counted.
-- **The one loss** without a price on borders, deaths in European districts, is the noisiest map.
+![Philadelphia in eight regions by three methods. SKATER explains 56% of the variation, geoSEAM 66% with its default options and 67% on similarity only, where its borders wind more.](docs/articles/method_files/figure-html/three-maps-1.png)
 
-[study/results/](study/results/README.md) has every map of the first test, the rivals added later, and its limits.
+The same comparison on 18 real maps, from crime in Chicago to rainfall around the world:
+
+| Method | How it makes regions | Average score |
+|---|---|--:|
+| geoSEAM, similarity only (`compactness = 0`) | | 56.7 |
+| geoSEAM, default options | | 54.5 |
+| AZP, from GeoDa | moves places between regions, one at a time | 54.5 |
+| Ward's method, from scikit-learn | joins the two most similar neighbouring regions, over and over | 52.6 |
+| SKATER, from GeoDa | links all places in a tree and cuts it | 48.8 |
+
+All of them make connected regions. The score is an average over 8 regions, 20 regions and one region for every 50 places.
+
+- **If only similarity counts,** geoSEAM scored higher than each of the other three on 17 of the 18 maps.
+- **With the default options** it scores the same as AZP, the best of the others, with simpler borders: they split 21% of neighbours, and those of AZP 33%. This was counted on the eight maps of up to 700 places.
+- **SKATER and Ward's method** are quicker, and good for a first look. For 1,000 places they take a fraction of a second, and geoSEAM about 3 seconds. SKATER also has the simplest borders, and the lowest score.
+
+Each of the 18 maps came with two sets of measurements of the same places, for example from two years. Regions were made from one set and scored on the other. That way a method gets no credit for following chance differences that are gone the next time. [How the test was done, every result, and what it does not show](study/results/0.2.0/README.md).
 
 ## When to use something else
 
-A lower cost does not show that a region is real. On generated maps with distinct regions hidden under noise, Ward's method agreed better with the true regions than geoSEAM `v0.1.0` did, and longer searches agreed less. Use geoSEAM to **design** regions. To **discover** regions that may exist in noisy data, use Ward's method or a statistical model with a noise term.
+Use geoSEAM to **design** regions: sales areas, study areas, reporting units. A high score does not show that the regions exist in the world. If you want to **discover** regions hidden in noisy data, use Ward's method or a statistical model with a term for noise. On made-up maps where the true regions were known, Ward's method came closer to them than an early version of geoSEAM did, and the current version searches for the same thing.
 
 ## What is borrowed
 
@@ -145,7 +161,7 @@ None of the parts is new.
 
 ## Formalizing it
 
-Everything here is an experiment, not a proof. If you want to analyse the method, extend it or write it up, please do. The solver is in [core/](core), and [study/](study) rebuilds the test of `v0.1.0`. [design/repository.md](design/repository.md) says how the repository is arranged.
+Everything here is an experiment, not a proof. If you want to analyse the method, extend it or write it up, please do. The solver is in [core/](core), and [study/](study) has the tests on real maps. [design/repository.md](design/repository.md) says how the repository is arranged.
 
 ## Who made it
 

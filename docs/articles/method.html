@@ -161,8 +161,8 @@ part of the city, because SKATER needs a map in one piece.</p>
 <span><span class="op">}</span></span>
 <span></span>
 <span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
-<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"SKATER"</span>, <span class="st">"geoSEAM, compactness 0"</span>, <span class="st">"geoSEAM, compactness 0.4"</span><span class="op">)</span>,</span>
-<span>  region <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">city</span><span class="op">$</span><span class="va">skater</span>, <span class="va">city</span><span class="op">$</span><span class="va">geoseam</span>, <span class="va">city</span><span class="op">$</span><span class="va">geoseam_default</span><span class="op">)</span></span>
+<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"SKATER"</span>, <span class="st">"geoSEAM, default options"</span>, <span class="st">"geoSEAM, similarity only"</span><span class="op">)</span>,</span>
+<span>  region <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">city</span><span class="op">$</span><span class="va">skater</span>, <span class="va">city</span><span class="op">$</span><span class="va">geoseam_default</span>, <span class="va">city</span><span class="op">$</span><span class="va">geoseam</span><span class="op">)</span></span>
 <span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
 <span>    variance_explained <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">region</span>, <span class="va">explained</span>, <span class="fl">0</span><span class="op">)</span>,</span>
@@ -173,81 +173,97 @@ part of the city, because SKATER needs a map in one piece.</p>
 <span><span class="co">#&gt;   method                   variance_explained borders_cut</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                                 <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> SKATER                                 56.0        13.8</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> geoSEAM, compactness 0                 67.0        28.4</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> geoSEAM, compactness 0.4               65.6        17.4</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> geoSEAM, default options               65.6        17.4</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> geoSEAM, similarity only               67.0        28.4</span></span></code></pre></div>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">outlines</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">column</span>, <span class="va">name</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">city</span> <span class="op">|&gt;</span></span>
 <span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span>region <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="op">{</span><span class="op">{</span> <span class="va">column</span> <span class="op">}</span><span class="op">}</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span>income <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/median.html" class="external-link">median</a></span><span class="op">(</span><span class="va">income</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>method <span class="op">=</span> <span class="va">name</span><span class="op">)</span></span>
+<span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span></span>
+<span>      <span class="st">"%s\nexplains %.0f%% of the variation\nsplits %.0f%% of neighbours"</span>,</span>
+<span>      <span class="va">name</span>, <span class="fu">explained</span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/pull.html" class="external-link">pull</a></span><span class="op">(</span><span class="va">city</span>, <span class="op">{</span><span class="op">{</span> <span class="va">column</span> <span class="op">}</span><span class="op">}</span><span class="op">)</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/cut.html" class="external-link">cut</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/pull.html" class="external-link">pull</a></span><span class="op">(</span><span class="va">city</span>, <span class="op">{</span><span class="op">{</span> <span class="va">column</span> <span class="op">}</span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
+<span>    <span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
 <span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span></span>
-<span>  <span class="fu">outlines</span><span class="op">(</span><span class="va">skater</span>, <span class="st">"1. SKATER"</span><span class="op">)</span>,</span>
-<span>  <span class="fu">outlines</span><span class="op">(</span><span class="va">geoseam</span>, <span class="st">"2. geoSEAM, compactness 0"</span><span class="op">)</span>,</span>
-<span>  <span class="fu">outlines</span><span class="op">(</span><span class="va">geoseam_default</span>, <span class="st">"3. geoSEAM, compactness 0.4"</span><span class="op">)</span></span>
+<span>  <span class="fu">outlines</span><span class="op">(</span><span class="va">skater</span>, <span class="st">"SKATER"</span><span class="op">)</span>,</span>
+<span>  <span class="fu">outlines</span><span class="op">(</span><span class="va">geoseam_default</span>, <span class="st">"geoSEAM, default options"</span><span class="op">)</span>,</span>
+<span>  <span class="fu">outlines</span><span class="op">(</span><span class="va">geoseam</span>, <span class="st">"geoSEAM, similarity only"</span><span class="op">)</span></span>
 <span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">method</span>, <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">method</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">geom_sf</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="va">income</span><span class="op">)</span>, colour <span class="op">=</span> <span class="st">"black"</span>, linewidth <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">method</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span>option <span class="op">=</span> <span class="st">"mako"</span>, direction <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>, name <span class="op">=</span> <span class="st">"median income, $"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span>option <span class="op">=</span> <span class="st">"mako"</span>, direction <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>, name <span class="op">=</span> <span class="st">"median income"</span>, labels <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"$"</span>, <span class="va">v</span> <span class="op">/</span> <span class="fl">1000</span>, <span class="st">"k"</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_void</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>legend.position <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="method_files/figure-html/unnamed-chunk-3-1.png" class="r-plt" alt="Philadelphia in eight regions, by SKATER, by geoSEAM without a price on borders and by geoSEAM with the default price." width="100%"></p>
-<p>One map proves little. This version was also run on 18 real maps of
-160 to 10,849 places, from crime and crops to rainfall, each measured
-twice. Regions were made from one measurement and scored on the other.
-The table shows how much less variation geoSEAM leaves inside regions,
-in points of all the variation, with 95 percent intervals:</p>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>legend.position <span class="op">=</span> <span class="st">"bottom"</span>, strip.text <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_text</a></span><span class="op">(</span>size <span class="op">=</span> <span class="fl">11</span>, lineheight <span class="op">=</span> <span class="fl">1.1</span>, margin <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">margin</a></span><span class="op">(</span>b <span class="op">=</span> <span class="fl">6</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><img src="method_files/figure-html/three-maps-1.png" class="r-plt" alt="Philadelphia in eight regions by SKATER, by geoSEAM with its default options, and by geoSEAM on similarity only, where the borders wind more." width="100%"></p>
+<p>Neighbours are split when two tracts that touch end up in different
+regions, so a low number means simple borders.</p>
+<p>One map proves little. The same comparison on 18 real maps, from
+crime in Chicago to rainfall around the world:</p>
 <table class="table">
 <colgroup>
-<col width="20%">
-<col width="20%">
-<col width="20%">
-<col width="20%">
-<col width="20%">
+<col width="33%">
+<col width="33%">
+<col width="33%">
 </colgroup>
 <thead><tr class="header">
-<th>geoSEAM against</th>
-<th align="right">No price on borders</th>
-<th align="right">Maps ahead</th>
-<th align="right">Default options</th>
-<th align="right">Maps ahead</th>
+<th>Method</th>
+<th>How it makes regions</th>
+<th align="right">Average score</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td>AZP annealing started from REDCAP</td>
-<td align="right">2.2 [1.4, 3.1]</td>
-<td align="right">17 of 18</td>
-<td align="right">0.0 [-0.5, 0.5]</td>
-<td align="right">8 of 18</td>
+<td>geoSEAM, similarity only (<code>compactness = 0</code>)</td>
+<td></td>
+<td align="right">56.7</td>
 </tr>
 <tr class="even">
-<td>Ward’s method with neighbours</td>
-<td align="right">4.6 [3.3, 5.9]</td>
-<td align="right">17 of 18</td>
-<td align="right">2.4 [1.5, 3.3]</td>
-<td align="right">17 of 18</td>
+<td>geoSEAM, default options</td>
+<td></td>
+<td align="right">54.5</td>
 </tr>
 <tr class="odd">
-<td>SKATER</td>
-<td align="right">8.9 [6.4, 11.4]</td>
-<td align="right">17 of 18</td>
-<td align="right">6.7 [4.4, 9.1]</td>
-<td align="right">18 of 18</td>
+<td>AZP, from GeoDa</td>
+<td>moves places between regions, one at a time</td>
+<td align="right">54.5</td>
+</tr>
+<tr class="even">
+<td>Ward’s method, from scikit-learn</td>
+<td>joins the two most similar neighbouring regions, over and over</td>
+<td align="right">52.6</td>
+</tr>
+<tr class="odd">
+<td>SKATER, from GeoDa</td>
+<td>links all places in a tree and cuts it</td>
+<td align="right">48.8</td>
 </tr>
 </tbody>
 </table>
-<p>The default options give up some similarity for simpler shapes. They
-end level with AZP, the strongest of the three, while separating about
-21 percent of neighbouring pairs instead of 33 on the eight smaller maps
-where this was counted. If only similarity counts for you, set
-<code>compactness = 0</code>.</p>
-<p>The solver was developed further after these maps had first been
-used, so this shows that it kept its lead, and not how it would do on
-maps nobody has seen. That was the first test, of version 0.1.0, which
-gave the same order. All runs, conditions and limits are in <a href="https://github.com/dshkol/geoseam/tree/main/study/results" class="external-link">study/results</a>.</p>
+<p>All of them make connected regions. The score is an average over 8
+regions, 20 regions and one region for every 50 places.</p>
+<ul>
+<li>
+<strong>If only similarity counts,</strong> geoSEAM scored higher
+than each of the other three on 17 of the 18 maps.</li>
+<li>
+<strong>With the default options</strong> it scores the same as AZP,
+the best of the others, with simpler borders: they split 21% of
+neighbours, and those of AZP 33%. This was counted on the eight maps of
+up to 700 places.</li>
+<li>
+<strong>SKATER and Ward’s method</strong> are quicker, and good for
+a first look. For 1,000 places they take a fraction of a second, and
+geoSEAM about 3 seconds. SKATER also has the simplest borders, and the
+lowest score.</li>
+</ul>
+<p>Each of the 18 maps came with two sets of measurements of the same
+places, for example from two years. Regions were made from one set and
+scored on the other. That way a method gets no credit for following
+chance differences that are gone the next time. <a href="https://github.com/dshkol/geoseam/blob/main/study/results/0.2.0/README.md" class="external-link">How
+the test was done, every result, and what it does not show</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="when-to-use-something-else">When to use something else<a class="anchor" aria-label="anchor" href="#when-to-use-something-else"></a>

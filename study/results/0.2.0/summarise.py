@@ -41,3 +41,8 @@ print("\n0.2.0 against v0.1.0, positive is better")
 for m in ("geoSEAM", "AZP annealing from REDCAP", "Ward (scikit-learn)", "SKATER"):
     for w, n in ((0, "data used"), (1, "second measurement")):
         t, d = lead(new[m], old[m], w); print(f"  {m}, {n}: {t}", {k: round(float(v), 2) for k, v in d.items() if abs(v) > .15})
+
+# The averages in the main README: variance explained on the second measurement, in the cases that every method answered.
+shared = set.intersection(*(set(v) for v in new.values())); maps = sorted({q[0] for q in shared})
+print(f"\naverage score, {len(shared)} cases on {len(maps)} maps")
+for m, v in new.items(): print(f"  {m}: {np.mean([np.mean([100 - v[q][1] for q in shared if q[0] == a]) for a in maps]):.1f}")
