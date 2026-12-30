@@ -120,9 +120,9 @@ def geoseam(
 
     **Which division you get.** The search is random, and longer searches find slightly better answers. It stops after a
     fixed amount of work, so the same seed and `effort` give the same regions on the same installation, however busy the
-    computer is. With `seconds` it stops by the clock instead, and answers can vary. On a recent laptop with two
-    cores `effort=1` takes under a second for 100 places, about 2.5 for 500, 3 for 1,000 and 6.5 for 3,000. Lower it while
-    exploring.
+    computer is. With `seconds` it stops by the clock instead, and answers can vary. With `effort=1`
+    and two cores a search takes about 0.5 seconds for 100 places, 2.2 for 500, 3.1 for 1,000 and 6.9 for 3,000, measured
+    with the R package, which has the same solver, on an Apple M4 Pro. Lower it while exploring.
     Other threads go on during the search, and Ctrl-C stops it.
 
     **A caution.** Some division always comes out, also from data without any regions in it. A high share of variance

@@ -9,7 +9,7 @@ One repository holds the solver and both packages, because both hold the same so
 | `python/` | The Python package |
 | `design/` | [algorithm.md](algorithm.md), enough to rebuild the solver from; [library-design.md](library-design.md), what the packages promise; [python-design.md](python-design.md), what is particular to Python; [r-package.md](r-package.md), rules and pitfalls of the R code; [speed.md](speed.md), how it was made faster; [release.md](release.md), the steps of a release; this file |
 | `docs/` | The website of the R package, built by pkgdown. Generated: do not edit |
-| `study/` | The tests on 18 real maps: scripts for the maps, the benchmark, the results |
+| `study/` | The tests on 18 real maps: scripts for the maps, the benchmark, the results; and in `speed/` how long a call takes |
 | `tools/` | `sync-core.sh`, `check.sh`, and `against_r.py`, which compares the two packages |
 
 Exploration stays out: ideas, trials and the record of who decided what are kept in a separate repository. A thing comes here once it has been tested and chosen.

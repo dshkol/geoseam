@@ -117,9 +117,11 @@ costs in variance explained.
 slightly better answers. It stops after a fixed amount of work, so the same
 seed and \code{effort} give the same regions on the same installation, however
 busy the computer is. With \code{seconds} it stops by the clock instead, and
-answers can vary. On a recent laptop with two cores \code{effort = 1} takes under a
-second for 100 places, about 2.5 for 500, 3 for 1,000 and 6.5 for 3,000. Lower
-it while exploring.
+answers can vary. With \code{effort = 1} and two cores a whole call takes 0.5 seconds
+for 100 places, 2.2 for 500, 3.1 for 1,000 and 6.9 for 3,000: medians measured
+with the bench package on an Apple M4 Pro, by
+\href{https://github.com/dshkol/geoseam/tree/main/study/speed}{this script}. Lower
+\code{effort} while exploring.
 
 \strong{A caution.} Some division always comes out, also from data without any
 regions in it. A high share of variance explained does not show that the

@@ -39,7 +39,7 @@ settled.plot()                   # or settled.plot("borders")
 - **`nb`** gives the neighbours, if they are not those that share an edge: a libpysal `Graph` or `W`, a dict, a list with the neighbours of each place, pairs of positions, a square array or a SciPy sparse matrix. Names are matched to the index of the data.
 - **`islands="link"`** joins separate pieces of the map to the nearest place, and **`na="omit"`** leaves out places with missing values.
 
-The search stops after a fixed amount of work, so the same `seed` gives the same regions on the same installation. `effort=1` takes under a second for 100 places and about 3 for 1,000 on two processor cores, the default; lower it while exploring. `cores` sets the number and does not change the regions. Without a seed a new one is drawn, and `fit.seed` has it.
+The search stops after a fixed amount of work, so the same `seed` gives the same regions on the same installation. `effort=1` takes about 0.5 seconds for 100 places and 3.1 for 1,000 on two processor cores, the default ([measured with the R package](https://github.com/dshkol/geoseam#how-long-it-searches), which has the same solver); lower it while exploring. `cores` sets the number and does not change the regions. Without a seed a new one is drawn, and `fit.seed` has it.
 
 What is wrong with the data is a `GeoseamError`, which is a `ValueError`. If no division meets the conditions, or none was found, it is a `NoDivision`. What was done with places in passing, such as links to islands, is a `GeoseamWarning`.
 

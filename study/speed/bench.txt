@@ -1,0 +1,17 @@
+# A tibble: 12 × 6
+   expression places      min   median `itr/sec` n_itr
+   <bch:expr>  <dbl> <bch:tm> <bch:tm>     <dbl> <int>
+ 1 1 core        100 974.43ms 981.11ms    1.02       5
+ 2 2 cores       100 516.22ms    519ms    1.93       5
+ 3 4 cores       100 292.94ms  293.2ms    3.41       5
+ 4 1 core        500    4.19s     4.2s    0.238      5
+ 5 2 cores       500    2.21s    2.23s    0.448      5
+ 6 4 cores       500    1.25s    1.25s    0.802      5
+ 7 1 core       1000    5.83s    5.87s    0.171      5
+ 8 2 cores      1000    3.11s    3.13s    0.320      5
+ 9 4 cores      1000    1.72s    1.73s    0.579      5
+10 1 core       3000   12.64s   12.66s    0.0789     5
+11 2 cores      3000    6.82s    6.86s    0.146      5
+12 4 cores      3000    3.79s    3.83s    0.261      5
+
+geoseam 0.2.0, R version 4.5.0 (2025-04-11), aarch64-apple-darwin20

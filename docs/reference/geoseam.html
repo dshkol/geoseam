@@ -58,7 +58,7 @@ tidy() and glance() return the results as tables."></head><body>
     <p><code>geoseam()</code> groups the rows of an sf object, such as counties or census
 tracts, into <code>k</code> connected regions that are as alike inside as possible on
 the variables you choose. <code>fit$region</code> is the region of each row,
-<code><a href="https://r-spatial.github.io/sf/reference/plot.html" class="external-link">plot()</a></code> draws the map, and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> describes the regions. <code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code>,
+<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the map, and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> describes the regions. <code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code>,
 <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code> return the results as tables.</p>
     </div>
 
@@ -210,9 +210,11 @@ costs in variance explained.</p>
 slightly better answers. It stops after a fixed amount of work, so the same
 seed and <code>effort</code> give the same regions on the same installation, however
 busy the computer is. With <code>seconds</code> it stops by the clock instead, and
-answers can vary. On a recent laptop with two cores <code>effort = 1</code> takes under a
-second for 100 places, about 2.5 for 500, 3 for 1,000 and 6.5 for 3,000. Lower
-it while exploring.</p>
+answers can vary. With <code>effort = 1</code> and two cores a whole call takes 0.5 seconds
+for 100 places, 2.2 for 500, 3.1 for 1,000 and 6.9 for 3,000: medians measured
+with the bench package on an Apple M4 Pro, by
+<a href="https://github.com/dshkol/geoseam/tree/main/study/speed" class="external-link">this script</a>. Lower
+<code>effort</code> while exploring.</p>
 <p><strong>A caution.</strong> Some division always comes out, also from data without any
 regions in it. A high share of variance explained does not show that the
 regions are real.</p>
@@ -230,6 +232,8 @@ the coordinates as they stand, so the answer does not depend on
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-spatial.github.io/sf/" class="external-link">sf</a></span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>package ‘sf’ was built under R version 4.5.2</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Linking to GEOS 3.13.0, GDAL 3.8.5, PROJ 9.5.1; sf_use_s2() is TRUE</span>
 <span class="r-in"><span><span class="va">nc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_read.html" class="external-link">st_read</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"shape/nc.shp"</span>, package <span class="op">=</span> <span class="st">"sf"</span><span class="op">)</span>, quiet <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">nc</span><span class="op">$</span><span class="va">sids</span> <span class="op">&lt;-</span> <span class="fl">1000</span> <span class="op">*</span> <span class="va">nc</span><span class="op">$</span><span class="va">SID74</span> <span class="op">/</span> <span class="va">nc</span><span class="op">$</span><span class="va">BIR74</span></span></span>
 <span class="r-in"><span><span class="va">nc</span><span class="op">$</span><span class="va">nonwhite</span> <span class="op">&lt;-</span> <span class="va">nc</span><span class="op">$</span><span class="va">NWBIR74</span> <span class="op">/</span> <span class="va">nc</span><span class="op">$</span><span class="va">BIR74</span></span></span>

@@ -83,7 +83,24 @@ A seam can also be a map layer. Think first about whether the river or road must
 
 ## How long it searches
 
-The search stops after a fixed amount of work, so the same seed gives the same answer. On a recent laptop `effort = 1` takes under a second for 100 places, about 2.5 for 500, 3 for 1,000 and 6.5 for 3,000. That is with two processor cores, the default. `cores` sets the number: one core takes nearly twice as long, four a little over half as long, and the regions are the same. With `seconds` it stops by the clock instead, and the same seed can give a slightly different answer each time.
+Whole calls of `geoseam()` in R, timed with [bench](https://bench.r-lib.org) on generated maps with six variables:
+
+```r
+fit <- function(cores) geoseam(map, V1:V6, k = 10, min_size = 0, seed = 1, cores = cores)$region
+
+bench::mark(`1 core` = fit(1), `2 cores` = fit(2), `4 cores` = fit(4), iterations = 5, check = TRUE)
+```
+
+| Places | 1 core | 2 cores, the default | 4 cores |
+|--:|--:|--:|--:|
+| 100 | 0.98 s | 0.52 s | 0.29 s |
+| 500 | 4.20 s | 2.23 s | 1.25 s |
+| 1,000 | 5.87 s | 3.13 s | 1.73 s |
+| 3,000 | 12.66 s | 6.86 s | 3.83 s |
+
+Medians of 5 runs, which differ by less than 3%, on an Apple M4 Pro with R 4.5.0. Two cores are 1.9 times as fast as one, and four 3.3 to 3.4 times. With `check = TRUE` bench stops if the results differ, so the regions are the same with any of these numbers of cores. [study/speed/](study/speed) has the script and every run; `Rscript study/speed/bench.R` repeats it on your computer in about four minutes.
+
+This is at `effort = 1`, a fixed amount of work, so the same seed gives the same answer. With `seconds` the search stops by the clock instead, and the same seed can give a slightly different answer each time.
 
 ## How it searches
 
