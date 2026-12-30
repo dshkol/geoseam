@@ -114,8 +114,8 @@ in two regions of eight:</p>
 4 of 24 pairs   8 of 24 pairs
 17%             33%</code></pre>
 <p><code>simplicity</code> sets how strongly complexity is kept down. At
-the default of 0.4, one more percent of it has to explain at least 0.4
-points more of the variation. At 0 only similarity counts.</p>
+the default of 0.4, one more percentage point of it has to explain at
+least 0.4 points more of the variation. At 0 only similarity counts.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">values</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.4</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">values</span>, \<span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu">regions</span><span class="op">(</span>k <span class="op">=</span> <span class="fl">8</span>, min_size <span class="op">=</span> <span class="fl">30</span>, simplicity <span class="op">=</span> <span class="va">v</span><span class="op">)</span><span class="op">)</span></span>
@@ -187,7 +187,7 @@ down.</p>
 <p>It is 0 unless you ask for it, because it can give up a lot of
 similarity, and because a ring of like suburbs may really be a ring.
 Start at 0.5. On five maps we tried, that explained 1 to 4 points less,
-and values above 2 changed little more.</p>
+and values above 2 brought sprawl down little further.</p>
 <p>Every tract counts the same, whatever its area, and large regions
 count for more than small ones, so <code>compactness</code> also favours
 regions of similar extent. It says nothing about whether districts are

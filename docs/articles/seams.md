@@ -95,12 +95,13 @@ geoseam keeps borders simple, and `strength` makes an exception for the
 seam:
 
 - **At 0** the seam makes no difference.
-- **At 1**, the default, borders along the seam add nothing to border
-  complexity, so they can go there without making the map less simple.
+- **At 1**, the default, the search does not hold borders along the seam
+  against a division: it keeps only the other borders simple. The
+  `border_complexity` it reports still counts them all.
 - **Around 2** the seam is clearly preferred, because borders along it
-  count in favour of the map.
-- **From about 4** the seam can shape regions by itself. Look for thin
-  strips along it whose places have little in common.
+  count in a division’s favour.
+- **From about 4** the seam can outweigh the data. Look for thin strips
+  along it whose places have little in common.
 - **`never_cross = TRUE`** rules out any region with places on both
   sides.
 

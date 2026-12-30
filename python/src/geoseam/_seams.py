@@ -62,12 +62,13 @@ def seam(
 
     Notes
     -----
-    **Strength.** At 0 the seam makes no difference. At 1, the default, borders along it add nothing to border complexity,
-    so they can go there without making the map less simple. Above 1 they count in favour of the map: around 2 the seam is
-    clearly preferred, and from about 4 it can shape regions by itself. Look then for thin strips along the seam whose places
-    have little in common. These steps are a rule of thumb from one map. If no region may cross the seam, use `never_cross`
-    and not a high strength. How much border complexity counts at all is set by `simplicity` in :func:`geoseam`, so strength
-    means nothing while that is 0.
+    **Strength.** At 0 the seam makes no difference. At 1, the default, the search does not hold borders along it
+    against a division, and keeps only the other borders simple. (The border complexity in `fit.summary` still counts
+    them all.) Above 1 they count in a division's favour: around 2 the seam is clearly preferred, and from about 4 it
+    can outweigh the data. Look then for thin strips along the seam whose places have little in common. These steps are
+    a rule of thumb from one map. If no region may cross the seam, use `never_cross` and not a high strength. How much
+    border complexity counts at all is set by `simplicity` in :func:`geoseam`, so strength means nothing while that is
+    0.
 
     **Areas.** A column or a layer of polygons puts every place in one area, and the border between two neighbours is on
     the seam when their areas differ. A place goes to the polygon that covers the largest part of it, however small, and

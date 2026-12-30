@@ -146,14 +146,15 @@ in Chicago to rainfall around the world:
 | Ward’s method, from scikit-learn | joins the two most similar neighbouring regions, over and over | 52.6 |
 | SKATER, from GeoDa | links all places in a tree and cuts it | 48.8 |
 
-All of them make connected regions. The score is an average over 8
-regions, 20 regions and one region for every 50 places.
+All of them make connected regions. Each map was divided three times,
+into 8 regions, into 20, and into one for every 50 places, and the score
+is the average.
 
 - **If only similarity counts,** geoSEAM scored higher than each of the
   other three on 17 of the 18 maps.
 - **With the default options** it scores the same as AZP, the best of
   the others, with simpler borders: their complexity is 21%, and that of
-  AZP 33%. This was counted on the eight maps of up to 700 places.
+  AZP 33%. Complexity was counted on the eight maps of up to 700 places.
 - **SKATER and Ward’s method** are quicker, and good for a first look.
   For 1,000 places they take a fraction of a second, and geoSEAM about 3
   seconds. SKATER also has the simplest borders, and the lowest score.

@@ -27,7 +27,7 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, simplicity, 
     stop_geoseam(
       c(
         "{.arg seams} do nothing with {.code simplicity = 0}.",
-        "x" = "Borders along a seam add less to border complexity, and at 0 border complexity does not count.",
+        "x" = "A seam makes an exception to keeping borders simple, and at 0 they are not kept simple.",
         "i" = "Leave {.arg simplicity} at its default of 0.4 or give another value above 0, or use {.code never_cross = TRUE} to forbid crossing the seam."
       ),
       "seam", call

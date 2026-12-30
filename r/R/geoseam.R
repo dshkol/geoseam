@@ -32,7 +32,7 @@
 #'
 #' **Compact regions.** A region can have simple borders and still be long, or
 #' wrap around others. `compactness` draws the places of a region together. At
-#' 1, another percent of sprawl has to explain at least one point more of the
+#' 1, another percentage point of sprawl has to explain at least one point more of the
 #' variation. It is 0 by default, because it can cost a lot of similarity, and
 #' because a ring of like suburbs may really be a ring. Every place counts the
 #' same, whatever its area, and large regions count for more than small ones, so
@@ -75,10 +75,10 @@
 #'   a message names regions of a single place or below a tenth of the average;
 #'   `min_size = 0` allows them without it.
 #' @param simplicity How strongly to keep borders simple: 0 or more. One more
-#'   percent of border complexity has to explain at least this many more points
+#'   percentage point of border complexity has to explain at least this many more points
 #'   of the variation. The default of 0.4 is a starting point. See Details.
 #' @param compactness How strongly to keep regions compact: 0, the default, or
-#'   more. One more percent of sprawl has to explain at least this many more
+#'   more. One more percentage point of sprawl has to explain at least this many more
 #'   points of the variation. Needs the geometry of the places. See Details.
 #' @param border What border complexity counts: `"count"` every pair of
 #'   neighbours alike, `"length"` in proportion to the border they share.

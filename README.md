@@ -78,12 +78,12 @@ straight        winding
 17%             33%
 ```
 
-- **`simplicity`** sets how strongly border complexity is kept down. At the default of 0.4, one more percent of it has to explain at least 0.4 points more of the variation between places, out of 100. With 0 only similarity counts, and higher values give simpler borders. The default is a judgement that gave readable maps in our trials, not a derived or best value.
-- **`compactness`** is about the regions themselves. One with simple borders can still be long, or wrap around others. This keeps the places of a region close together. It is 0 unless you ask for it, because it can give up a lot of similarity. Start at 0.5.
+- **`simplicity`** sets how strongly border complexity is kept down. At the default of 0.4, one more percentage point of it has to explain at least 0.4 points more of the variation between places, out of 100. With 0 only similarity counts, and higher values give simpler borders. The default is a judgement that gave readable maps in our trials, not a derived or best value.
+- **`compactness`** keeps the places of a region close together. A region with simple borders can still be long, or wrap around others. It is 0 unless you ask for it, because it can give up a lot of similarity. Start at 0.5.
 
 Try a few values and look at the maps. `compare_options(fit)` in R and `fit.compare_options()` in Python show how much each option gives up. [More on both, with maps](r/vignettes/shape-and-size.Rmd).
 
-Regions are connected through shared edges. `corners = TRUE` also counts places that touch at a single point, and then a region can hang together at one.
+Regions are connected through shared edges. `corners = TRUE` also counts places that touch at a single point, and then a region can be connected through nothing more than a corner.
 
 ## Very small regions
 
@@ -91,12 +91,12 @@ There is no smallest size by default, so a place unlike its neighbours can becom
 
 ## Borders along existing lines
 
-`seam()` draws borders towards lines people already work with: a column such as the county, or the regions of an earlier year. Its `strength` says how much:
+`seam()` makes borders follow lines people already work with where it can: a column such as the county, or the regions of an earlier year. Its `strength` says how much:
 
 - **At 0** the line makes no difference.
-- **At 1**, the default, borders along it add nothing to border complexity, so they can go there without making the map less simple.
-- **Around 2** the line is clearly preferred, because borders along it count in favour of the map.
-- **From about 4** it can shape regions by itself. Look for thin strips along the line whose places have little in common.
+- **At 1**, the default, the search does not hold borders along the line against a division: it keeps only the other borders simple. (The border complexity it reports still counts them all.)
+- **Around 2** the line is clearly preferred, because borders along it count in a division's favour.
+- **From about 4** the line can outweigh the data. Look for thin strips along the line whose places have little in common.
 - **`never_cross`** is for lines that no region may cross.
 
 These steps are a rule of thumb from one map, not limits.
@@ -142,7 +142,7 @@ The full description, meant to be enough to rebuild it from, is in [design/algor
 
 A good set of regions puts places that are alike together. The score used here is how much of the variation between places the regions explain. It is 0 if knowing a place's region tells you nothing about the place, and 100 if all places within each region are the same. The packages report it as `variance_explained`.
 
-Here is the city of Philadelphia in eight regions, made from the income, education and share of renters of its census tracts. SKATER is a widely used method for the same task. The lower the border complexity, the simpler the borders. The colour is the median income of each region, one of the three variables.
+Here is the city of Philadelphia in eight regions, made from the income, education and share of renters of its census tracts. SKATER is a widely used method for the same task. The lower the border complexity, the simpler the borders. The colour is the median income of each region, one of the three variables. Here the regions are scored on the data they were made from.
 
 ![Philadelphia in eight regions by three methods. SKATER explains 56% of the variation, geoSEAM 66% with its default options and 67% on similarity only, where its borders wind more.](docs/articles/method_files/figure-html/three-maps-1.png)
 
@@ -156,10 +156,10 @@ The same comparison on 18 real maps, from crime in Chicago to rainfall around th
 | Ward's method, from scikit-learn | joins the two most similar neighbouring regions, over and over | 52.6 |
 | SKATER, from GeoDa | links all places in a tree and cuts it | 48.8 |
 
-All of them make connected regions. The score is an average over 8 regions, 20 regions and one region for every 50 places.
+All of them make connected regions. Each map was divided three times, into 8 regions, into 20, and into one for every 50 places, and the score is the average.
 
 - **If only similarity counts,** geoSEAM scored higher than each of the other three on 17 of the 18 maps.
-- **With the default options** it scores the same as AZP, the best of the others, with simpler borders: their complexity is 21%, and that of AZP 33%. This was counted on the eight maps of up to 700 places.
+- **With the default options** it scores the same as AZP, the best of the others, with simpler borders: their complexity is 21%, and that of AZP 33%. Complexity was counted on the eight maps of up to 700 places.
 - **SKATER and Ward's method** are quicker, and good for a first look. For 1,000 places they take a fraction of a second, and geoSEAM about 3 seconds. SKATER also has the simplest borders, and the lowest score.
 
 Each of the 18 maps came with two sets of measurements of the same places, for example from two years. Regions were made from one set and scored on the other. That way a method gets no credit for following chance differences that are gone the next time. [How the test was done, every result, and what it does not show](study/results/0.2.0/README.md).

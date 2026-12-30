@@ -67,15 +67,17 @@ geoseam_vec(
 
 - simplicity:
 
-  How strongly to keep borders simple: 0 or more. One more percent of
-  border complexity has to explain at least this many more points of the
-  variation. The default of 0.4 is a starting point. See Details.
+  How strongly to keep borders simple: 0 or more. One more percentage
+  point of border complexity has to explain at least this many more
+  points of the variation. The default of 0.4 is a starting point. See
+  Details.
 
 - compactness:
 
   How strongly to keep regions compact: 0, the default, or more. One
-  more percent of sprawl has to explain at least this many more points
-  of the variation. Needs the geometry of the places. See Details.
+  more percentage point of sprawl has to explain at least this many more
+  points of the variation. Needs the geometry of the places. See
+  Details.
 
 - border:
 

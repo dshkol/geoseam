@@ -44,11 +44,11 @@ a message names regions of a single place or below a tenth of the average;
 \code{min_size = 0} allows them without it.}
 
 \item{simplicity}{How strongly to keep borders simple: 0 or more. One more
-percent of border complexity has to explain at least this many more points
+percentage point of border complexity has to explain at least this many more points
 of the variation. The default of 0.4 is a starting point. See Details.}
 
 \item{compactness}{How strongly to keep regions compact: 0, the default, or
-more. One more percent of sprawl has to explain at least this many more
+more. One more percentage point of sprawl has to explain at least this many more
 points of the variation. Needs the geometry of the places. See Details.}
 
 \item{border}{What border complexity counts: \code{"count"} every pair of

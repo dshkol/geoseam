@@ -157,15 +157,16 @@ exception for the seam:</p>
 <li>
 <strong>At 0</strong> the seam makes no difference.</li>
 <li>
-<strong>At 1</strong>, the default, borders along the seam add
-nothing to border complexity, so they can go there without making the
-map less simple.</li>
+<strong>At 1</strong>, the default, the search does not hold borders
+along the seam against a division: it keeps only the other borders
+simple. The <code>border_complexity</code> it reports still counts them
+all.</li>
 <li>
 <strong>Around 2</strong> the seam is clearly preferred, because
-borders along it count in favour of the map.</li>
+borders along it count in a division’s favour.</li>
 <li>
-<strong>From about 4</strong> the seam can shape regions by itself.
-Look for thin strips along it whose places have little in common.</li>
+<strong>From about 4</strong> the seam can outweigh the data. Look
+for thin strips along it whose places have little in common.</li>
 <li>
 <strong><code>never_cross = TRUE</code></strong> rules out any
 region with places on both sides.</li>

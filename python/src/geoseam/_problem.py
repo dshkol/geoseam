@@ -169,8 +169,8 @@ def new_problem(
     never = np.array([g.never_cross for g in guides], bool)
     if simplicity == 0 and not never.all():
         raise GeoseamError(
-            "seams do nothing with simplicity=0. Borders along a seam add less to border complexity, and at 0 border "
-            "complexity does not count. Leave simplicity at its default of 0.4 or give another value above 0, or use "
+            "seams do nothing with simplicity=0. A seam makes an exception to keeping borders simple, and at 0 they are "
+            "not kept simple. Leave simplicity at its default of 0.4 or give another value above 0, or use "
             "never_cross=True to forbid crossing the seam."
         )
 

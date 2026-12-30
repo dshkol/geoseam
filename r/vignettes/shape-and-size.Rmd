@@ -52,7 +52,7 @@ straight        winding
 17%             33%
 ```
 
-`simplicity` sets how strongly complexity is kept down. At the default of 0.4, one more percent of it has to explain at least 0.4 points more of the variation. At 0 only similarity counts.
+`simplicity` sets how strongly complexity is kept down. At the default of 0.4, one more percentage point of it has to explain at least 0.4 points more of the variation. At 0 only similarity counts.
 
 ```{r, fig.height = 7.4, message = FALSE, fig.alt = "Four maps of eight regions at simplicity 0, 0.4, 1 and 2. The borders wind less as it goes up, and at 2 the suburbs are one region."}
 values <- c(0, 0.4, 1, 2)
@@ -103,7 +103,7 @@ fits |>
   transmute(compactness = values, variance_explained, border_complexity, sprawl)
 ```
 
-It is 0 unless you ask for it, because it can give up a lot of similarity, and because a ring of like suburbs may really be a ring. Start at 0.5. On five maps we tried, that explained 1 to 4 points less, and values above 2 changed little more.
+It is 0 unless you ask for it, because it can give up a lot of similarity, and because a ring of like suburbs may really be a ring. Start at 0.5. On five maps we tried, that explained 1 to 4 points less, and values above 2 brought sprawl down little further.
 
 Every tract counts the same, whatever its area, and large regions count for more than small ones, so `compactness` also favours regions of similar extent. It says nothing about whether districts are fair: compact ones can be drawn to favour somebody too.
 

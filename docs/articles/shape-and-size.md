@@ -45,8 +45,8 @@ pairs than a straight one. Here are 16 squares in two regions of eight:
     17%             33%
 
 `simplicity` sets how strongly complexity is kept down. At the default
-of 0.4, one more percent of it has to explain at least 0.4 points more
-of the variation. At 0 only similarity counts.
+of 0.4, one more percentage point of it has to explain at least 0.4
+points more of the variation. At 0 only similarity counts.
 
 ``` r
 values <- c(0, 0.4, 1, 2)
@@ -134,7 +134,7 @@ fits |>
 It is 0 unless you ask for it, because it can give up a lot of
 similarity, and because a ring of like suburbs may really be a ring.
 Start at 0.5. On five maps we tried, that explained 1 to 4 points less,
-and values above 2 changed little more.
+and values above 2 brought sprawl down little further.
 
 Every tract counts the same, whatever its area, and large regions count
 for more than small ones, so `compactness` also favours regions of

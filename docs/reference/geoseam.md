@@ -3,9 +3,9 @@
 `geoseam()` groups the rows of an sf object, such as counties or census
 tracts, into `k` connected regions that are as alike inside as possible
 on the variables you choose. `fit$region` is the region of each row,
-[`plot()`](https://r-spatial.github.io/sf/reference/plot.html) draws the
-map, and [`summary()`](https://rdrr.io/r/base/summary.html) describes
-the regions.
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the map,
+and [`summary()`](https://rdrr.io/r/base/summary.html) describes the
+regions.
 [`augment()`](https://generics.r-lib.org/reference/augment.html),
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) and
 [`glance()`](https://generics.r-lib.org/reference/glance.html) return
@@ -78,15 +78,17 @@ geoseam(
 
 - simplicity:
 
-  How strongly to keep borders simple: 0 or more. One more percent of
-  border complexity has to explain at least this many more points of the
-  variation. The default of 0.4 is a starting point. See Details.
+  How strongly to keep borders simple: 0 or more. One more percentage
+  point of border complexity has to explain at least this many more
+  points of the variation. The default of 0.4 is a starting point. See
+  Details.
 
 - compactness:
 
   How strongly to keep regions compact: 0, the default, or more. One
-  more percent of sprawl has to explain at least this many more points
-  of the variation. Needs the geometry of the places. See Details.
+  more percentage point of sprawl has to explain at least this many more
+  points of the variation. Needs the geometry of the places. See
+  Details.
 
 - border:
 
@@ -197,12 +199,12 @@ readable maps in our trials.
 
 **Compact regions.** A region can have simple borders and still be long,
 or wrap around others. `compactness` draws the places of a region
-together. At 1, another percent of sprawl has to explain at least one
-point more of the variation. It is 0 by default, because it can cost a
-lot of similarity, and because a ring of like suburbs may really be a
-ring. Every place counts the same, whatever its area, and large regions
-count for more than small ones, so it also favours regions of similar
-extent.
+together. At 1, another percentage point of sprawl has to explain at
+least one point more of the variation. It is 0 by default, because it
+can cost a lot of similarity, and because a ring of like suburbs may
+really be a ring. Every place counts the same, whatever its area, and
+large regions count for more than small ones, so it also favours regions
+of similar extent.
 
 Try a few values and look at the maps;
 [`compare_options()`](https://dshkol.github.io/geoseam/reference/compare_options.md)
@@ -240,6 +242,8 @@ borders along counties and other existing lines.
 
 ``` r
 library(sf)
+#> Warning: package ‘sf’ was built under R version 4.5.2
+#> Linking to GEOS 3.13.0, GDAL 3.8.5, PROJ 9.5.1; sf_use_s2() is TRUE
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 nc$sids <- 1000 * nc$SID74 / nc$BIR74
 nc$nonwhite <- nc$NWBIR74 / nc$BIR74

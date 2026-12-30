@@ -6,11 +6,12 @@
 #'
 #' @details
 #' `strength` sets how strongly borders follow the seam. At 0 the seam makes no
-#' difference. At 1, the default, borders along it add nothing to border
-#' complexity, so they can go there without making the map less simple. Above 1
-#' they count in favour of the map: around 2 the seam is clearly preferred, and
-#' from about 4 it can shape regions by itself. Look then for thin strips along
-#' the seam whose places have little in common. These steps are a rule of thumb
+#' difference. At 1, the default, the search does not hold borders along it
+#' against a division, and keeps only the other borders simple. (The border
+#' complexity in [glance()] still counts them all.) Above 1 they count in a
+#' division's favour: around 2 the seam is clearly preferred, and from about 4 it
+#' can outweigh the data. Look then for thin strips along the seam whose places
+#' have little in common. These steps are a rule of thumb
 #' from one map. If no region may cross the seam, use `never_cross` and not a
 #' high strength. Where several seams meet, the strongest one counts.
 #'

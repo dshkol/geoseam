@@ -48,7 +48,7 @@ tracts |> group_by(state) |> mutate(region = geoseam_vec(pick(income, rent), geo
   - It is a judgement and a starting point that gave readable maps in trials, not a derived or best value. The documentation says so, and `compare_options()` shows what it gives up, also when it was left at the default.
   - Both packages have this default. The core and the command line keep 0: they take prices, not opinions.
 - **`compactness`**: default 0. One more percent of sprawl has to explain at least that many points more.
-  - Not on by default: a ring of like suburbs may be a ring, and it can give up much similarity. On five maps 0.5 explained 1 to 4 points less, and values above 2 changed little more.
+  - Not on by default: a ring of like suburbs may be a ring, and it can give up much similarity. On five maps 0.5 explained 1 to 4 points less, and values above 2 brought sprawl down little further.
   - Every place counts the same whatever its area. Weighing by area would need weighted sums of squares in the core.
   - Needs a geometry (in Python's `regions()` the argument `xy`). For longitude and latitude it is measured through the globe, so no projection is chosen for the user.
   - The core does not know about it: both packages pass the locations on as further variables (`design/algorithm.md`).

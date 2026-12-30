@@ -67,11 +67,11 @@ def geoseam(
         The least and most a region may hold. Without a `min_size` a warning names regions of a single
         place or below a tenth of the average; `min_size=0` allows them without it.
     simplicity : float
-        How strongly to keep borders simple: 0 or more. One more percent of border complexity has to explain at least this
-        many more points of the variation. The default of 0.4 is a starting point. See Notes.
+        How strongly to keep borders simple: 0 or more. One more percentage point of border complexity has to explain at
+        least this many more points of the variation. The default of 0.4 is a starting point. See Notes.
     compactness : float
-        How strongly to keep regions compact: 0, the default, or more. One more percent of sprawl has to explain at least
-        this many more points of the variation. Needs the geometry of the places. See Notes.
+        How strongly to keep regions compact: 0, the default, or more. One more percentage point of sprawl has to explain at
+        least this many more points of the variation. Needs the geometry of the places. See Notes.
     border : {"count", "length"}
         What border complexity counts: every pair of neighbours alike, or in proportion to the border they share.
     seams : seam or list of seams, optional
@@ -131,11 +131,11 @@ def geoseam(
     and higher values give simpler borders. The default is a judgement, not a derived or best value: a starting point that
     gave readable maps in our trials.
 
-    **Compact regions.** A region can have simple borders and still be long, or wrap around others. `compactness` draws the
-    places of a region together. At 1, another percent of sprawl has to explain at least one point more of the variation. It
-    is 0 by default, because it can cost a lot of similarity, and because a ring of like suburbs may really be a ring. Every
-    place counts the same, whatever its area, and large regions count for more than small ones, so it also favours regions
-    of similar extent.
+    **Compact regions.** A region can have simple borders and still be long, or wrap around others. `compactness` draws
+    the places of a region together. At 1, another percentage point of sprawl has to explain at least one point more of
+    the variation. It is 0 by default, because it can cost a lot of similarity, and because a ring of like suburbs may
+    really be a ring. Every place counts the same, whatever its area, and large regions count for more than small ones,
+    so it also favours regions of similar extent.
 
     Try a few values and look at the maps; `fit.compare_options()` shows how much variance explained each option gives up.
 
