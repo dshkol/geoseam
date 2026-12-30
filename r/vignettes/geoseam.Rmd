@@ -33,7 +33,7 @@ philadelphia
 
 ## Make the regions
 
-Variables are chosen as in `select()`, and `k` is the number of regions. Incomes are skewed, so we take their logarithm. All variables are given the same spread before places are compared.
+Variables are chosen as in `select()`, or by a character vector such as `c("degree", "renters")`, and `k` is the number of regions. Incomes are skewed, so we take their logarithm. All variables are given the same spread before places are compared.
 
 ```{r}
 tracts <- philadelphia |>
@@ -56,7 +56,9 @@ Three of the options deal with things most real maps have:
 
 ## Read the result
 
-`augment()` returns your data with a column `.region`, `tidy()` one row per region, and `glance()` one row for the whole fit.
+`fit$region` has the region of each row, in the order of your data, and `plot(fit)` draws the map. `st_as_sf(fit)` returns the whole map with a column `.region`.
+
+Three functions known from the broom package return the results as tables: `augment()` your data with `.region`, like `st_as_sf()`; `tidy()` one row per region; and `glance()` one row for the whole fit.
 
 ```{r}
 tidy(fit)
@@ -105,5 +107,5 @@ Some division always comes out, also from data without any regions in it, and a 
 * `vignette("shape-and-size")`: simpler shapes, limits on population, and how many regions to ask for.
 * `vignette("seams")`: borders that follow counties, a river or last year's regions.
 * `vignette("stability")`: how settled each border and each place is.
-* `vignette("your-data")`: missing values, islands, your own neighbours, and regions within groups.
+* `vignette("your-data")`: missing values, islands, your own neighbours, regions within groups, and base R and data.table.
 * `vignette("method")`: how the search works, how it compares, and when to use something else.

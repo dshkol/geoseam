@@ -7,7 +7,7 @@
 seam(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier"))
 }
 \arguments{
-\item{x}{Where the seam is. A column of the data (\code{county}), a vector with a
+\item{x}{Where the seam is. A column of the data (\code{county}, or in quotes \code{"county"}), a vector with a
 value for each place, or an sf or sfc layer of polygons or lines. It is
 looked up in the data first, then where \code{seam()} is called.}
 

@@ -8,7 +8,7 @@ There is one solver, in C++, and two packages called `geoseam` that hold it: one
 
 ## R
 
-For `sf` objects in tidyverse pipelines. Needs only sf and packages that come with the tidyverse:
+For `sf` objects, in base R, in tidyverse pipelines or with data.table:
 
 ```r
 # install.packages("remotes")
@@ -22,11 +22,14 @@ fit <- philadelphia |>            # 998 census tracts that come with the package
   geoseam(c(income, degree, renters), k = 8, weight = population, min_size = 200000,
           seams = seam(county), na = "omit", islands = "link")
 
-augment(fit)    # the tracts, with a column .region
-tidy(fit)       # one row per region
-glance(fit)     # one row for the fit
+plot(fit)
+fit$region      # the region of each tract
+st_as_sf(fit)   # the map, with a column .region
+summary(fit)    # the fit and its regions
 stability(fit)  # which borders come back when the data change a little
 ```
+
+Names can be in quotes too: `geoseam(tracts, c("income", "rent"), k = 8)`. Those who know broom can use `augment()`, `tidy()` and `glance()`.
 
 ![Household income around Philadelphia, with the borders of ten regions](r/man/figures/README-example-1.png)
 

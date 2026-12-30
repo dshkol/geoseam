@@ -1,19 +1,26 @@
 #' Get results out of a fit
 #'
 #' @description
-#' * `augment()` returns the data as it was given, with the region of each
-#'   place in a new column, `.region`.
+#' * `fit$region` is a factor with the region of each row of the data.
+#' * `plot()` draws the map, and `summary()` prints the fit and its regions;
+#'   `summary(fit)$regions` is the table of regions, without outlines.
+#' * `st_as_sf()` returns the data as an sf object, and `as.data.frame()` as a
+#'   data frame, with the region of each place in a new column, `.region`.
+#'
+#' The same for those who know the broom package:
+#' * `augment()` returns the data as it was given, and `.region`.
 #' * `tidy()` returns one row per region.
 #' * `glance()` returns one row for the whole fit.
 #'
 #' @param x,object A fit from [geoseam()].
 #' @param ... Not used. For `plot()`, passed on to the sf method.
+#' @param row.names,optional Not used.
 #'
 #' @returns
 #' `augment()`: the data with its class, groups, row order and columns
 #' unchanged, and `.region`, a factor, at the end.
 #'
-#' `tidy()`: a tibble, or an sf object if the data was one, with a row for each
+#' `tidy()`: a tibble, or an sf object if the data has a geometry, with a row for each
 #' region and columns
 #' * `.region`, the region.
 #' * `.places`, how many places it has.
@@ -39,10 +46,15 @@
 #' library(sf)
 #' nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 #' fit <- geoseam(nc, c(BIR74, SID74), k = 4, effort = 0.1, seed = 1)
-#' augment(fit)[, ".region"]
+#' plot(fit)
+#' table(fit$region)
+#' summary(fit)
+#'
+#' map <- st_as_sf(fit)
+#' map[1:3, c("NAME", ".region")]
+#'
 #' tidy(fit)
 #' glance(fit)
-#' plot(fit)
 NULL
 
 #' @rdname geoseam-methods
@@ -51,8 +63,29 @@ augment.geoseam <- function(x, ...) {
   with_columns(x$data, list(.region = x$region))
 }
 
+#' @rdname geoseam-methods
+#' @exportS3Method sf::st_as_sf
+st_as_sf.geoseam <- function(x, ...) as_map(augment(x), rlang::current_env())
+
+#' @rdname geoseam-methods
+#' @export
+as.data.frame.geoseam <- function(x, row.names = NULL, optional = FALSE, ...) as.data.frame(augment(x))
+
+as_map <- function(data, call) {
+  if (inherits(data, "sf")) return(data)
+  column <- geometry_name(data)
+  if (is.null(column)) stop_geoseam("The data has no geometry, so it cannot become an sf object.", "input", call)
+  if (inherits(data, "data.table")) data <- as.data.frame(data) # `[` of sf and of data.table do not go together
+  sf::st_as_sf(data, sf_column_name = column)
+}
+
 # Through the attributes and not `$<-`, whose methods may rebuild or reorder what they are given.
 with_columns <- function(data, columns) {
+  if (is_dt(data)) {
+    out <- own_copy(data)
+    data.table::set(out, j = names(columns), value = unname(columns))
+    return(out)
+  }
   kept <- attributes(data)
   out <- c(as.list(data), columns)
   kept$names <- names(out)
@@ -88,9 +121,9 @@ tidy.geoseam <- function(x, ...) {
     ),
     nrow = x$result$k
   )
-  if (!inherits(x$data, "sf")) return(out)
-  shapes <- sf::st_geometry(x$data)[problem$used]
-  column <- attr(x$data, "sf_column")
+  shapes <- geometry_of(x$data)[problem$used]
+  if (is.null(shapes)) return(out)
+  column <- geometry_name(x$data)
   out[[column]] <- do.call(c, lapply(split(seq_along(labels), labels), function(i) sf::st_union(shapes[i])) |> unname())
   sf::st_as_sf(out, sf_column_name = column)
 }
@@ -160,10 +193,11 @@ print.summary.geoseam <- function(x, ...) {
 #' @rdname geoseam-methods
 #' @export
 plot.geoseam <- function(x, ...) {
-  if (!inherits(x$data, "sf")) {
+  geometry <- geometry_of(x$data)
+  if (is.null(geometry)) {
     stop_geoseam("There is nothing to draw: the data has no geometry.", "input", rlang::current_env())
   }
-  shapes <- sf::st_sf(region = x$region, geometry = sf::st_geometry(x$data))
+  shapes <- sf::st_sf(region = x$region, geometry = geometry)
   plot(shapes["region"], ...)
   invisible(x)
 }

@@ -84,9 +84,9 @@ A factor with a region for each place, with levels \code{"1"} to \code{k} in
 order of first appearance.
 }
 \description{
-The same as \code{\link[=geoseam]{geoseam()}}, for use inside \code{dplyr::mutate()}: it takes columns
-and returns the regions as a factor. On grouped data it makes regions within
-each group.
+The same as \code{\link[=geoseam]{geoseam()}}, but it takes columns and returns the regions as a
+factor, for \code{dplyr::mutate()}, for \verb{:=} in a data.table, or for \verb{$<-}. By group it
+makes regions within each group.
 }
 \details{
 Each group is a search of its own, so the time depends on the size of the
@@ -98,11 +98,12 @@ anywhere in \code{mutate()}. In grouped data \code{nb} would have to count rows 
 the group.
 }
 \examples{
-\dontshow{if (requireNamespace("dplyr", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
 library(sf)
-library(dplyr, warn.conflicts = FALSE)
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
+nc$region <- geoseam_vec(nc[c("BIR74", "SID74")], nc$geometry, k = 5, effort = 0.1)
 
+\dontshow{if (requireNamespace("dplyr", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+library(dplyr, warn.conflicts = FALSE)
 nc |>
   mutate(region = geoseam_vec(pick(BIR74, SID74), geometry, k = 5, effort = 0.1)) |>
   group_by(region) |>

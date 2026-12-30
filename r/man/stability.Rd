@@ -3,6 +3,8 @@
 \name{stability}
 \alias{stability}
 \alias{augment.geoseam_stability}
+\alias{st_as_sf.geoseam_stability}
+\alias{as.data.frame.geoseam_stability}
 \alias{tidy.geoseam_stability}
 \alias{glance.geoseam_stability}
 \alias{print.geoseam_stability}
@@ -21,6 +23,10 @@ stability(
 )
 
 \method{augment}{geoseam_stability}(x, ...)
+
+\method{st_as_sf}{geoseam_stability}(x, ...)
+
+\method{as.data.frame}{geoseam_stability}(x, row.names = NULL, optional = FALSE, ...)
 
 \method{tidy}{geoseam_stability}(x, ...)
 
@@ -54,6 +60,8 @@ default it is drawn from R's generator, so \code{\link[=set.seed]{set.seed()}} w
 
 \item{x}{A result of \code{stability()}.}
 
+\item{row.names, optional}{Not used.}
+
 \item{type}{What to draw: \code{"places"}, coloured by how often they stay in their
 region, with the borders of the fit; or \code{"borders"}, darker and wider the more
 often they come back, also those that are not in the fit.}
@@ -64,10 +72,11 @@ A \code{geoseam_stability} object, for:
 \item \code{augment()}: the data with \code{.region}; \code{.stays}, the percent of redraws in which
 the place is in that region; \code{.runner_up}, the region it is in most often
 otherwise; and \code{.runner_up_share}, the percent of redraws in which it is there.
+\code{st_as_sf()} and \code{as.data.frame()} return the same as an sf object and a data frame.
 \item \code{tidy()}: a row for each pair of neighbours with a border between them in the
 fit or in any redraw. \code{.from} and \code{.to} are row numbers, \code{.redraws} is the
 percent of redraws with a border there, and \code{.drawn} says if the fit has it.
-For an sf object it has the line the two places share, empty if there is none.
+If the data has a geometry it has the line the two places share, empty if there is none.
 \item \code{glance()}: one row with \code{times}; \code{stays}, the average of \code{.stays};
 \code{under_half}, the number of places in their region in less than half of the
 redraws; and \code{borders_return}, the average of \code{.redraws} over the borders of the
@@ -117,7 +126,7 @@ plot(settled)
 plot(settled, type = "borders")
 
 # the counties that could as well be elsewhere
-places <- augment(settled)
+places <- st_as_sf(settled)
 places[places$.stays < 75, c("NAME", ".region", ".stays", ".runner_up")]
 }
 \seealso{

@@ -46,7 +46,7 @@
 #' [sf::sf_use_s2()] is on, so the answer is the same either way. Layers that
 #' cross the antimeridian are not handled.
 #'
-#' @param x Where the seam is. A column of the data (`county`), a vector with a
+#' @param x Where the seam is. A column of the data (`county`, or in quotes `"county"`), a vector with a
 #'   value for each place, or an sf or sfc layer of polygons or lines. It is
 #'   looked up in the data first, then where `seam()` is called.
 #' @param strength How strongly borders are drawn to the seam: 0 or more.
@@ -95,9 +95,14 @@ evaluate_seams <- function(seams, mask, geometry, n, call) {
   if (!is.list(seams) || !all(vapply(seams, inherits, NA, what = "geoseam_seam"))) {
     stop_geoseam("{.arg seams} must be a {.fn seam}, or a list of them.", "seam", call)
   }
-  labels <- make.unique(vapply(seams, function(s) rlang::as_label(s$x), ""), sep = " ")
-  Map(function(s, label) {
-    x <- rlang::eval_tidy(s$x, mask)
+  values <- lapply(seams, function(s) rlang::eval_tidy(s$x, mask))
+  named <- n != 1L & vapply(values, rlang::is_string, NA)
+  labels <- vapply(seq_along(seams), function(j) if (named[j]) values[[j]] else rlang::as_label(seams[[j]]$x), "")
+  values[named] <- lapply(values[named], function(column) {
+    if (!column %in% names(mask)) stop_geoseam("Seam {.code {column}}: there is no such column in the data.", "seam", call)
+    mask[[column]]
+  })
+  Map(function(s, x, label) {
     s$label <- label
     s$x <- NULL
     if (inherits(x, "sf")) x <- sf::st_geometry(x)
@@ -120,7 +125,7 @@ evaluate_seams <- function(seams, mask, geometry, n, call) {
     if (is.factor(x)) s$id <- as.character(x)
     s$from_layer <- FALSE
     s
-  }, seams, labels, USE.NAMES = FALSE)
+  }, seams, values, make.unique(labels, sep = " "), USE.NAMES = FALSE)
 }
 
 read_layer <- function(s, layer, geometry, call) {

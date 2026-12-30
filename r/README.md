@@ -4,10 +4,11 @@
 # geoseam
 
 geoseam divides a map into connected regions whose places are as alike
-as possible, for sf objects in tidyverse pipelines. You choose the
-variables and the number of regions, and can set limits on population,
-ask for simpler shapes, or have borders follow counties and rivers. It
-then shows which of the borders are firm.
+as possible. It takes sf objects, and works in base R, in tidyverse
+pipelines and with data.table. You choose the variables and the number
+of regions, and can set limits on population, ask for simpler shapes, or
+have borders follow counties and rivers. It then shows which of the
+borders are firm.
 
 It is the R package of [geoSEAM](https://github.com/dshkol/geoseam).
 There is one for Python too, with the same solver and the same answers.
@@ -60,8 +61,20 @@ ggplot(philadelphia) +
 
 <img src="man/figures/README-example-1.png" alt="Household income by census tract around Philadelphia, with the borders of ten regions drawn over it." width="100%" />
 
-- `augment(fit)` is the data with a column `.region`, `tidy(fit)` has
-  one row per region, and `glance(fit)` one for the whole fit.
+Without the tidyverse:
+
+``` r
+fit <- geoseam(tracts, c("income", "rent"), k = 8, weight = "population")
+
+tracts$region <- fit$region
+plot(fit)
+summary(fit)
+```
+
+- `fit$region` has the region of each row, and `st_as_sf(fit)` is the
+  whole map with a column `.region`.
+- `augment(fit)`, `tidy(fit)` and `glance(fit)` work as in broom: a row
+  for each place, for each region, and for the whole fit.
 - `compare_options(fit)` shows what each option costs.
 - `stability(fit)` draws the regions again with noise in the data, and
   shows which borders come back.

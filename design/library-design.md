@@ -36,9 +36,9 @@ tracts |> mutate(region = geoseam_vec(pick(income, rent), geometry, k = 8))
 tracts |> group_by(state) |> mutate(region = geoseam_vec(pick(income, rent), geometry, k = 5))
 ```
 
-- **`geoseam(data, vars, k, ...)`**: `vars` is tidyselect; geometry is sticky and never a variable. Name, position, helpers and `all_of(chr)` all work. The data comes back untouched: class (tbl_sf, sf over data.frame, grouped), row order, row names, geometry column name, CRS, agr. Plain data frames work when `nb` is given.
+- **`geoseam(data, vars, k, ...)`**: `vars` is tidyselect; geometry is sticky and never a variable. Name, position, helpers and `all_of(chr)` all work. The data comes back untouched: class (tbl_sf, sf over data.frame, grouped), row order, row names, geometry column name, CRS, agr. A character vector kept in a variable works without tidyselect's warning; a column of the same name comes first. A data frame or data.table with one geometry column is taken as a map; without any it works when `nb` is given. A fit keeps its own copy of a data.table, which could otherwise be sorted in place afterwards.
 - **`k`**: a number or `c(fewest, most)`.
-- **`weight`**: a column by data masking (`weight = pop`); `min_size`, `max_size` are then in its units, else in places.
+- **`weight`**: a column by data masking (`weight = pop`) or its name in quotes (`"pop"`); the same for `nb` and the column of a `seam()`; `min_size`, `max_size` are then in its units, else in places.
 - **`compactness`**: price of the borders in points of variance explained, default 0.4 (the owner's decision). `border = "count"` or `"length"`.
   - At 0.4 another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. Without a price, borders wind round single places for a sliver of similarity.
   - It is a judgement and a starting point that gave readable maps in trials, not a derived or best value. The documentation says so, and `compare_options()` shows what it costs, also when it was left at the default.
@@ -62,7 +62,8 @@ tracts |> group_by(state) |> mutate(region = geoseam_vec(pick(income, rent), geo
 - **`.region`** is a factor, so maps get a discrete scale; levels in order of first appearance.
 - **Randomness**: `seed = NULL` draws from R's own generator, so `set.seed()` works; the core never touches R's state otherwise.
 - **`geoseam_vec(x, geometry, k, ...)`** returns the factor alone, for `mutate()`, and works by group.
-- **`augment`, `tidy`, `glance`** come from `generics` and are re-exported. `print`, `summary` and a plain `plot` exist. `dplyr` and `ggplot2` are only suggested.
+- **Results without the tidyverse:** `fit$region` is a promise, in the order of the rows. `plot`, `summary` (with the table `$regions`), `st_as_sf` and `as.data.frame` work on a fit.
+- **`augment`, `tidy`, `glance`** come from `generics` and are re-exported, because a fit answers for places, regions and the whole map, as `kmeans` does in broom. The documentation says what each returns and does not lead with them. `print` exists. `dplyr` and `ggplot2` are only suggested.
 - **`compare_options(fit)`**: reruns without each option in turn and gives a tibble of variance explained and what changed. Separate, because it costs more runs.
 - **`stability(fit, noise = 0.25, times = 50)`**: draws the regions again with noise added to the data, matches the regions of each redraw to those of the fit by the places they share, and counts how often every border comes back and every place stays.
   - The solver and the data stay as they are; it only reports. `noise` is a share of each variable's spread, or the analyst's own standard errors. The default is a judgement.

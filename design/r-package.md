@@ -3,10 +3,10 @@
 For whoever changes `r/`, people and agents. Commands and paths start from that folder.
 
 ## Constraints
-- The owner's rule: "maximize compatibilty with sf+tidy workflows". When in doubt, do what sf and dplyr users expect.
+- The owner's rules: "maximize compatibilty with sf+tidy workflows", and be friendly to people who use base R or data.table. When in doubt, do what sf and dplyr users expect, and test the same with names in quotes (`test-plain.R`).
 - `../design/library-design.md` is the specification. Behaviour it fixes has a test; change both together.
 - R floor 4.1: `|>` and `\()` are allowed, `_` is not. The C++ is C++14, so that no standard needs to be named in DESCRIPTION.
-- Imports: cli, generics, Rcpp, rlang, sf, tibble, tidyselect, all of which sf and tidyverse users have. Do not add any. dplyr and ggplot2 stay in Suggests, for tests, examples and vignettes. The data come from `data-raw/philadelphia.R`.
+- Imports: cli, generics, Rcpp, rlang, sf, tibble, tidyselect, all of which sf and tidyverse users have. Do not add any. data.table, dplyr and ggplot2 stay in Suggests, for tests, examples and vignettes. The data come from `data-raw/philadelphia.R`.
 - The website is built from here into `../docs`. The steps of a release are in `../design/release.md`.
 
 ## The core

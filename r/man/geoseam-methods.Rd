@@ -3,6 +3,8 @@
 \name{geoseam-methods}
 \alias{geoseam-methods}
 \alias{augment.geoseam}
+\alias{st_as_sf.geoseam}
+\alias{as.data.frame.geoseam}
 \alias{tidy.geoseam}
 \alias{glance.geoseam}
 \alias{print.geoseam}
@@ -11,6 +13,10 @@
 \title{Get results out of a fit}
 \usage{
 \method{augment}{geoseam}(x, ...)
+
+\method{st_as_sf}{geoseam}(x, ...)
+
+\method{as.data.frame}{geoseam}(x, row.names = NULL, optional = FALSE, ...)
 
 \method{tidy}{geoseam}(x, ...)
 
@@ -26,12 +32,14 @@
 \item{x, object}{A fit from \code{\link[=geoseam]{geoseam()}}.}
 
 \item{...}{Not used. For \code{plot()}, passed on to the sf method.}
+
+\item{row.names, optional}{Not used.}
 }
 \value{
 \code{augment()}: the data with its class, groups, row order and columns
 unchanged, and \code{.region}, a factor, at the end.
 
-\code{tidy()}: a tibble, or an sf object if the data was one, with a row for each
+\code{tidy()}: a tibble, or an sf object if the data has a geometry, with a row for each
 region and columns
 \itemize{
 \item \code{.region}, the region.
@@ -58,8 +66,16 @@ them as columns.
 }
 \description{
 \itemize{
-\item \code{augment()} returns the data as it was given, with the region of each
-place in a new column, \code{.region}.
+\item \code{fit$region} is a factor with the region of each row of the data.
+\item \code{plot()} draws the map, and \code{summary()} prints the fit and its regions;
+\code{summary(fit)$regions} is the table of regions, without outlines.
+\item \code{st_as_sf()} returns the data as an sf object, and \code{as.data.frame()} as a
+data frame, with the region of each place in a new column, \code{.region}.
+}
+
+The same for those who know the broom package:
+\itemize{
+\item \code{augment()} returns the data as it was given, and \code{.region}.
 \item \code{tidy()} returns one row per region.
 \item \code{glance()} returns one row for the whole fit.
 }
@@ -68,8 +84,13 @@ place in a new column, \code{.region}.
 library(sf)
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 fit <- geoseam(nc, c(BIR74, SID74), k = 4, effort = 0.1, seed = 1)
-augment(fit)[, ".region"]
+plot(fit)
+table(fit$region)
+summary(fit)
+
+map <- st_as_sf(fit)
+map[1:3, c("NAME", ".region")]
+
 tidy(fit)
 glance(fit)
-plot(fit)
 }

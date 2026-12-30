@@ -2,8 +2,9 @@
 #'
 #' `geoseam()` groups the rows of an sf object, such as counties or census
 #' tracts, into `k` connected regions that are as alike inside as possible on
-#' the variables you choose. `augment()` returns the data with the regions,
-#' `tidy()` one row per region, and `glance()` one row for the whole fit.
+#' the variables you choose. `fit$region` is the region of each row,
+#' [plot()] draws the map, and [summary()] describes the regions. `augment()`,
+#' `tidy()` and `glance()` return the results as tables.
 #'
 #' @details
 #' The search looks for the division that explains the most variation, less
@@ -38,14 +39,15 @@
 #' [sf::sf_use_s2()], and places are not joined across the antimeridian. Give
 #' `nb` for anything else.
 #'
-#' @param data An sf object with one row per place, or a data frame if `nb` is
-#'   given. Groups are ignored; see [geoseam_vec()] for regions within groups.
+#' @param data An sf object with one row per place. Or a data frame or
+#'   data.table with one geometry column, or with none if `nb` is given. Groups are ignored; see [geoseam_vec()] for regions within groups.
 #' @param vars <[`tidy-select`][tidyselect::language]> The variables to compare
-#'   places on. They must be numeric. Geometry is never one of them.
+#'   places on: `c(income, rent)`, or a character vector such as
+#'   `c("income", "rent")`. They must be numeric. Geometry is never one of them.
 #' @param k The number of regions, or `c(fewest, most)`.
 #' @param ... Not used; the arguments that follow must be named.
 #' @param weight <[`data-masking`][rlang::args_data_masking]> A column such as
-#'   population, in whose units `min_size` and `max_size` are given. Without
+#'   population, with or without quotes, in whose units `min_size` and `max_size` are given. Without
 #'   it they count places. It has no part in the comparison of places.
 #' @param min_size,max_size The least and most a region may hold. Without a `min_size`
 #'   a message names regions of a single place or below a tenth of the average;
@@ -77,8 +79,11 @@
 #'   how long the search takes and not the regions. `options(geoseam.cores = 4)`
 #'   sets it for the whole session.
 #'
-#' @returns A `geoseam` object, for `augment()`, `tidy()`, `glance()`,
-#'   [summary()], [plot()], [compare_options()] and [stability()].
+#' @returns A `geoseam` object. `fit$region` is a factor with the region of each
+#'   row of the data, in the same order, `NA` for places left out. The object is
+#'   read with [summary()], [plot()], `st_as_sf()`, `as.data.frame()`, `augment()`,
+#'   `tidy()` and `glance()`, see [geoseam-methods], and goes into
+#'   [compare_options()] and [stability()].
 #' @seealso [seam()] for borders along counties and other existing lines.
 #' @export
 #' @examples
@@ -87,14 +92,15 @@
 #' nc$sids <- 1000 * nc$SID74 / nc$BIR74
 #' nc$nonwhite <- nc$NWBIR74 / nc$BIR74
 #'
-#' fit <- nc |>
-#'   geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.1, seed = 1)
+#' fit <- geoseam(nc, c("sids", "nonwhite"), k = 6, compactness = 0.3, effort = 0.1, seed = 1)
 #' fit
-#' glance(fit)
-#' tidy(fit)
+#' plot(fit)
+#' nc$region <- fit$region
 #'
-#' regions <- augment(fit)
-#' plot(regions[".region"])
+#' # the same in a pipe
+#' nc |>
+#'   geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.1, seed = 1) |>
+#'   tidy()
 #'
 #' # between 4 and 8 regions with at least 20,000 births each
 #' nc |>
@@ -119,14 +125,17 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
       "input", call
     )
   }
-  geometry <- if (inherits(data, "sf")) sf::st_geometry(data)
+  geometry <- geometry_of(data)
   mask <- as.list(data)
-  at <- tidyselect::eval_select(enquo(vars), structure(mask, class = "data.frame", row.names = .set_row_names(nrow(data))), error_call = call)
+  if (is.null(geometry) && rlang::quo_is_null(enquo(nb)) && sum(vapply(mask, inherits, NA, what = "sfc")) > 1L) {
+    stop_geoseam(c("{.arg data} has more than one geometry column.", "i" = "Say which one to use with {.code sf::st_as_sf(data, sf_column_name = )}."), "input", call)
+  }
+  at <- select_columns(enquo(vars), mask, nrow(data), call)
   x <- as_values(rlang::set_names(mask[at], names(at)), call)
   problem <- new_problem(
-    x = x, geometry = geometry, k = k, weight = rlang::eval_tidy(enquo(weight), mask), min_size = min_size,
+    x = x, geometry = geometry, k = k, weight = named_column(rlang::eval_tidy(enquo(weight), mask), mask, "weight", call), min_size = min_size,
     max_size = max_size, compactness = compactness, border = rlang::arg_match(border),
-    seams = evaluate_seams(seams, mask, geometry, nrow(data), call), nb = rlang::eval_tidy(enquo(nb), mask),
+    seams = evaluate_seams(seams, mask, geometry, nrow(data), call), nb = named_column(rlang::eval_tidy(enquo(nb), mask), mask, "nb", call),
     corners = corners, islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize,
     effort = effort, seconds = seconds, seed = seed,
     cores = cores, call = call
@@ -136,16 +145,16 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
   took <- proc.time()[["elapsed"]] - start
   tell_small(result, problem)
   structure(
-    list(data = data, region = region_factor(result, problem), result = result, problem = problem, took = took),
+    list(data = own_copy(data), region = region_factor(result, problem), result = result, problem = problem, took = took),
     class = "geoseam"
   )
 }
 
 #' Regions as a column
 #'
-#' The same as [geoseam()], for use inside `dplyr::mutate()`: it takes columns
-#' and returns the regions as a factor. On grouped data it makes regions within
-#' each group.
+#' The same as [geoseam()], but it takes columns and returns the regions as a
+#' factor, for `dplyr::mutate()`, for `:=` in a data.table, or for `$<-`. By group it
+#' makes regions within each group.
 #'
 #' @details
 #' Each group is a search of its own, so the time depends on the size of the
@@ -167,11 +176,13 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
 #' @returns A factor with a region for each place, with levels `"1"` to `k` in
 #'   order of first appearance.
 #' @export
-#' @examplesIf requireNamespace("dplyr", quietly = TRUE)
+#' @examples
 #' library(sf)
-#' library(dplyr, warn.conflicts = FALSE)
 #' nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
+#' nc$region <- geoseam_vec(nc[c("BIR74", "SID74")], nc$geometry, k = 5, effort = 0.1)
 #'
+#' @examplesIf requireNamespace("dplyr", quietly = TRUE)
+#' library(dplyr, warn.conflicts = FALSE)
 #' nc |>
 #'   mutate(region = geoseam_vec(pick(BIR74, SID74), geometry, k = 5, effort = 0.1)) |>
 #'   group_by(region) |>
@@ -188,6 +199,7 @@ geoseam_vec <- function(x, geometry = NULL, k, ..., weight = NULL, min_size = NU
   x <- as_values(x, call)
   if (nrow(x) == 0L) return(factor(character()))
   if (inherits(geometry, "sf")) geometry <- sf::st_geometry(geometry)
+  if (inherits(geometry, "sfc")) geometry <- sf::st_sfc(geometry, recompute_bbox = TRUE)
   if (!is.null(geometry) && !inherits(geometry, "sfc")) {
     stop_geoseam("{.arg geometry} must be a geometry column, not {.obj_type_friendly {geometry}}.", "input", call)
   }

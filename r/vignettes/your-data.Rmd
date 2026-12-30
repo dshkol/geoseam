@@ -116,3 +116,43 @@ table(within$county, within$region)
 ```
 
 This is the same as a seam that is never crossed, except that you decide how many regions each county gets.
+
+## Base R
+
+Nothing here needs the tidyverse. Names can be in quotes, also in a variable, and so can `weight` and the column of a `seam()`:
+
+```{r, fig.alt = "Six regions of the census tracts of Philadelphia, each in its own colour."}
+city <- philadelphia[philadelphia$county == "Philadelphia", ]
+variables <- c("degree", "renters")
+
+fit <- geoseam(city, variables, k = 6, weight = "population", min_size = 100000,
+  na = "omit", islands = "link", effort = 0.2, seed = 1)
+
+city$region <- fit$region
+plot(city["region"])
+```
+
+`fit$region` is in the order of the rows, and `NA` for places left out. `summary(fit)$regions` is a table with one row per region, and any other summary is a matter of `aggregate()` or `tapply()`:
+
+```{r}
+tapply(city$population, city$region, sum)
+```
+
+`st_as_sf(fit)` and `as.data.frame(fit)` return the data with a column `.region`.
+
+## data.table
+
+A data.table with a geometry column is a map like any other. `geoseam_vec()` goes with `:=`, also by group:
+
+```{r, eval = requireNamespace("data.table", quietly = TRUE), message = FALSE}
+library(data.table)
+
+DT <- as.data.table(philadelphia)[!is.na(degree) & !is.na(renters)]
+
+DT[, region := geoseam_vec(.SD, geometry, k = 3, min_size = 10, islands = "link", effort = 0.1),
+  by = county, .SDcols = c("degree", "renters")]
+
+DT[, .(tracts = .N, people = sum(population)), keyby = .(county, region)][1:6]
+```
+
+`geoseam(DT, c("degree", "renters"), k = 8)` works too, and `augment()` then returns a data.table. The fit keeps a copy of the table, so sorting or changing yours afterwards does not disturb it. To draw or save the map, turn the result into an sf object with `st_as_sf(fit)`.

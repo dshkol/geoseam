@@ -2,8 +2,8 @@
 
 First public release. Version 0.1.0 was the solver alone, as it was first tested on real maps.
 
-* `geoseam()` divides an sf object or a data frame into connected regions of similar places, with a fixed number of regions or a range, and limits on size. Its results are read with `augment()`, `tidy()`, `glance()` and `plot()`.
-* `geoseam_vec()` returns the regions as a factor, for `mutate()`, also within groups.
+* `geoseam()` divides an sf object or a data frame into connected regions of similar places, with a fixed number of regions or a range, and limits on size. Columns are named with or without quotes. The regions are in `fit$region`; `plot()`, `summary()`, `st_as_sf()` and `as.data.frame()` work on the result, and so do `augment()`, `tidy()` and `glance()`.
+* `geoseam_vec()` returns the regions as a factor, for `mutate()`, for `:=` in a data.table or for `$<-`, also within groups.
 * Borders have a price by default, `compactness = 0.4`: a starting point for readable maps, not a derived or best value. `compactness = 0` looks only at how alike places are.
 * `seam()` draws borders towards existing lines: columns such as a county, polygons, and lines such as rivers. `never_cross = TRUE` forbids crossing them.
 * `compare_options()` shows what each option costs.

@@ -27,18 +27,19 @@ geoseam(
 )
 }
 \arguments{
-\item{data}{An sf object with one row per place, or a data frame if \code{nb} is
-given. Groups are ignored; see \code{\link[=geoseam_vec]{geoseam_vec()}} for regions within groups.}
+\item{data}{An sf object with one row per place. Or a data frame or
+data.table with one geometry column, or with none if \code{nb} is given. Groups are ignored; see \code{\link[=geoseam_vec]{geoseam_vec()}} for regions within groups.}
 
 \item{vars}{<\code{\link[tidyselect:language]{tidy-select}}> The variables to compare
-places on. They must be numeric. Geometry is never one of them.}
+places on: \code{c(income, rent)}, or a character vector such as
+\code{c("income", "rent")}. They must be numeric. Geometry is never one of them.}
 
 \item{k}{The number of regions, or \code{c(fewest, most)}.}
 
 \item{...}{Not used; the arguments that follow must be named.}
 
 \item{weight}{<\code{\link[rlang:args_data_masking]{data-masking}}> A column such as
-population, in whose units \code{min_size} and \code{max_size} are given. Without
+population, with or without quotes, in whose units \code{min_size} and \code{max_size} are given. Without
 it they count places. It has no part in the comparison of places.}
 
 \item{min_size, max_size}{The least and most a region may hold. Without a \code{min_size}
@@ -84,14 +85,18 @@ how long the search takes and not the regions. \code{options(geoseam.cores = 4)}
 sets it for the whole session.}
 }
 \value{
-A \code{geoseam} object, for \code{augment()}, \code{tidy()}, \code{glance()},
-\code{\link[=summary]{summary()}}, \code{\link[=plot]{plot()}}, \code{\link[=compare_options]{compare_options()}} and \code{\link[=stability]{stability()}}.
+A \code{geoseam} object. \code{fit$region} is a factor with the region of each
+row of the data, in the same order, \code{NA} for places left out. The object is
+read with \code{\link[=summary]{summary()}}, \code{\link[=plot]{plot()}}, \code{st_as_sf()}, \code{as.data.frame()}, \code{augment()},
+\code{tidy()} and \code{glance()}, see \link{geoseam-methods}, and goes into
+\code{\link[=compare_options]{compare_options()}} and \code{\link[=stability]{stability()}}.
 }
 \description{
 \code{geoseam()} groups the rows of an sf object, such as counties or census
 tracts, into \code{k} connected regions that are as alike inside as possible on
-the variables you choose. \code{augment()} returns the data with the regions,
-\code{tidy()} one row per region, and \code{glance()} one row for the whole fit.
+the variables you choose. \code{fit$region} is the region of each row,
+\code{\link[=plot]{plot()}} draws the map, and \code{\link[=summary]{summary()}} describes the regions. \code{augment()},
+\code{tidy()} and \code{glance()} return the results as tables.
 }
 \details{
 The search looks for the division that explains the most variation, less
@@ -132,14 +137,15 @@ nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 nc$sids <- 1000 * nc$SID74 / nc$BIR74
 nc$nonwhite <- nc$NWBIR74 / nc$BIR74
 
-fit <- nc |>
-  geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.1, seed = 1)
+fit <- geoseam(nc, c("sids", "nonwhite"), k = 6, compactness = 0.3, effort = 0.1, seed = 1)
 fit
-glance(fit)
-tidy(fit)
+plot(fit)
+nc$region <- fit$region
 
-regions <- augment(fit)
-plot(regions[".region"])
+# the same in a pipe
+nc |>
+  geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.1, seed = 1) |>
+  tidy()
 
 # between 4 and 8 regions with at least 20,000 births each
 nc |>

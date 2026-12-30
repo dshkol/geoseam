@@ -9,7 +9,8 @@ Description: Groups the places on a map, such as counties or census tracts,
     population, borders can carry a price that makes regions compact, and
     borders can be drawn towards existing lines such as county borders.
     Shows how settled each border is when the data change a little. Works on
-    'sf' objects in 'tidyverse' pipelines. The search is simulated annealing
+    'sf' objects and data frames, in base R, 'tidyverse' pipelines and
+    'data.table'. The search is simulated annealing
     that exchanges places and merges and splits regions, after the "ReCom"
     method of DeFord, Duchin and Solomon (2021)
     <doi:10.1162/99608f92.eb30390f>, with good answers combined.
@@ -33,6 +34,7 @@ Imports:
 LinkingTo:
     Rcpp
 Suggests:
+    data.table,
     dplyr (>= 1.1.0),
     ggplot2,
     knitr,

@@ -96,3 +96,42 @@ scaled_values <- function(x, standardize) {
   }
   matrix(unlist(lapply(seq_len(ncol(x)), function(j) apply_columns(x[, j]))), nrow = nrow(x))
 }
+
+# The geometry of the data: that of an sf object, or the only geometry column of another data frame. A data.table keeps
+# the old bounding box when rows are taken out, so it is worked out again.
+geometry_of <- function(data) {
+  if (inherits(data, "sf")) return(sf::st_geometry(data))
+  column <- geometry_name(data)
+  if (!is.null(column)) sf::st_sfc(data[[column]], recompute_bbox = TRUE)
+}
+
+geometry_name <- function(data) {
+  if (inherits(data, "sf")) return(attr(data, "sf_column"))
+  found <- names(data)[vapply(as.list(data), inherits, NA, what = "sfc")]
+  if (length(found) == 1L) found
+}
+
+# Positions of the variables. tidyselect warns about a character vector kept in a variable, `geoseam(data, vars)`, which
+# is the usual way without the tidyverse. A column of that name comes first, as everywhere in tidyselect.
+select_columns <- function(vars, mask, n, call) {
+  expr <- rlang::quo_get_expr(vars)
+  if (is.symbol(expr) && !as.character(expr) %in% names(mask)) {
+    value <- tryCatch(rlang::eval_tidy(vars), error = function(e) NULL)
+    if (is.character(value)) vars <- rlang::quo(tidyselect::all_of(!!value))
+  }
+  tidyselect::eval_select(vars, structure(mask, class = "data.frame", row.names = .set_row_names(n)), error_call = call)
+}
+
+# A column given by its name in quotes.
+named_column <- function(value, mask, arg, call) {
+  if (!rlang::is_string(value)) return(value)
+  if (!value %in% names(mask)) stop_geoseam("{.arg {arg}}: there is no column {.field {value}} in the data.", "input", call)
+  mask[[value]]
+}
+
+is_dt <- function(data) inherits(data, "data.table") && !inherits(data, "sf") && requireNamespace("data.table", quietly = TRUE)
+
+# A data.table is changed in place: sorted after the fit, it would no longer match the regions.
+own_copy <- function(data) {
+  if (inherits(data, "data.table") && requireNamespace("data.table", quietly = TRUE)) data.table::copy(data) else data
+}

@@ -45,10 +45,11 @@
 #' * `augment()`: the data with `.region`; `.stays`, the percent of redraws in which
 #'   the place is in that region; `.runner_up`, the region it is in most often
 #'   otherwise; and `.runner_up_share`, the percent of redraws in which it is there.
+#'   `st_as_sf()` and `as.data.frame()` return the same as an sf object and a data frame.
 #' * `tidy()`: a row for each pair of neighbours with a border between them in the
 #'   fit or in any redraw. `.from` and `.to` are row numbers, `.redraws` is the
 #'   percent of redraws with a border there, and `.drawn` says if the fit has it.
-#'   For an sf object it has the line the two places share, empty if there is none.
+#'   If the data has a geometry it has the line the two places share, empty if there is none.
 #' * `glance()`: one row with `times`; `stays`, the average of `.stays`;
 #'   `under_half`, the number of places in their region in less than half of the
 #'   redraws; and `borders_return`, the average of `.redraws` over the borders of the
@@ -67,7 +68,7 @@
 #' plot(settled, type = "borders")
 #'
 #' # the counties that could as well be elsewhere
-#' places <- augment(settled)
+#' places <- st_as_sf(settled)
 #' places[places$.stays < 75, c("NAME", ".region", ".stays", ".runner_up")]
 stability <- function(fit, noise = 0.25, times = 50, ..., effort = NULL, seed = NULL, cores = NULL, progress = TRUE) {
   call <- rlang::current_env()
@@ -185,6 +186,7 @@ settled_places <- function(x) {
 
 #' @rdname stability
 #' @param x A result of `stability()`.
+#' @param row.names,optional Not used.
 #' @export
 augment.geoseam_stability <- function(x, ...) {
   data <- x$fit$data
@@ -207,6 +209,14 @@ augment.geoseam_stability <- function(x, ...) {
 }
 
 #' @rdname stability
+#' @exportS3Method sf::st_as_sf
+st_as_sf.geoseam_stability <- function(x, ...) as_map(augment(x), rlang::current_env())
+
+#' @rdname stability
+#' @export
+as.data.frame.geoseam_stability <- function(x, row.names = NULL, optional = FALSE, ...) as.data.frame(augment(x))
+
+#' @rdname stability
 #' @export
 tidy.geoseam_stability <- function(x, ...) {
   problem <- x$fit$problem
@@ -218,8 +228,9 @@ tidy.geoseam_stability <- function(x, ...) {
     .from = problem$used[pairs$from], .to = problem$used[pairs$to],
     .redraws = 100 * x$split[shown] / x$times, .drawn = drawn[shown]
   )
-  if (!inherits(x$fit$data, "sf")) return(out)
-  out$geometry <- shared_lines(pairs, sf::st_geometry(x$fit$data)[problem$used], problem$own_nb)
+  geometry <- geometry_of(x$fit$data)
+  if (is.null(geometry)) return(out)
+  out$geometry <- shared_lines(pairs, geometry[problem$used], problem$own_nb)
   sf::st_as_sf(out, sf_column_name = "geometry")
 }
 
@@ -280,9 +291,9 @@ print.geoseam_stability <- function(x, ...) {
 plot.geoseam_stability <- function(x, type = c("places", "borders"), ...) {
   call <- rlang::current_env()
   type <- rlang::arg_match(type)
-  if (!inherits(x$fit$data, "sf")) stop_geoseam("There is nothing to draw: the data has no geometry.", "input", call)
+  shapes <- geometry_of(x$fit$data)
+  if (is.null(shapes)) stop_geoseam("There is nothing to draw: the data has no geometry.", "input", call)
   rlang::check_dots_empty()
-  shapes <- sf::st_geometry(x$fit$data)
   lines <- tidy(x)
   lines <- lines[!sf::st_is_empty(lines), ]
   old <- graphics::par(mar = c(0, 0, 2, 0))
