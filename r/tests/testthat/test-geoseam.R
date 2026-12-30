@@ -105,6 +105,9 @@ test_that("a search by the clock stops on time", {
 test_that("a search can be interrupted", {
   skip_on_os("windows")
   skip_on_cran() # needs a signal from outside at the right moment
+  # A script that starts R in the background can make it ignore the signal. A shell started from here then ignores it too.
+  heard <- suppressWarnings(system("kill -INT $$; echo ignored", intern = TRUE))
+  skip_if("ignored" %in% heard, "interrupts are ignored in this session")
   map <- squares(20, 20)
   system(paste0("(sleep 0.5; kill -INT ", Sys.getpid(), ") &"))
   took <- system.time(got <- tryCatch(geoseam(map, a, k = 5, effort = 10), interrupt = function(e) "stopped"))[["elapsed"]]
