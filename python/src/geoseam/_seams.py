@@ -71,12 +71,13 @@ def seam(
     the seam when their areas differ. A place goes to the polygon that covers the largest part of it, however small, and
     places outside every polygon count as an area of their own.
 
-    **Barriers.** For rivers and roads, think first about whether they must divide the regions, and use `never_cross` if so.
-    As a preference they move borders to the line, which does not make better regions by itself. A layer of lines separates two neighbours when the straight line between a point well inside one and a
-    point well inside the other crosses the layer at least once. The layer does not have to follow the borders of the
-    places exactly. Maps often draw a wide river as a polygon and not as a line: give it with `kind="barrier"`, or the
-    places along both of its banks become one area. A line that ends halfway separates only the places it passes between. In a dense street network nearly
-    every pair of places is separated, which says nothing; keep the main roads.
+    **Barriers.** For rivers and roads, think first about whether they must divide the regions, and use `never_cross` if
+    so. As a preference they move borders to the line, which does not make better regions by itself. A layer of lines
+    separates two neighbours when the straight line between a point well inside one and a point well inside the other
+    crosses the layer at least once. The layer does not have to follow the borders of the places exactly. Maps often
+    draw a wide river as a polygon and not as a line: give it with `kind="barrier"`, or the places along both of its
+    banks become one area. A line that ends halfway separates only the places it passes between. In a dense street
+    network nearly every pair of places is separated, which says nothing; keep the main roads.
 
     **Seams that are never crossed** can leave places cut off from the rest of their side. Each such piece needs a region
     of its own, unless `islands="link"` in :func:`geoseam` joins it to the nearest place on the same side. For a barrier
