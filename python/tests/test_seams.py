@@ -1,4 +1,4 @@
-"""Which pairs a seam marks, what that costs, and seams that are never crossed. The maps are unit squares, with inner
+"""Which pairs a seam marks, what that changes, and seams that are never crossed. The maps are unit squares, with inner
 points at .5, so which pairs a line marks is known."""
 
 import geopandas as gpd
@@ -148,28 +148,28 @@ def test_seams_have_names_that_differ():
 def test_strength_draws_borders_to_the_seam_and_passes_1():
     data = squares(4, 6)
     side = (data["col"] > 3).to_numpy()
-    along = [quick(data, ["a", "b"], 5, compactness=0.8, seams=seam(side, s)).summary["along_seams"][0] for s in (0, 3)]
+    along = [quick(data, ["a", "b"], 5, simplicity=0.8, seams=seam(side, s)).summary["along_seams"][0] for s in (0, 3)]
     assert along[1] > along[0]
-    assert undivided(quick(data, ["a", "b"], 4, compactness=3, seams=seam(side, 4)), side)
+    assert undivided(quick(data, ["a", "b"], 4, simplicity=3, seams=seam(side, 4)), side)
 
 
-def test_the_price_of_a_border_is_what_the_documentation_says():
+def test_what_a_border_on_a_seam_counts_is_what_the_documentation_says():
     data = squares(4, 6)
     col, row = data["col"].to_numpy(), data["row"].to_numpy()
     seams = [seam(col > 3, 0.5), seam(row > 2, 3), seam(col > 1, never_cross=True)]
-    fit = quick(data, "a", 3, compactness=0.5, seams=seams)
+    fit = quick(data, "a", 3, simplicity=0.5, seams=seams)
     p = fit._problem
     strength = np.maximum(0.5 * p.marks[:, 0], 3 * p.marks[:, 1])
     assert np.allclose(p.prices(), 50 / len(p.pairs) * (1 - strength)) and p.prices().min() < 0
     assert fit.seams["pairs"].to_list() == [4, 6, 4]
 
 
-def test_seams_without_a_price_are_an_error_unless_never_crossed():
+def test_seams_with_simplicity_0_are_an_error_unless_never_crossed():
     data = squares(4, 6)
     north = (data["row"] > 2).to_numpy()
-    with pytest.raises(GeoseamError, match=r"compactness=0.*default of 0\.4"):
-        quick(data, "a", 3, compactness=0, seams=seam(north))
-    assert undivided(quick(data, "a", 3, compactness=0, seams=seam(north, never_cross=True)), north)
+    with pytest.raises(GeoseamError, match=r"simplicity=0.*default of 0\.4"):
+        quick(data, "a", 3, simplicity=0, seams=seam(north))
+    assert undivided(quick(data, "a", 3, simplicity=0, seams=seam(north, never_cross=True)), north)
 
 
 @pytest.mark.parametrize("k", [2, 5, (1, 6)])

@@ -4,7 +4,7 @@ Done on 28 and 29 December 2026, in two stages, judged separately. Baseline: `or
 
 ## Where the time goes
 
-Shares of the work counted at `effort = 1` on real maps of 158, 1,189 and 2,130 places, 8 and 24 regions, compactness 0.4:
+Shares of the work counted at `effort = 1` on real maps of 158, 1,189 and 2,130 places, 8 and 24 regions, simplicity 0.4:
 
 | | Share |
 |---|--:|

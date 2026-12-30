@@ -97,7 +97,8 @@ two |>
 #> <geoseam> 4 regions from 258 places
 #> Variables: degree
 #> Variance explained: 72.7%
-#> Borders cut: 12.6%
+#> Border complexity: 12.6%
+#> Sprawl: 33.2%
 #> Search: effort 0.2, seed 1
 ```
 
@@ -125,10 +126,10 @@ nearest <- points |>
   geoseam(degree, k = 6, nb = nb, islands = "link", effort = 0.2, seed = 1)
 
 glance(nearest)
-#> # A tibble: 1 × 5
-#>       k variance_explained borders_cut along_seams seam_pairs      
-#>   <int>              <dbl>       <dbl>       <dbl> <list>          
-#> 1     6               80.6        16.6          NA <tibble [0 × 3]>
+#> # A tibble: 1 × 6
+#>       k variance_explained border_complexity sprawl along_seams seam_pairs      
+#>   <int>              <dbl>             <dbl>  <dbl>       <dbl> <list>          
+#> 1     6               80.6              16.6   79.4          NA <tibble [0 × 3]>
 ```
 
 With `nb` the data need no geometry at all, so a plain data frame works

@@ -41,14 +41,17 @@ def in_one_piece(divisions, pairs):
             return (piece == np.arange(12)).sum(axis=1) == divisions.max(axis=1) + 1
 
 
-def costs(divisions, x, pairs, price):
-    z = (x - x.mean(0)) / x.std(0)
+def inside(divisions, z):
+    """Variation left inside the regions of each division, in percent. `z` is centred."""
     kept = sum(
-        ((inside @ z) ** 2).sum(1) / np.maximum(inside.sum(1), 1)
-        for inside in ((divisions == r).astype(float) for r in range(3))
+        ((these @ z) ** 2).sum(1) / np.maximum(these.sum(1), 1) for these in ((divisions == r).astype(float) for r in range(3))
     )
+    return 100 * (1 - kept / (z**2).sum())
+
+
+def costs(divisions, x, pairs, price):
     cut = divisions[:, pairs[:, 0]] != divisions[:, pairs[:, 1]]
-    return 100 * (1 - kept / (z**2).sum()) + cut @ price
+    return inside(divisions, (x - x.mean(0)) / x.std(0)) + cut @ price
 
 
 @pytest.mark.parametrize("way", ["geoseam", "regions"])
@@ -57,6 +60,7 @@ def test_the_best_of_all_answers_is_found_on_small_maps(divisions, seed, way):
     r = np.random.default_rng(seed)
     data = squares(3, 4)
     x = r.normal(size=(12, 2)) + np.linspace(0, 3, 12)[:, None]
+    at = np.column_stack([data["col"], data["row"]]).astype(float)
     data["a"], data["b"] = x.T
     weight = r.integers(1, 9, 12).astype(float)
     pairs = sharing(data)
@@ -66,9 +70,11 @@ def test_the_best_of_all_answers_is_found_on_small_maps(divisions, seed, way):
     size = np.column_stack([(divisions == g) @ weight for g in range(3)])
     count = divisions.max(axis=1) + 1
     for options, price, allowed in [
-        (dict(k=3, compactness=0), 0.0, count == 3),
+        (dict(k=3, simplicity=0), 0.0, count == 3),
         (dict(k=3), 0.4, count == 3),
-        (dict(k=(2, 3), compactness=2, seams=seam(side.to_numpy(), 3)), 2 * (1 - 3 * on), count >= 2),
+        (dict(k=3, simplicity=0, compactness=1.5), 0.0, count == 3),
+        (dict(k=(2, 3), compactness=0.7), 0.4, count >= 2),
+        (dict(k=(2, 3), simplicity=2, seams=seam(side.to_numpy(), 3)), 2 * (1 - 3 * on), count >= 2),
         (
             dict(k=2, seams=seam(side.to_numpy(), never_cross=True)),
             0.4,
@@ -81,6 +87,7 @@ def test_the_best_of_all_answers_is_found_on_small_maps(divisions, seed, way):
         ),
     ]:
         cost = costs(divisions, x, pairs, np.broadcast_to(100 * np.asarray(price) / len(pairs), len(pairs)))
+        cost += options.get("compactness", 0) * inside(divisions, at - at.mean(0))
         good = whole & allowed
         if not good.any():
             with pytest.raises(geoseam.NoDivision):
@@ -89,17 +96,17 @@ def test_the_best_of_all_answers_is_found_on_small_maps(divisions, seed, way):
         if way == "geoseam":
             got = numbers(quick(data, ["a", "b"], effort=0.2, **options))
         else:
-            got = geoseam.regions(x, pairs, effort=0.2, seed=seed, **options)
+            got = geoseam.regions(x, pairs, effort=0.2, seed=seed, xy=at, **options)
         found = np.flatnonzero((divisions == got).all(axis=1))
         assert len(found) == 1 and good[found[0]]
         assert cost[found[0]] == pytest.approx(cost[good].min(), abs=1e-9)
 
 
 @pytest.mark.parametrize("k", [1, 7, (3, 9), 100])
-def test_answers_are_connected_have_k_regions_and_report_their_real_cost(k):
+def test_answers_are_connected_have_k_regions_and_report_their_real_score(k):
     data = irregular()
     pairs = sharing(data)
-    fit = quick(data, ["income", "rent"], k, compactness=0.3)
+    fit = quick(data, ["income", "rent"], k, simplicity=0.3)
     got = numbers(fit)
     assert np.min(k) <= len(np.unique(got)) == got.max() + 1 <= np.max(k)
     assert connected(got, pairs)
@@ -107,7 +114,7 @@ def test_answers_are_connected_have_k_regions_and_report_their_real_cost(k):
     cut = 100 * np.mean(got[pairs[:, 0]] != got[pairs[:, 1]])
     summary = fit.summary.iloc[0]
     assert summary["variance_explained"] == pytest.approx(100 - left)
-    assert summary["borders_cut"] == pytest.approx(cut)
+    assert summary["border_complexity"] == pytest.approx(cut)
     assert fit._answer.cost == pytest.approx(left + 0.3 * cut)
 
 
@@ -262,4 +269,4 @@ def test_constant_and_extreme_values_do_no_harm():
     for scale in (1, 1e-320):
         got = geoseam.regions(x * scale, path, 2, effort=0.05, seed=1, standardize=False)
         assert got.tolist() == [0] * 5 + [1] * 5
-        assert geoseam.cost(x * scale, got) == pytest.approx(0, abs=1e-9)
+        assert geoseam.variance_explained(x * scale, got) == pytest.approx(100, abs=1e-9)

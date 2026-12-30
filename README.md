@@ -24,7 +24,7 @@ fit <- philadelphia |>            # 998 census tracts that come with the package
     k = 8,                        # the number of regions
     weight = population,
     min_size = 200000,            # at least 200,000 people in each
-    seams = seam(county),         # borders along county lines where that costs little
+    seams = seam(county),         # borders along county lines where that explains nearly as much
     na = "omit",                  # leave out tracts with missing values
     islands = "link"              # join separate pieces of the map to the nearest place
   )
@@ -63,9 +63,25 @@ fit.summary                      # one row for the fit
 
 `geoseam.regions(X, nb, k=12)` does the same without a map, from an array of values `X` with a row for each place and the neighbours `nb` of each. More in [python/](python/README.md).
 
-## The price of borders
+## Simple borders and compact regions
 
-Asked only for places that are alike, the search winds borders around single places to gain a sliver of similarity. So each border has a price, `compactness`. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation between places, out of 100. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps; `compare_options(fit)` in R and `fit.compare_options()` in Python show what the price costs.
+Asked only for places that are alike, the search winds borders around single places to gain a sliver of similarity. **Border complexity** measures that: it is the share of all pairs of neighbouring places that a border between regions separates. Here are 16 squares in two regions of eight:
+
+```
+straight        winding
+1 1 2 2         1 1 2 2
+1 1 2 2         1 2 2 2
+1 1 2 2         1 1 1 2
+1 1 2 2         1 1 2 2
+
+4 of 24 pairs   8 of 24 pairs
+17%             33%
+```
+
+- **`simplicity`** sets how strongly border complexity is kept down. At the default of 0.4, one more percent of it has to explain at least 0.4 points more of the variation between places, out of 100. With 0 only similarity counts, and higher values give simpler borders. The default is a judgement that gave readable maps in our trials, not a derived or best value.
+- **`compactness`** is about the regions themselves. One with simple borders can still be long, or wrap around others. This keeps the places of a region close together. It is 0 unless you ask for it, because it can give up a lot of similarity. Start at 0.5.
+
+Try a few values and look at the maps. `compare_options(fit)` in R and `fit.compare_options()` in Python show how much each option gives up. [More on both, with maps](r/vignettes/shape-and-size.Rmd).
 
 Regions are connected through shared edges. `corners = TRUE` also counts places that touch at a single point, and then a region can hang together at one.
 
@@ -77,9 +93,10 @@ There is no smallest size by default, so a place unlike its neighbours can becom
 
 `seam()` draws borders towards lines people already work with: a column such as the county, or the regions of an earlier year. Its `strength` says how much:
 
-- **Up to 1** borders on the seam get cheaper. At 1, the default, they are free.
-- **Around 2** they are clearly preferred, because above 1 a border on the seam is rewarded.
-- **From about 4** the reward can shape regions by itself. Look for thin strips along the seam whose places have little in common.
+- **At 0** the line makes no difference.
+- **At 1**, the default, borders along it add nothing to border complexity, so they can go there without making the map less simple.
+- **Around 2** the line is clearly preferred, because borders along it count in favour of the map.
+- **From about 4** it can shape regions by itself. Look for thin strips along the line whose places have little in common.
 - **`never_cross`** is for lines that no region may cross.
 
 These steps are a rule of thumb from one map, not limits.
@@ -125,7 +142,7 @@ The full description, meant to be enough to rebuild it from, is in [design/algor
 
 A good set of regions puts places that are alike together. The score used here is how much of the variation between places the regions explain. It is 0 if knowing a place's region tells you nothing about the place, and 100 if all places within each region are the same. The packages report it as `variance_explained`.
 
-Here is the city of Philadelphia in eight regions, made from the income, education and share of renters of its census tracts. SKATER is a widely used method for the same task. Neighbours are split when two tracts that touch end up in different regions, so a low number means simple borders. The colour is the median income of each region, one of the three variables.
+Here is the city of Philadelphia in eight regions, made from the income, education and share of renters of its census tracts. SKATER is a widely used method for the same task. The lower the border complexity, the simpler the borders. The colour is the median income of each region, one of the three variables.
 
 ![Philadelphia in eight regions by three methods. SKATER explains 56% of the variation, geoSEAM 66% with its default options and 67% on similarity only, where its borders wind more.](docs/articles/method_files/figure-html/three-maps-1.png)
 
@@ -133,7 +150,7 @@ The same comparison on 18 real maps, from crime in Chicago to rainfall around th
 
 | Method | How it makes regions | Average score |
 |---|---|--:|
-| geoSEAM, similarity only (`compactness = 0`) | | 56.7 |
+| geoSEAM, similarity only (`simplicity = 0`) | | 56.7 |
 | geoSEAM, default options | | 54.5 |
 | AZP, from GeoDa | moves places between regions, one at a time | 54.5 |
 | Ward's method, from scikit-learn | joins the two most similar neighbouring regions, over and over | 52.6 |
@@ -142,7 +159,7 @@ The same comparison on 18 real maps, from crime in Chicago to rainfall around th
 All of them make connected regions. The score is an average over 8 regions, 20 regions and one region for every 50 places.
 
 - **If only similarity counts,** geoSEAM scored higher than each of the other three on 17 of the 18 maps.
-- **With the default options** it scores the same as AZP, the best of the others, with simpler borders: they split 21% of neighbours, and those of AZP 33%. This was counted on the eight maps of up to 700 places.
+- **With the default options** it scores the same as AZP, the best of the others, with simpler borders: their complexity is 21%, and that of AZP 33%. This was counted on the eight maps of up to 700 places.
 - **SKATER and Ward's method** are quicker, and good for a first look. For 1,000 places they take a fraction of a second, and geoSEAM about 3 seconds. SKATER also has the simplest borders, and the lowest score.
 
 Each of the 18 maps came with two sets of measurements of the same places, for example from two years. Regions were made from one set and scored on the other. That way a method gets no credit for following chance differences that are gone the next time. [How the test was done, every result, and what it does not show](study/results/0.2.0/README.md).
@@ -158,6 +175,7 @@ None of the parts is new.
 - Merging two regions and splitting them along a spanning tree: ReCom, from redistricting (DeFord, Duchin and Solomon 2021, [doi:10.1162/99608f92.eb30390f](https://doi.org/10.1162/99608f92.eb30390f)). Martínez-Bernabeu, Flórez-Revuelta and Casado-Díaz (2012) merge and split labour market areas, and combine whole regions of two solutions.
 - Overlaying two solutions and searching on the pieces: KaFFPaE, from graph partitioning (Sanders and Schulz 2012).
 - Annealing with one place moved at a time: AZP (Openshaw 1977; Openshaw and Rao 1995).
+- Measuring how compact a district is by how far its people live from its middle: from redistricting (Weaver and Hess 1963, [doi:10.2307/794769](https://doi.org/10.2307/794769)).
 
 ## Formalizing it
 

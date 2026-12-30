@@ -13,7 +13,7 @@ import pyproj
 from numpy.typing import NDArray
 
 from . import _core
-from ._arrays import place_weights, scaled
+from ._arrays import place_weights, scaled, total, variation
 from ._checks import (
     GeoseamError,
     NoDivision,
@@ -37,6 +37,7 @@ from ._neighbours import (
     border_lengths,
     check_islands,
     join_islands,
+    locations,
     pairs_from_nb,
     pairs_from_polygons,
     pieces,
@@ -48,8 +49,8 @@ from ._seams import Guide, mark_pairs, warn_seams
 class Problem:
     """What to solve, without the places left out.
 
-    It has every pair of neighbours, what a border on it costs before seams, and which seams it lies on, so that
-    compare_options() can change one part of it and solve again.
+    It has every pair of neighbours, what a border on it adds to border complexity before seams, and which seams it lies
+    on, so that compare_options() can change one part of it and solve again.
     """
 
     x: NDArray[np.float64]
@@ -69,7 +70,9 @@ class Problem:
     weight: NDArray[np.float64] | None
     min_size: float | None
     max_size: float | None
+    simplicity: float
     compactness: float
+    at: NDArray[np.float64] | None  # where the places are
     standardize: bool
     effort: float
     seconds: float | None
@@ -77,13 +80,30 @@ class Problem:
     cores: int
 
     def prices(self) -> NDArray[np.float64]:
-        """Points, percent of all variation, that a border on each pair costs."""
-        total = self.border.sum()
-        if self.compactness == 0 or total == 0:
+        """What a border on each pair takes off the score, in points: percent of all variation."""
+        every = self.border.sum()
+        if self.simplicity == 0 or every == 0:
             return np.zeros(len(self.border))
-        priced = ~self.never_cross
-        strength = (self.strength[priced] * self.marks[:, priced]).max(axis=1, initial=0)
-        return 100 * self.compactness * self.border / total * (1 - strength)
+        preferred = ~self.never_cross
+        strength = (self.strength[preferred] * self.marks[:, preferred]).max(axis=1, initial=0)
+        return 100 * self.simplicity * self.border / every * (1 - strength)
+
+    def core_values(self) -> tuple[NDArray[np.float64], float]:
+        """The values for the core, and how many times the variation of the variables is in them.
+
+        With `compactness` the location of each place goes in as further variables, spread so that `compactness` points of
+        variation are lost for each percent of sprawl. The core counts in percent of everything it is given.
+        """
+        z = scaled(self.x, self.standardize)
+        at = scaled(self.at, False) if self.compactness > 0 and self.at is not None else None
+        if at is None or not at.any():
+            return z, 1.0
+        varies = bool(z.any())
+        if varies:
+            z = z / np.abs(z).max()
+        at = at / np.abs(at).max()
+        spread = total(z**2) if varies else 1.0
+        return np.column_stack([z, at * np.sqrt(self.compactness * spread / total(at**2))]), self.compactness + varies
 
 
 @dataclass(frozen=True)
@@ -91,7 +111,8 @@ class Answer:
     labels: NDArray[np.int32]  # from 0, in order of first appearance
     k: int
     variance_explained: float
-    borders_cut: float
+    border_complexity: float
+    sprawl: float
     along_seams: float
     cost: float
 
@@ -102,12 +123,14 @@ def new_problem(
     variables: list[Any],
     index: pd.Index,
     shapes: Shapes | None,
+    at: NDArray[np.float64] | None,
     crs: pyproj.CRS | None,
     k: Any,
     weight: Any,
     weight_name: str,
     min_size: Any,
     max_size: Any,
+    simplicity: Any,
     compactness: Any,
     border: Any,
     guides: list[Guide],
@@ -134,6 +157,7 @@ def new_problem(
     min_size, max_size = limit(min_size, "min_size"), limit(max_size, "max_size")
     if min_size is not None and max_size is not None and min_size > max_size:
         raise GeoseamError(f"min_size ({plain(min_size)}) is above max_size ({plain(max_size)}).")
+    simplicity = number(simplicity, "simplicity", least=0)
     compactness = number(compactness, "compactness", least=0)
     effort = number(effort, "effort", above=0)
     seconds = None if seconds is None else number(seconds, "seconds", above=0)
@@ -143,11 +167,11 @@ def new_problem(
     if weight is not None:
         weight = place_weights(weight, index)
     never = np.array([g.never_cross for g in guides], bool)
-    if compactness == 0 and not never.all():
+    if simplicity == 0 and not never.all():
         raise GeoseamError(
-            "seams do nothing with compactness=0. A seam makes some borders cheaper than others, and at 0 every border is "
-            "free already. Leave compactness at its default of 0.4 or give another price above 0, or use never_cross=True "
-            "to forbid crossing the seam."
+            "seams do nothing with simplicity=0. Borders along a seam add less to border complexity, and at 0 border "
+            "complexity does not count. Leave simplicity at its default of 0.4 or give another value above 0, or use "
+            "never_cross=True to forbid crossing the seam."
         )
 
     used = _complete_places(x, variables, weight, weight_name, guides, na, index)
@@ -156,6 +180,14 @@ def new_problem(
     everything = shapes
     if shapes is not None:
         shapes = shapes[used]
+        at = locations(shapes, crs)
+    elif at is not None:
+        at = at[used]
+    if compactness > 0 and at is None:
+        raise GeoseamError(
+            "compactness needs to know where the places are: "
+            + ("some have an empty geometry." if shapes is not None else "give their geometry, or `xy` in regions().")
+        )
     if nb is not None:
         pairs = pairs_from_nb(nb, index)
         now = np.full(n, -1)
@@ -213,7 +245,9 @@ def new_problem(
         weight=None if weight is None else weight[used],
         min_size=min_size,
         max_size=max_size,
+        simplicity=simplicity,
         compactness=compactness,
+        at=at,
         standardize=standardize,
         effort=effort,
         seconds=seconds,
@@ -269,16 +303,16 @@ def _tell_links(links: Pairs, piece: NDArray[np.int32], names: pd.Index, never: 
 
 
 def solve(p: Problem, quiet: bool = False) -> Answer:
-    z = scaled(p.x, p.standardize)
+    values, whole_of = p.core_values()
     free = ~p.marks[:, p.never_cross].any(axis=1)
     pairs = p.pairs[free]
     _check_areas(p, pairs, quiet)
     a, b = pairs.astype(np.int32).T
     got = _core.solve(
-        x=z,
+        x=values,
         start=a.copy(),
         end=b.copy(),
-        price=p.prices()[free],
+        price=p.prices()[free] / whole_of,
         weight=np.empty(0) if p.weight is None else p.weight,
         lower=-np.inf if p.min_size is None else p.min_size,
         upper=np.inf if p.max_size is None else p.max_size,
@@ -304,11 +338,12 @@ def solve(p: Problem, quiet: bool = False) -> Answer:
     return Answer(
         labels=labels,
         k=got["k"],
-        # with variables that do not vary there is nothing to explain
-        variance_explained=100 - got["variation"] if z.any() else np.nan,
-        borders_cut=float(100 * length / p.border.sum()) if len(cut) else 0.0,
+        # missing with variables that do not vary: there is nothing to explain
+        variance_explained=float(100 - variation(scaled(p.x, p.standardize), labels, got["k"]).sum()),
+        border_complexity=float(100 * length / p.border.sum()) if len(cut) else 0.0,
+        sprawl=np.nan if p.at is None else float(variation(scaled(p.at, False), labels, got["k"]).sum()),
         along_seams=float(100 * p.border[cut & on].sum() / length) if p.seams and length > 0 else np.nan,
-        cost=got["cost"],
+        cost=got["cost"] * whole_of,
     )
 
 

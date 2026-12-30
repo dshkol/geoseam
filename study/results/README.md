@@ -1,6 +1,6 @@
 # Results of v0.1.0
 
-All of this was measured on the frozen tag `v0.1.0`; the released version is in [0.2.0/](0.2.0/README.md). Borders had no price: this is not the R package's default of `compactness = 0.4`.
+All of this was measured on the frozen tag `v0.1.0`; the released version is in [0.2.0/](0.2.0/README.md). Borders had no price: this is not the packages' default, `simplicity = 0.4`.
 
 Cost is the variation left inside regions, as a percentage of all the variation in the map. A lead is a difference in that percentage. Each map counts once: the mean over 8 regions, 20 regions and one region per 50 places, and over both ways round. Brackets are 95% intervals from resampling maps.
 

@@ -12,7 +12,8 @@ geoseam(
   weight = NULL,
   min_size = NULL,
   max_size = NULL,
-  compactness = 0.4,
+  simplicity = 0.4,
+  compactness = 0,
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
@@ -46,15 +47,19 @@ it they count places. It has no part in the comparison of places.}
 a message names regions of a single place or below a tenth of the average;
 \code{min_size = 0} allows them without it.}
 
-\item{compactness}{The price of borders, in points of variance explained
-for each percent of all borders that is cut. 0 or more; 0 looks only at how
-alike places are. The default of 0.4 is a starting point. See Details.}
+\item{simplicity}{How strongly to keep borders simple: 0 or more. One more
+percent of border complexity has to explain at least this many more points
+of the variation. The default of 0.4 is a starting point. See Details.}
 
-\item{border}{\code{"count"} prices every pair of neighbours alike, \code{"length"} in
-proportion to the border they share.}
+\item{compactness}{How strongly to keep regions compact: 0, the default, or
+more. One more percent of sprawl has to explain at least this many more
+points of the variation. Needs the geometry of the places. See Details.}
+
+\item{border}{What border complexity counts: \code{"count"} every pair of
+neighbours alike, \code{"length"} in proportion to the border they share.}
 
 \item{seams}{Where borders should preferably run: a \code{\link[=seam]{seam()}} or a list of
-them. Does not work with \code{compactness = 0}, unless the seam is never crossed.}
+them. Does not work with \code{simplicity = 0}, unless the seam is never crossed.}
 
 \item{nb}{<\code{\link[rlang:args_data_masking]{data-masking}}> The neighbours of
 each place, if not those worked out from the polygons: an spdep \code{nb}
@@ -99,19 +104,41 @@ the variables you choose. \code{fit$region} is the region of each row,
 \code{tidy()} and \code{glance()} return the results as tables.
 }
 \details{
-The search looks for the division that explains the most variation, less
-the price of its borders. Variance explained runs from 0, for one region, to
-100, for every place on its own.
+Regions are judged on three things, each in percent:
+\itemize{
+\item \strong{Variance explained:} how alike the places in a region are. It is 0 for a
+single region and 100 if all places within each region are the same.
+\item \strong{Border complexity:} the share of all pairs of neighbours that a border
+between regions separates. A border that winds separates more pairs than a
+straight one.
+\item \strong{Sprawl:} how far places lie from the middle of their region. It is the
+average squared distance, in percent of what it is with the whole map as
+one region.
+}
 
-\strong{The price of borders.} Asked only for places that are alike, the search
-winds a border around single places to gain a sliver of similarity. So each
-border has a price, set by \code{compactness}. At the default of 0.4, another
-one percent of all pairs of neighbours is split only if that explains at
-least 0.4 points more of the variation. With 0 only similarity counts, and
-higher values give simpler shapes. The default is a judgement, not a derived
-or best value: a starting point that gave readable maps in our trials. Try a
-few values and look at the maps; \code{\link[=compare_options]{compare_options()}} shows what the price
-costs in variance explained.
+The search looks for the division with the highest variance explained, minus
+\code{simplicity} times border complexity, minus \code{compactness} times sprawl.
+Complexity goes up and sprawl goes down with the number of regions, so
+compare them only between maps with the same number.
+
+\strong{Simple borders.} Asked only for places that are alike, the search winds
+borders around single places to gain a sliver of similarity. \code{simplicity}
+sets how strongly it avoids that. At the default of 0.4, separating another
+one percent of all pairs of neighbours has to explain at least 0.4 points
+more of the variation. At 0 border complexity does not count, and higher
+values give simpler borders. The default is a judgement, not a derived or
+best value: a starting point that gave readable maps in our trials.
+
+\strong{Compact regions.} A region can have simple borders and still be long, or
+wrap around others. \code{compactness} draws the places of a region together. At
+1, another percent of sprawl has to explain at least one point more of the
+variation. It is 0 by default, because it can cost a lot of similarity, and
+because a ring of like suburbs may really be a ring. Every place counts the
+same, whatever its area, and large regions count for more than small ones, so
+it also favours regions of similar extent.
+
+Try a few values and look at the maps; \code{\link[=compare_options]{compare_options()}} shows how much
+variance explained each option gives up.
 
 \strong{Which division you get.} The search is random, and longer searches find
 slightly better answers. It stops after a fixed amount of work, so the same
@@ -139,14 +166,14 @@ nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 nc$sids <- 1000 * nc$SID74 / nc$BIR74
 nc$nonwhite <- nc$NWBIR74 / nc$BIR74
 
-fit <- geoseam(nc, c("sids", "nonwhite"), k = 6, compactness = 0.3, effort = 0.1, seed = 1)
+fit <- geoseam(nc, c("sids", "nonwhite"), k = 6, simplicity = 0.3, effort = 0.1, seed = 1)
 fit
 plot(fit)
 nc$region <- fit$region
 
 # the same in a pipe
 nc |>
-  geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.1, seed = 1) |>
+  geoseam(c(sids, nonwhite), k = 6, simplicity = 0.3, effort = 0.1, seed = 1) |>
   tidy()
 
 # between 4 and 8 regions with at least 20,000 births each

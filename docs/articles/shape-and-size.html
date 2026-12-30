@@ -77,7 +77,8 @@
 <p>The best regions on paper are often no use in practice: they wind
 around single places, one holds half the population, or there are too
 many to work with. This vignette is about the options that settle such
-things, and about finding out what each of them costs.</p>
+things, and about finding out how much similarity each of them gives
+up.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-spatial.github.io/sf/" class="external-link">sf</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
@@ -96,45 +97,101 @@ things, and about finding out what each of them costs.</p>
 <p><code>regions()</code> saves repeating the data and the variables.
 The low <code>effort</code> keeps this page quick to build.</p>
 <div class="section level2">
-<h2 id="simpler-shapes">Simpler shapes<a class="anchor" aria-label="anchor" href="#simpler-shapes"></a>
+<h2 id="simple-borders">Simple borders<a class="anchor" aria-label="anchor" href="#simple-borders"></a>
 </h2>
 <p>Asked only for places that are alike, the search winds borders around
-single tracts to gain a sliver of similarity. So every border has a
-price, <code>compactness</code>. At the default of 0.4, another one
-percent of neighbouring pairs is separated only if that explains at
-least 0.4 points more of the variation. At 0 only similarity counts.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">prices</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.4</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span></span>
-<span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">prices</span>, \<span class="op">(</span><span class="va">price</span><span class="op">)</span> <span class="fu">regions</span><span class="op">(</span>k <span class="op">=</span> <span class="fl">8</span>, min_size <span class="op">=</span> <span class="fl">30</span>, compactness <span class="op">=</span> <span class="va">price</span><span class="op">)</span><span class="op">)</span></span>
+single tracts to gain a sliver of similarity. <strong>Border
+complexity</strong> measures that: it is the share of all pairs of
+neighbouring tracts that a border between regions separates. A border
+that winds separates more pairs than a straight one. Here are 16 squares
+in two regions of eight:</p>
+<pre><code>straight        winding
+1 1 2 2         1 1 2 2
+1 1 2 2         1 2 2 2
+1 1 2 2         1 1 1 2
+1 1 2 2         1 1 2 2
+
+4 of 24 pairs   8 of 24 pairs
+17%             33%</code></pre>
+<p><code>simplicity</code> sets how strongly complexity is kept down. At
+the default of 0.4, one more percent of it has to explain at least 0.4
+points more of the variation. At 0 only similarity counts.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">values</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.4</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">values</span>, \<span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu">regions</span><span class="op">(</span>k <span class="op">=</span> <span class="fl">8</span>, min_size <span class="op">=</span> <span class="fl">30</span>, simplicity <span class="op">=</span> <span class="va">v</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">outlines</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/funprog.html" class="external-link">Map</a></span><span class="op">(</span>\<span class="op">(</span><span class="va">fit</span>, <span class="va">price</span><span class="op">)</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, price <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"compactness"</span>, <span class="va">price</span><span class="op">)</span><span class="op">)</span>, <span class="va">fits</span>, <span class="va">prices</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span><span class="va">outlines</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/funprog.html" class="external-link">Map</a></span><span class="op">(</span>\<span class="op">(</span><span class="va">fit</span>, <span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, option <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"simplicity"</span>, <span class="va">v</span><span class="op">)</span><span class="op">)</span>, <span class="va">fits</span>, <span class="va">values</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">outlines</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">geom_sf</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="va">degree</span><span class="op">)</span>, colour <span class="op">=</span> <span class="st">"black"</span>, linewidth <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">price</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">option</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span>option <span class="op">=</span> <span class="st">"mako"</span>, direction <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>, name <span class="op">=</span> <span class="st">"degree, %"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>legend.position <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="shape-and-size_files/figure-html/unnamed-chunk-3-1.png" class="r-plt" alt="Four maps of eight regions at compactness 0, 0.4, 1 and 2. The borders wind less as the price goes up, and at 2 the suburbs are one region." width="100%"></p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p><img src="shape-and-size_files/figure-html/unnamed-chunk-3-1.png" class="r-plt" alt="Four maps of eight regions at simplicity 0, 0.4, 1 and 2. The borders wind less as it goes up, and at 2 the suburbs are one region." width="100%"></p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fits</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">glance</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/transmute.html" class="external-link">transmute</a></span><span class="op">(</span>compactness <span class="op">=</span> <span class="va">prices</span>, <span class="va">variance_explained</span>, <span class="va">borders_cut</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/transmute.html" class="external-link">transmute</a></span><span class="op">(</span>simplicity <span class="op">=</span> <span class="va">values</span>, <span class="va">variance_explained</span>, <span class="va">border_complexity</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 4 × 3</span></span></span>
-<span><span class="co">#&gt;   compactness variance_explained borders_cut</span></span>
-<span><span class="co">#&gt;         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>         0                 66.2       29.6 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>         0.4               63.2       17.7 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>         1                 58.6       11.4 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span>         2                 52.0        7.14</span></span></code></pre></div>
-<p>Much of the winding can go at little cost, because the first borders
-to disappear are those that explained least. The default is a judgement
-that gave readable maps in our trials, and not a derived or best value.
-Try a few prices and look at the maps.</p>
-<p><code>border = "length"</code> prices each border by its length and
-not as one pair of neighbours. It matters where places differ a lot in
-size, as large rural tracts and small city ones do.</p>
+<span><span class="co">#&gt;   simplicity variance_explained border_complexity</span></span>
+<span><span class="co">#&gt;        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>        0                 66.2             29.6 </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>        0.4               63.2             17.7 </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>        1                 58.6             11.4 </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span>        2                 52.0              7.14</span></span></code></pre></div>
+<p>Much of the winding can go without explaining much less, because the
+first borders to disappear are those that explained least. The default
+is a judgement that gave readable maps in our trials, and not a derived
+or best value. Try a few values and look at the maps.</p>
+<p>More regions need more borders, so compare border complexity only
+between maps with the same number of regions. With
+<code>border = "length"</code> each border counts by its length and not
+as one pair of neighbours. It matters where places differ a lot in size,
+as large rural tracts and small city ones do.</p>
+</div>
+<div class="section level2">
+<h2 id="compact-regions">Compact regions<a class="anchor" aria-label="anchor" href="#compact-regions"></a>
+</h2>
+<p>Simple borders are not the same as compact regions. A region can have
+a smooth outline and still be long, or wrap around the others, as the
+largest one does in the first map below. <strong>Sprawl</strong>
+measures that: how far tracts lie from the middle of their region, as
+the average squared distance, in percent of what it is with the whole
+map as one region. <code>compactness</code> sets how strongly it is kept
+down.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">values</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">values</span>, \<span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu">regions</span><span class="op">(</span>k <span class="op">=</span> <span class="fl">12</span>, min_size <span class="op">=</span> <span class="fl">20</span>, compactness <span class="op">=</span> <span class="va">v</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/funprog.html" class="external-link">Map</a></span><span class="op">(</span>\<span class="op">(</span><span class="va">fit</span>, <span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, option <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"compactness"</span>, <span class="va">v</span><span class="op">)</span><span class="op">)</span>, <span class="va">fits</span>, <span class="va">values</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">geom_sf</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="va">degree</span><span class="op">)</span>, colour <span class="op">=</span> <span class="st">"black"</span>, linewidth <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">option</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span>option <span class="op">=</span> <span class="st">"mako"</span>, direction <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>, name <span class="op">=</span> <span class="st">"degree, %"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>legend.position <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="shape-and-size_files/figure-html/unnamed-chunk-5-1.png" class="r-plt" alt="Three maps of twelve regions at compactness 0, 0.5 and 2. At 0 one region wraps around the city; at 0.5 it is in separate parts, and at 2 the regions are rounder." width="100%"></p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fits</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">glance</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/transmute.html" class="external-link">transmute</a></span><span class="op">(</span>compactness <span class="op">=</span> <span class="va">values</span>, <span class="va">variance_explained</span>, <span class="va">border_complexity</span>, <span class="va">sprawl</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 4</span></span></span>
+<span><span class="co">#&gt;   compactness variance_explained border_complexity sprawl</span></span>
+<span><span class="co">#&gt;         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>         0                 66.9              18.3   54.2</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>         0.5               63.2              16.5   15.9</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>         2                 55.2              13.9   11.5</span></span></code></pre></div>
+<p>It is 0 unless you ask for it, because it can give up a lot of
+similarity, and because a ring of like suburbs may really be a ring.
+Start at 0.5. On five maps we tried, that explained 1 to 4 points less,
+and values above 2 changed little more.</p>
+<p>Every tract counts the same, whatever its area, and large regions
+count for more than small ones, so <code>compactness</code> also favours
+regions of similar extent. It says nothing about whether districts are
+fair: compact ones can be drawn to favour somebody too.</p>
 </div>
 <div class="section level2">
 <h2 id="regions-of-a-certain-size">Regions of a certain size<a class="anchor" aria-label="anchor" href="#regions-of-a-certain-size"></a>
@@ -142,7 +199,7 @@ size, as large rural tracts and small city ones do.</p>
 <p><code>min_size</code> and <code>max_size</code> count places, unless
 <code>weight</code> names something else to count. For planning that is
 usually population:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">districts</span> <span class="op">&lt;-</span> <span class="fu">regions</span><span class="op">(</span>k <span class="op">=</span> <span class="fl">12</span>, weight <span class="op">=</span> <span class="va">population</span>, min_size <span class="op">=</span> <span class="fl">250000</span>, max_size <span class="op">=</span> <span class="fl">450000</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">districts</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -167,7 +224,7 @@ usually population:</p>
 populous tracts more important in the comparison.</p>
 <p>If no division meets the conditions, <code><a href="../reference/geoseam.html">geoseam()</a></code> says
 which ones clash instead of returning something close:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">regions</span><span class="op">(</span>k <span class="op">=</span> <span class="fl">12</span>, weight <span class="op">=</span> <span class="va">population</span>, min_size <span class="op">=</span> <span class="fl">400000</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `geoseam()`:</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> No division into 12 regions can meet these conditions.</span></span>
@@ -180,7 +237,7 @@ which ones clash instead of returning something close:</p>
 <p>geoseam does not choose the number for you, because the data rarely
 do. More regions always explain more, so a curve of variance explained
 keeps rising:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">numbers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">6</span>, <span class="fl">8</span>, <span class="fl">12</span>, <span class="fl">16</span>, <span class="fl">24</span>, <span class="fl">32</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">curve</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">numbers</span>, \<span class="op">(</span><span class="va">k</span><span class="op">)</span> <span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="fu">regions</span><span class="op">(</span>k <span class="op">=</span> <span class="va">k</span>, min_size <span class="op">=</span> <span class="fl">0</span>, effort <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -191,37 +248,38 @@ keeps rising:</p>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"number of regions"</span>, y <span class="op">=</span> <span class="st">"variance explained, %"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p><img src="shape-and-size_files/figure-html/unnamed-chunk-7-1.png" class="r-plt" alt="Variance explained against the number of regions, rising steeply up to about six regions and slowly after that." width="100%"></p>
+<p><img src="shape-and-size_files/figure-html/unnamed-chunk-9-1.png" class="r-plt" alt="Variance explained against the number of regions, rising steeply up to about six regions and slowly after that." width="100%"></p>
 <p>Such a curve shows where extra regions begin to add little. What the
 regions are for usually says more: how many field offices there are, or
 how many people one region must have for its rates to be reliable.</p>
 <p>In that second case give a range. With a limit on size, the search
 picks the number that does best within it:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">regions</span><span class="op">(</span>k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">20</span><span class="op">)</span>, weight <span class="op">=</span> <span class="va">population</span>, min_size <span class="op">=</span> <span class="fl">200000</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;geoseam&gt; 17 regions from 984 places</span></span>
 <span><span class="co">#&gt; Variables: log_income, degree, renters</span></span>
 <span><span class="co">#&gt; Variance explained: 67.7%</span></span>
-<span><span class="co">#&gt; Borders cut: 21.4%</span></span>
+<span><span class="co">#&gt; Border complexity: 21.4%</span></span>
+<span><span class="co">#&gt; Sprawl: 14.9%</span></span>
 <span><span class="co">#&gt; Region sizes: 200,152 to 430,827</span></span>
 <span><span class="co">#&gt; Search: effort 0.3, seed 1</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="what-did-that-cost">What did that cost?<a class="anchor" aria-label="anchor" href="#what-did-that-cost"></a>
+<h2 id="what-did-that-give-up">What did that give up?<a class="anchor" aria-label="anchor" href="#what-did-that-give-up"></a>
 </h2>
 <p><code><a href="../reference/compare_options.html">compare_options()</a></code> makes the regions again without each
 option in turn. <code>gain</code> is what leaving the option out would
 explain in addition, and <code>moved</code> is the share of tracts that
 would change region.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/compare_options.html">compare_options</a></span><span class="op">(</span><span class="va">districts</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 4 × 6</span></span></span>
-<span><span class="co">#&gt;   without         k variance_explained  gain borders_cut moved</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> nothing        12               64.5  0           18.8   0  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> compactness    12               68.4  3.88        33.6  30.2</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> min_size       12               65.9  1.38        18.9  32.6</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> max_size       12               65.6  1.03        19.8  19.4</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 4 × 7</span></span></span>
+<span><span class="co">#&gt;   without        k variance_explained  gain border_complexity sprawl moved</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> nothing       12               64.5  0                 18.8   25.8   0  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> simplicity    12               68.4  3.88              33.6   34.0  30.2</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> min_size      12               65.9  1.38              18.9   32.8  32.6</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> max_size      12               65.6  1.03              19.8   28.8  19.4</span></span></code></pre></div>
 <p>Small differences are partly chance, more so at a low
 <code>effort</code>.</p>
 </div>

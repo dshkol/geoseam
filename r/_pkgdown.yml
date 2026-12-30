@@ -21,7 +21,7 @@ home:
   title: Divide a Map into Connected Regions of Similar Places
   description: >
     Connected regions of similar places for sf objects, in base R, the
-    tidyverse and data.table, with limits on size, simpler shapes, borders along existing lines, and a
+    tidyverse and data.table, with limits on size, simple borders, compact regions, borders along existing lines, and a
     measure of how settled each border is.
 
 reference:

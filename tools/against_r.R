@@ -17,7 +17,7 @@ run <- function(..., k = 8) {
 }
 cases <- list( # the same as in against_r.py
   "defaults" = \() run(),
-  "compactness 0" = \() run(compactness = 0),
+  "simplicity 0" = \() run(simplicity = 0),
   "range of k, weight, min_size" = \() run(k = c(4, 10), weight = weight, min_size = few),
   "column, strength 0.5" = \() run(seams = seam(group, 0.5)),
   "column, strength 2" = \() run(seams = seam(group, 2)),
@@ -28,19 +28,22 @@ cases <- list( # the same as in against_r.py
   "lines, never crossed" = \() run(seams = seam(lines, never_cross = TRUE)),
   "areas, never crossed" = \() run(seams = seam(areas, never_cross = TRUE)),
   "border length" = \() run(border = "length"),
-  "all at once" = \() run(border = "length", min_size = 5, seams = list(seam(group, 0.5), seam(lines, 3)), compactness = 0.8),
+  "all at once" = \() run(border = "length", min_size = 5, seams = list(seam(group, 0.5), seam(lines, 3)), simplicity = 0.8),
   "not standardized" = \() run(standardize = FALSE),
   "corners" = \() run(corners = TRUE),
-  "k 20" = \() run(k = 20)
+  "k 20" = \() run(k = 20),
+  "compactness 1" = \() run(compactness = 1),
+  "compactness 3, simplicity 0" = \() run(compactness = 3, simplicity = 0)
 )
 save <- function(name, part, v) writeBin(as.double(v), file.path(d, paste0(name, ".", part)))
 done <- parallel::mclapply(names(cases), mc.cores = as.integer(a[5]), mc.preschedule = FALSE, FUN = \(name) {
   fit <- cases[[name]]()
   p <- fit$problem
+  given <- geoseam:::core_values(p)
   open <- rowSums(p$marks[, p$never_cross, drop = FALSE]) == 0
   save(name, "pairs", rbind(p$pairs$from[open], p$pairs$to[open]))
-  save(name, "values", t(geoseam:::scaled_values(p$x, p$standardize)))
-  save(name, "prices", geoseam:::border_prices(p)[open])
+  save(name, "values", t(given$values))
+  save(name, "prices", geoseam:::border_prices(p)[open] / given$total)
   save(name, "weight", p$weight)
   save(name, "labels", ifelse(is.na(fit$region), 0, as.integer(fit$region)))
   settled <- stability(fit, times = 3, effort = as.numeric(a[4]) / 3, seed = 2, progress = FALSE)

@@ -79,7 +79,7 @@ test_that("s2 on or off makes no difference to regions, lengths, links or seams"
   blocks <- sf::st_make_grid(sf::st_transform(nc, 32119), n = c(3, 1))
   run <- function() {
     list(
-      geoseam(nc, sids, k = 5, compactness = 0.3, border = "length", seams = list(seam(road), seam(blocks)), effort = 0.2, seed = 1)$problem,
+      geoseam(nc, sids, k = 5, simplicity = 0.3, border = "length", seams = list(seam(road), seam(blocks)), effort = 0.2, seed = 1)$problem,
       suppressMessages(geoseam(apart, sids, k = 5, islands = "link", effort = 0.2, seed = 1))[c("region", "problem")]
     )
   }

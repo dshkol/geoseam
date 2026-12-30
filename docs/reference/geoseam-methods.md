@@ -98,10 +98,16 @@ with one row and columns
 
 - `variance_explained`, in percent.
 
-- `borders_cut`, the percent of all borders between neighbours that
-  separate regions, by count or by length as chosen in `border`.
+- `border_complexity`, the percent of all pairs of neighbours that a
+  border between regions separates, by count or by length as chosen in
+  `border`.
 
-- `along_seams`, the percent of those that lie on a seam.
+- `sprawl`, how far places lie from the middle of their region, in
+  percent of what it is with the whole map as one region. `NA` without a
+  geometry.
+
+- `along_seams`, the percent of the borders between regions that lie on
+  a seam.
 
 - `seam_pairs`, a list column with a tibble that has a row for each
   `seam`: how many `pairs` of neighbours it separates, and how many of
@@ -128,7 +134,8 @@ summary(fit)
 #> <geoseam> 4 regions from 100 places
 #> Variables: BIR74, SID74
 #> Variance explained: 55.9%
-#> Borders cut: 10.0%
+#> Border complexity: 10.0%
+#> Sprawl: 98.9%
 #> Search: effort 0.1, seed 1
 #> 
 #> # A tibble: 4 × 6
@@ -165,8 +172,8 @@ tidy(fit)
 #> 3 3             1     1       0    21588  44    POLYGON ((-81.04904 35.13201, -…
 #> 4 4             2     2       2.86 14128. 34.5  POLYGON ((-78.84566 34.50745, -…
 glance(fit)
-#> # A tibble: 1 × 5
-#>       k variance_explained borders_cut along_seams seam_pairs      
-#>   <int>              <dbl>       <dbl>       <dbl> <list>          
-#> 1     4               55.9        9.96          NA <tibble [0 × 3]>
+#> # A tibble: 1 × 6
+#>       k variance_explained border_complexity sprawl along_seams seam_pairs      
+#>   <int>              <dbl>             <dbl>  <dbl>       <dbl> <list>          
+#> 1     4               55.9              9.96   98.9          NA <tibble [0 × 3]>
 ```

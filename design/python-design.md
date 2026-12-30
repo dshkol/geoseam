@@ -38,7 +38,7 @@ fit.plot()
 tracts.pipe(geoseam.geoseam, ["income", "rent"], k=8).regions
 ```
 
-**`geoseam(data, columns, k, *, weight, min_size, max_size, compactness=0.4, border="count", seams, nb, islands="error", na="error", standardize=True, effort=1, seconds, seed, cores=2)`**. Names, defaults and meaning are those of R. After `k` everything is by name.
+**`geoseam(data, columns, k, *, weight, min_size, max_size, simplicity=0.4, compactness=0, border="count", seams, nb, islands="error", na="error", standardize=True, effort=1, seconds, seed, cores=2)`**. Names, defaults and meaning are those of R. After `k` everything is by name.
 - `data` is never changed, and nothing is added to it.
 - `columns`: a name or a list of names. Geometry columns, active or not, are passed over, so that `columns=tracts.columns` works on a table of numbers; a missing, repeated or non-numeric column is an error that names it. Nullable and Arrow-backed pandas columns work.
 - `k`: a number or `(fewest, most)`.
@@ -61,12 +61,12 @@ tracts.pipe(geoseam.geoseam, ["income", "rent"], k=8).regions
 - `labels`: a categorical Series, with regions 1 to k in order of first appearance as in R, missing where a place was left out, named `region`, with the index of `data` also when that has repeats. Categorical, so that `plot(column="region")` gives a discrete legend.
 - Every table is a new one, and later changes to `data` do not reach the fit.
 - `regions`: indexed by region, categorical as in `labels` so that the two can be merged, with `places`, `size`, `variation`, the mean of each variable, and the outline, under the geometry column's own name and with the CRS. A DataFrame if there is no geometry. A variable called as one of these, or `region`, is an error that says to rename it.
-- `summary`: `k`, `variance_explained`, `borders_cut`, `along_seams`, so that several fits can be stacked with `pd.concat`.
+- `summary`: `k`, `variance_explained`, `border_complexity`, `sprawl`, `along_seams`, so that several fits can be stacked with `pd.concat`.
 - Printing it says what R says.
 
 **Regions within groups** need no function of their own: a documented recipe with `groupby`, tested on pandas 2.2 and 3.
 
-**`regions(X, nb, k, ...)`** stays for arrays without a map: the same options without geometry, layers or lengths, and the same default compactness. It returns a NumPy array counting from 0, as arrays do, with -1 for places left out by `na="omit"`. Separate pieces are always an error, because there is no map to link them on. `cost()` and `check()` stay. The old names `weights`, `lower`, `upper` become `weight`, `min_size`, `max_size`; nothing has been released, so nothing old is kept. `study/benchmark/run.py` then asks for `compactness=0`, which is what it tested, and catches `NoDivision` where it caught a RuntimeError.
+**`regions(X, nb, k, ...)`** stays for arrays without a map: the same options without geometry, layers or lengths, and the same defaults. `xy` gives the locations that `compactness` needs. It returns a NumPy array counting from 0, as arrays do, with -1 for places left out by `na="omit"`. Separate pieces are always an error, because there is no map to link them on. `variance_explained()`, for any regions and data, and `check()` stay. The old names `weights`, `lower`, `upper` become `weight`, `min_size`, `max_size`; nothing has been released, so nothing old is kept. `study/benchmark/run.py` then asks for `simplicity=0`, which is what it tested, and catches `NoDivision` where it caught a RuntimeError.
 
 **Errors and warnings.** `GeoseamError`, a ValueError, for anything wrong with what was given; `NoDivision`, one of them, when no answer exists, also because `never_cross` leaves too many or too small areas, or none was found. What R tells in passing (places linked, places outside a layer, a seam that marks nothing) is a `GeoseamWarning`. They name places by the index of `data`, not by position, and variables by name, then say what to do.
 
@@ -84,7 +84,7 @@ The rules for neighbours, areas, barriers, links and prices are R's, worked out 
 - A wheel built from the source archive alone, away from the repository, works. Building wheels for release comes later, with cibuildwheel.
 
 ## Checks fixed before building
-1. **Against R, same seed:** the same regions from both packages on the tracts of Philadelphia and on a generated map, for: the defaults; `compactness=0`; a range of k with `weight` and `min_size`; a county column at strength 0.5, 2 and 4; county lines as a layer; polygons as areas; `never_cross` with `islands="link"`; `border="length"`; missing values left out. Where regions differ, what was handed to the core is compared, and differences above 1e-9 are faults. (`tools/against_r.py`; the generated maps also in `tools/check.sh`.)
+1. **Against R, same seed:** the same regions from both packages on the tracts of Philadelphia and on a generated map, for: the defaults; `simplicity=0`; `compactness` with and without it; a range of k with `weight` and `min_size`; a county column at strength 0.5, 2 and 4; county lines as a layer; polygons as areas; `never_cross` with `islands="link"`; `border="length"`; missing values left out. Where regions differ, what was handed to the core is compared, and differences above 1e-9 are faults. (`tools/against_r.py`; the generated maps also in `tools/check.sh`.)
 2. **Repeatable:** the same seed ten times, with the machine loaded, and with two threads at once.
 3. **Every answer listed** on small maps (existing test) through both `geoseam()` and `regions()`.
 4. **The contract above:** a test for each line, with a range index, text index, shuffled index, repeated index, another geometry name, no CRS, longitude and latitude.

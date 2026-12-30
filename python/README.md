@@ -21,7 +21,7 @@ tracts["region"] = fit.labels    # a categorical Series on the index of tracts
 fit.regions                      # GeoDataFrame with one row per region
 fit.summary                      # DataFrame with one row for the fit
 fit.seams                        # DataFrame with one row per seam
-fit.compare_options()            # what each option costs
+fit.compare_options()            # what each option gives up
 fit.plot()
 
 settled = fit.stability()        # how settled each border and each place is; draws the regions 50 times more
@@ -32,7 +32,8 @@ settled.plot()                   # or settled.plot("borders")
 
 ## What the options do
 
-- **`compactness`** is the price of borders. At the default of 0.4, another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps.
+- **`simplicity`** keeps borders from winding. It works on *border complexity*, the share of all pairs of neighbouring places that a border between regions separates. At the default of 0.4, one more percent of it has to explain at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler borders. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps.
+- **`compactness`** keeps regions from sprawling: being long, or wrapping around others. It is 0 unless you ask for it, because it can give up a lot of similarity. Start at 0.5.
 - **`min_size`** and **`max_size`** count places, or the units of `weight`, such as people. There is no smallest size by default, so a place unlike its neighbours can become a region of its own. A warning names such regions; `min_size` prevents them, and `min_size=0` allows them without the warning.
 - **`seams`** draw borders towards lines people already work with: a column such as the county, or the regions of an earlier year. With `never_cross=True` no region lies on both sides. The [main README](https://github.com/dshkol/geoseam/blob/main/README.md#borders-along-existing-lines) says how strong to make them, and what to know about rivers and roads.
 - **`corners=True`** counts places that touch only at a corner as neighbours too.
@@ -76,8 +77,8 @@ The index of `tracts` must not have repeats, because the regions go back by it.
 
 ```python
 labels = geoseam.regions(X, nb, k=12)     # NumPy array, regions from 0
-geoseam.cost(X, labels)                   # variation left inside regions, % of all there is
-geoseam.cost(X_again, labels)             # the same regions, judged on a second measurement of the same places
+geoseam.variance_explained(X, labels)        # % of the variation the regions explain
+geoseam.variance_explained(X_again, labels)  # the same regions, judged on a second measurement of the same places
 geoseam.check(nb, labels, k=12)           # what is wrong with a set of regions; empty if nothing
 ```
 

@@ -7,7 +7,7 @@ fit = geoseam.geoseam(tracts, ["income", "rent"], k=8, seams=seam("county", stre
 tracts["region"] = fit.labels
 """
 
-from ._arrays import check, cost
+from ._arrays import check, variance_explained
 from ._checks import GeoseamError, GeoseamWarning, NoDivision
 from ._fit import Fit, geoseam, regions
 from ._seams import Seam, seam
@@ -23,8 +23,8 @@ __all__ = [
     "Stability",
     "__version__",
     "check",
-    "cost",
     "geoseam",
     "regions",
     "seam",
+    "variance_explained",
 ]

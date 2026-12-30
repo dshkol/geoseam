@@ -19,7 +19,7 @@ lines <- list("on the borders" = shared, "off by up to 50 m" = moved(20, 40), "o
 in_degrees <- lapply(lines, st_transform, crs = 4326)
 for (degrees in c(FALSE, TRUE)) for (n in names(lines)) {
   line <- (if (degrees) in_degrees else lines)[[n]]
-  fit <- geoseam(p, one, k = 20, nb = nb, islands = "link", compactness = 0.1, seams = seam(line), effort = 0.001, seed = 1)
+  fit <- geoseam(p, one, k = 20, nb = nb, islands = "link", simplicity = 0.1, seams = seam(line), effort = 0.001, seed = 1)
   pairs <- fit$problem$pairs
   on <- fit$problem$marks[, 1]
   true <- county[pairs$from] != county[pairs$to]

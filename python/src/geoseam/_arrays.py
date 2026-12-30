@@ -108,7 +108,7 @@ def place_weights(values: Any, index: pd.Index) -> NDArray[np.float64]:
 
 
 def matrix(X: Any) -> NDArray[np.float64]:
-    """One row per place and one column per variable, for regions() and cost()."""
+    """One row per place and one column per variable, for regions() and variance_explained()."""
     if isinstance(X, pd.DataFrame):
         return variables(X, X.columns)[1]
     if isinstance(X, np.ma.MaskedArray):
@@ -129,6 +129,11 @@ def _mean(v: NDArray[np.float64]) -> float:
     v = v.astype(np.longdouble)
     mean = np.cumsum(v)[-1] / len(v)
     return float(mean + np.cumsum(v - mean)[-1] / len(v))
+
+
+def total(v: NDArray[np.float64]) -> float:
+    """The sum of all values, added up as sum() in R does, for the same reason."""
+    return float(np.cumsum(v.ravel(order="F").astype(np.longdouble))[-1])
 
 
 def scaled(x: NDArray[np.float64], standardize: bool) -> NDArray[np.float64]:
@@ -174,8 +179,10 @@ def _codes(labels: Any, n: int) -> tuple[NDArray[np.int64], int]:
     return codes, len(found)
 
 
-def cost(X: Any, labels: Any, standardize: bool = True) -> float:
-    """Variation left inside regions, in percent of all the variation in `X`. Lower is better.
+def variance_explained(X: Any, labels: Any, standardize: bool = True) -> float:
+    """How much of the variation in `X` a set of regions explains, in percent.
+
+    It is 0 for a single region and 100 if all places within each region are the same.
 
     Parameters
     ----------
@@ -191,7 +198,7 @@ def cost(X: Any, labels: Any, standardize: bool = True) -> float:
     if not np.isfinite(X).all():
         raise GeoseamError("X has missing or infinite values; fill them or leave those places out.")
     codes, k = _codes(labels, len(X))
-    return float(np.nansum(variation(scaled(X, flag(standardize, "standardize")), codes, k)))
+    return float(100 - variation(scaled(X, flag(standardize, "standardize")), codes, k).sum())
 
 
 def check(

@@ -4,7 +4,7 @@
     python tools/against_r.py tracts.gpkg --variables a1,a2 --group county --weight people
 
 Needs both packages installed. R_LIBS says where R finds its own. For each set of options it compares the regions, and
-everything handed to the core: values, pairs, prices and weights, which may differ by 1e-9 at most. The exception is
+everything handed to the core: values, pairs, what each border counts, and weights, which may differ by 1e-9 at most. The exception is
 border='length' in degrees, measured on the ellipsoid here and on the sphere in R."""
 
 import argparse
@@ -21,7 +21,6 @@ import shapely
 
 import geoseam
 from geoseam import seam
-from geoseam._arrays import scaled
 
 
 def generated(crs: int) -> gpd.GeoDataFrame:
@@ -73,7 +72,7 @@ def cases(areas: gpd.GeoDataFrame, lines: gpd.GeoDataFrame, few: float) -> dict[
     """The same as in against_r.R."""
     return {
         "defaults": {},
-        "compactness 0": dict(compactness=0),
+        "simplicity 0": dict(simplicity=0),
         "range of k, weight, min_size": dict(k=(4, 10), weight="weight", min_size=few),
         "column, strength 0.5": dict(seams=seam("group", 0.5)),
         "column, strength 2": dict(seams=seam("group", 2)),
@@ -84,20 +83,23 @@ def cases(areas: gpd.GeoDataFrame, lines: gpd.GeoDataFrame, few: float) -> dict[
         "lines, never crossed": dict(seams=seam(lines, never_cross=True)),
         "areas, never crossed": dict(seams=seam(areas, never_cross=True)),
         "border length": dict(border="length"),
-        "all at once": dict(border="length", min_size=5, seams=[seam("group", 0.5), seam(lines, 3)], compactness=0.8),
+        "all at once": dict(border="length", min_size=5, seams=[seam("group", 0.5), seam(lines, 3)], simplicity=0.8),
         "not standardized": dict(standardize=False),
         "corners": dict(corners=True),
         "k 20": dict(k=20),
+        "compactness 1": dict(compactness=1),
+        "compactness 3, simplicity 0": dict(compactness=3, simplicity=0),
     }
 
 
 def handed_over(fit: geoseam.Fit, settled: geoseam.Stability) -> dict[str, np.ndarray]:
     p = fit._problem
+    values, whole_of = p.core_values()
     free = ~p.marks[:, p.never_cross].any(axis=1)
     return {
         "pairs": p.pairs[free].ravel() + 1.0,
-        "values": scaled(p.x, p.standardize).ravel(),
-        "prices": p.prices()[free],
+        "values": values.ravel(),
+        "prices": p.prices()[free] / whole_of,
         "weight": np.empty(0) if p.weight is None else p.weight,
         "labels": fit.labels.cat.codes.to_numpy() + 1.0,
         "stability": np.concatenate([settled._held.ravel(), settled._split]).astype(float),

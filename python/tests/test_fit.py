@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import shapely
-from maps import connected, irregular, lists, numbers, quick, sharing, squares
+from maps import connected, irregular, left_inside, lists, numbers, quick, sharing, squares
 
 import geoseam
 from geoseam import GeoseamError, GeoseamWarning, NoDivision, seam
@@ -224,6 +224,7 @@ def test_arguments_that_make_no_sense_are_refused():
     assert quick(data, "a", np.int64(2)).labels.nunique() == 2
     for name, bad in {
         "min_size": [-1, "a", np.nan, True],
+        "simplicity": [-0.1, None, np.inf],
         "compactness": [-0.1, None, np.inf],
         "effort": [0, None],
         "seconds": [0, "1"],
@@ -250,9 +251,9 @@ def test_arguments_that_make_no_sense_are_refused():
 def test_summary_stacks_and_seams_count_pairs():
     data = squares(4, 6)
     seams = [seam((data["col"] > 3).rename("side"), 2), seam(data["row"].to_numpy() > 2)]
-    fit = quick(data, ["a", "b"], (2, 4), compactness=0.5, seams=seams)
+    fit = quick(data, ["a", "b"], (2, 4), simplicity=0.5, seams=seams)
     one = fit.summary
-    assert one.columns.to_list() == ["k", "variance_explained", "borders_cut", "along_seams"] and len(one) == 1
+    assert one.columns.to_list() == ["k", "variance_explained", "border_complexity", "sprawl", "along_seams"] and len(one) == 1
     stacked = pd.concat({"with": one, "without": quick(data, "a", 3).summary})
     assert stacked["k"].to_list() == [one["k"][0], 3] and np.isnan(stacked["along_seams"].iloc[1])
     a, b = sharing(data).T
@@ -269,13 +270,14 @@ def test_summary_stacks_and_seams_count_pairs():
 
 def test_printing_says_what_the_r_package_says():
     data = squares(4, 5)
-    fit = quick(data, ["a", "b"], 3, compactness=0.2, seams=seam((data["row"] > 2).rename("north"), 2), min_size=2)
+    fit = quick(data, ["a", "b"], 3, simplicity=0.2, seams=seam((data["row"] > 2).rename("north"), 2), min_size=2)
     places, s = fit.regions["places"], fit.summary.iloc[0]
     assert repr(fit).splitlines() == [
         "<geoseam> 3 regions from 20 places",
         "Variables: a, b",
         f"Variance explained: {s['variance_explained']:.1f}%",
-        f"Borders cut: {s['borders_cut']:.1f}%, {s['along_seams']:.1f}% of them along seams",
+        f"Border complexity: {s['border_complexity']:.1f}%, with {s['along_seams']:.1f}% of the borders along seams",
+        f"Sprawl: {s['sprawl']:.1f}%",
         f"Seam north: strength 2, on 5 of 31 pairs of neighbours, {100 * fit.seams['used'][0] / 5:.1f}% of them used",
         f"Region sizes: {places.min()} to {places.max()}",
         "Search: effort 0.05, seed 1",
@@ -285,17 +287,17 @@ def test_printing_says_what_the_r_package_says():
 def test_compare_options_leaves_out_each_option_in_turn():
     data = squares(5, 6)
     seams = [seam((data["col"] > 3).rename("side")), seam((data["row"] > 3).rename("north"), never_cross=True)]
-    options = dict(compactness=0.5, min_size=4, max_size=12, seams=seams)
+    options = dict(simplicity=0.5, min_size=4, max_size=12, seams=seams)
     fit = quick(data, ["a", "b"], 4, **options)
     out = fit.compare_options()
-    assert out.columns.to_list() == ["without", "k", "variance_explained", "gain", "borders_cut", "moved"]
-    assert out["without"].to_list() == ["nothing", "compactness", "seam side", "seam north", "min_size", "max_size"]
+    assert out.columns.to_list() == ["without", "k", "variance_explained", "gain", "border_complexity", "sprawl", "moved"]
+    assert out["without"].to_list() == ["nothing", "simplicity", "seam side", "seam north", "min_size", "max_size"]
     assert out["variance_explained"][0] == fit.summary["variance_explained"][0]
     assert out["gain"][0] == out["moved"][0] == 0 and out["moved"].between(0, 100).all()
     same = quick(data, ["a", "b"], 4, **(options | {"max_size": None}))
     assert out["variance_explained"][5] == same.summary["variance_explained"][0]
-    assert quick(data, "a", 3).compare_options()["without"].to_list() == ["nothing", "compactness"]
-    assert len(quick(data, "a", 3, compactness=0).compare_options()) == 1
+    assert quick(data, "a", 3).compare_options()["without"].to_list() == ["nothing", "simplicity"]
+    assert len(quick(data, "a", 3, simplicity=0).compare_options()) == 1
 
 
 def test_moved_places_are_counted_after_matching_regions():
@@ -321,14 +323,14 @@ def test_plot_draws_every_place():
     matplotlib.pyplot.close("all")
 
 
-def test_all_borders_together_cost_40_points_by_default():
+def test_all_borders_together_count_40_points_by_default():
     data = irregular()
     for border in ("count", "length"):
         fit = quick(data, ["income", "rent"], 6, border=border)
-        assert fit.labels.equals(quick(data, ["income", "rent"], 6, border=border, compactness=0.4).labels)
+        assert fit.labels.equals(quick(data, ["income", "rent"], 6, border=border, simplicity=0.4).labels)
         assert fit._problem.prices().sum() == pytest.approx(40)
-        free = quick(data, ["income", "rent"], 6, border=border, compactness=0)
-        assert fit.summary["borders_cut"][0] < free.summary["borders_cut"][0]
+        free = quick(data, ["income", "rent"], 6, border=border, simplicity=0)
+        assert fit.summary["border_complexity"][0] < free.summary["border_complexity"][0]
 
 
 def test_regions_within_groups_by_the_recipe_in_the_readme():
@@ -350,7 +352,7 @@ def test_regions_on_arrays_gives_the_same_as_geoseam():
     west = (data["county"] == "west").to_numpy()
     for options in (
         {},
-        dict(compactness=0),
+        dict(simplicity=0),
         dict(weight=data["people"].to_numpy(), min_size=20_000),
         dict(seams=seam(west, 2)),
     ):
@@ -374,11 +376,55 @@ def test_regions_on_arrays_gives_the_same_as_geoseam():
             geoseam.regions(**(dict(X=np.nan_to_num(x), nb=pairs, k=3) | bad))
 
 
-def test_cost_and_check():
+def test_compactness_draws_regions_together_and_sprawl_is_what_the_documentation_says():
+    data = irregular(80, crs=32618)
+    at = shapely.get_coordinates(data.centroid)
+    fits = [quick(data, ["income", "rent"], 5, compactness=c, effort=0.2) for c in (0, 2, 50)]
+    for fit in fits:
+        sprawl = fit.summary["sprawl"][0]
+        assert sprawl == pytest.approx(left_inside(at, numbers(fit), standardize=False))
+    sprawls = [fit.summary["sprawl"][0] for fit in fits]
+    assert sprawls[0] > sprawls[1] > sprawls[2]
+    assert fits[0].summary["variance_explained"][0] > fits[2].summary["variance_explained"][0]
+    assert quick(data, "income", 1).summary["sprawl"][0] == pytest.approx(100)
+    # units do not matter, and a map in degrees gives nearly the same as one that keeps distances
+    moved = data.set_geometry(data.scale(8, 8, origin=(0, 0)))
+    assert quick(moved, ["income", "rent"], 5, compactness=2, effort=0.2).labels.equals(fits[1].labels)
+    degrees = quick(data.to_crs(4326), ["income", "rent"], 5, compactness=2, effort=0.2)
+    flat = quick(
+        data.to_crs("+proj=laea +lat_0=40 +lon_0=-74.8 +ellps=WGS84"), ["income", "rent"], 5, compactness=2, effort=0.2
+    )
+    assert degrees.summary["sprawl"][0] == pytest.approx(flat.summary["sprawl"][0], rel=0.02)
+    # variables that do not vary leave only the shape to go by
+    data["same"] = 1.0
+    alone = quick(data, "same", 5, compactness=1, simplicity=0, effort=0.2)
+    assert np.isnan(alone.summary["variance_explained"][0]) and alone.summary["sprawl"][0] <= sprawls[2] + 1e-9
+    assert quick(data, "income", 3, compactness=1).compare_options()["without"].to_list() == [
+        "nothing",
+        "simplicity",
+        "compactness",
+    ]
+
+
+def test_compactness_needs_to_know_where_places_are():
+    data = squares(3, 3)
+    ring = np.array([(i, (i + 1) % 9) for i in range(9)])
+    plain = pd.DataFrame(data.drop(columns="geometry"))
+    assert np.isnan(quick(plain, "a", 2, nb=ring).summary["sprawl"][0])
+    with pytest.raises(GeoseamError, match="where the places are: give their geometry"):
+        quick(plain, "a", 2, nb=ring, compactness=1)
+    with pytest.raises(GeoseamError, match="xy must have two columns"):
+        geoseam.regions(np.arange(9), ring, 2, compactness=1, xy=np.ones((8, 2)))
+    data.loc[4, "geometry"] = shapely.Polygon()
+    with pytest.raises(GeoseamError, match="an empty geometry"):
+        quick(data, "a", 2, nb=ring, compactness=1)
+
+
+def test_variance_explained_and_check():
     x, path = np.array([0.0, 0, 1, 1]), [[1], [0, 2], [1, 3], [2]]
-    assert geoseam.cost(x, [0, 0, 1, 1]) == 0
-    assert geoseam.cost(x, ["a", "a", "a", "a"]) == pytest.approx(100)
-    assert geoseam.cost(np.ones(4), [0, 0, 1, 1]) == 0
+    assert geoseam.variance_explained(x, [0, 0, 1, 1]) == 100
+    assert geoseam.variance_explained(x, ["a", "a", "a", "a"]) == pytest.approx(0)
+    assert np.isnan(geoseam.variance_explained(np.ones(4), [0, 0, 1, 1]))
     assert geoseam.check(path, [0, 0, 1, 1], 2) == []
     assert geoseam.check(path, [0, 1, 0, 1], 2) == ["a region is in more than one piece"]
     two = ["2 regions where 3 were asked for", "a region is under min_size: 1 against 2"]
@@ -386,8 +432,8 @@ def test_cost_and_check():
     heavy = ["a region is over max_size: 15 against 14"]
     assert geoseam.check(path, [0, 0, 0, 1], (1, 2), weight=[5, 5, 5, 1], max_size=14) == heavy
     for go in (
-        lambda: geoseam.cost(x, [0, 1]),
-        lambda: geoseam.cost([0, np.nan], [0, 1]),
+        lambda: geoseam.variance_explained(x, [0, 1]),
+        lambda: geoseam.variance_explained([0, np.nan], [0, 1]),
         lambda: geoseam.check(path, [0, 0, None, 1]),
     ):
         with pytest.raises(GeoseamError):

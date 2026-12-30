@@ -21,7 +21,7 @@
   [`plot(`*`<geoseam>`*`)`](https://dshkol.github.io/geoseam/reference/geoseam-methods.md)
   : Get results out of a fit
 - [`compare_options()`](https://dshkol.github.io/geoseam/reference/compare_options.md)
-  : What each option costs
+  : What each option gives up
 - [`stability()`](https://dshkol.github.io/geoseam/reference/stability.md)
   [`augment(`*`<geoseam_stability>`*`)`](https://dshkol.github.io/geoseam/reference/stability.md)
   [`st_as_sf(`*`<geoseam_stability>`*`)`](https://dshkol.github.io/geoseam/reference/stability.md)

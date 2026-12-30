@@ -22,14 +22,15 @@ first tested on real maps.
   returns the regions as a factor, for
   [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html), for
   `:=` in a data.table or for `$<-`, also within groups.
-- Borders have a price by default, `compactness = 0.4`: a starting point
-  for readable maps, not a derived or best value. `compactness = 0`
-  looks only at how alike places are.
+- `simplicity` keeps borders simple. The default of 0.4 is a starting
+  point for readable maps, not a derived or best value; 0 looks only at
+  how alike places are. `compactness` keeps regions compact, and is 0
+  unless you ask for it.
 - [`seam()`](https://dshkol.github.io/geoseam/reference/seam.md) draws
   borders towards existing lines: columns such as a county, polygons,
   and lines such as rivers. `never_cross = TRUE` forbids crossing them.
 - [`compare_options()`](https://dshkol.github.io/geoseam/reference/compare_options.md)
-  shows what each option costs.
+  shows how much variance explained each option gives up.
 - [`stability()`](https://dshkol.github.io/geoseam/reference/stability.md)
   shows how settled each border and each place is, by drawing the
   regions again many times with noise added to the data.

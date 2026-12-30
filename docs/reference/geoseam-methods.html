@@ -143,9 +143,12 @@ Together with the variance explained these add up to 100.</p></li>
 <li><p>the outline of the region.</p></li>
 </ul><p><code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code>: a tibble with one row and columns</p><ul><li><p><code>k</code>, the number of regions.</p></li>
 <li><p><code>variance_explained</code>, in percent.</p></li>
-<li><p><code>borders_cut</code>, the percent of all borders between neighbours that separate
-regions, by count or by length as chosen in <code>border</code>.</p></li>
-<li><p><code>along_seams</code>, the percent of those that lie on a seam.</p></li>
+<li><p><code>border_complexity</code>, the percent of all pairs of neighbours that a border
+between regions separates, by count or by length as chosen in <code>border</code>.</p></li>
+<li><p><code>sprawl</code>, how far places lie from the middle of their region, in percent of
+what it is with the whole map as one region. <code>NA</code> without a geometry.</p></li>
+<li><p><code>along_seams</code>, the percent of the borders between regions that lie on a
+seam.</p></li>
 <li><p><code>seam_pairs</code>, a list column with a tibble that has a row for each <code>seam</code>: how
 many <code>pairs</code> of neighbours it separates, and how many of those are <code>used</code>
 as borders between regions. <code>tidyr::unnest(glance(fit), seam_pairs)</code> gives
@@ -171,7 +174,8 @@ them as columns.</p></li>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;geoseam&gt; 4 regions from 100 places</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Variables: BIR74, SID74</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Variance explained: 55.9%</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Borders cut: 10.0%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Border complexity: 10.0%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Sprawl: 98.9%</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Search: effort 0.1, seed 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 4 × 6</span></span>
@@ -208,10 +212,10 @@ them as columns.</p></li>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span> 3             1     1       0    <span style="text-decoration: underline;">21</span>588  44    POLYGON ((-81.04904 35.13201, -…</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span> 4             2     2       2.86 <span style="text-decoration: underline;">14</span>128. 34.5  POLYGON ((-78.84566 34.50745, -…</span>
 <span class="r-in"><span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 5</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       k variance_explained borders_cut along_seams seam_pairs      </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>          </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>     4               55.9        9.96          <span style="color: #BB0000;">NA</span> <span style="color: #949494;">&lt;tibble [0 × 3]&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 6</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       k variance_explained border_complexity sprawl along_seams seam_pairs      </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>     4               55.9              9.96   98.9          <span style="color: #BB0000;">NA</span> <span style="color: #949494;">&lt;tibble [0 × 3]&gt;</span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

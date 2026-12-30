@@ -63,7 +63,8 @@ fit
 #> <geoseam> 8 regions from 984 places
 #> Variables: log_income, degree, renters
 #> Variance explained: 63.3%
-#> Borders cut: 17.9%
+#> Border complexity: 17.9%
+#> Sprawl: 68.1%
 #> Region sizes: 30 to 265
 #> Left out for missing values: 14 places
 #> Search: effort 1, seed 1
@@ -116,16 +117,19 @@ tidy(fit)
 #> 8 8            83    83      2.28        10.1   12.5    56.5
 #> # ℹ 1 more variable: geometry <GEOMETRY [m]>
 glance(fit)
-#> # A tibble: 1 × 5
-#>       k variance_explained borders_cut along_seams seam_pairs      
-#>   <int>              <dbl>       <dbl>       <dbl> <list>          
-#> 1     8               63.3        17.9          NA <tibble [0 × 3]>
+#> # A tibble: 1 × 6
+#>       k variance_explained border_complexity sprawl along_seams seam_pairs      
+#>   <int>              <dbl>             <dbl>  <dbl>       <dbl> <list>          
+#> 1     8               63.3              17.9   68.1          NA <tibble [0 × 3]>
 ```
 
 `variance_explained` says how much of the variation between tracts is
-between regions and not inside them. `borders_cut` is the percentage of
-neighbouring pairs that end up in different regions, and falls as shapes
-get simpler.
+between regions and not inside them. `border_complexity` is the
+percentage of all pairs of neighbours that a border separates, and is
+lower when borders are simple. `sprawl` is lower when regions are
+compact.
+[`vignette("shape-and-size")`](https://dshkol.github.io/geoseam/articles/shape-and-size.md)
+is about both.
 
 For an sf object
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) has the

@@ -12,7 +12,8 @@ geoseam_vec(
   weight = NULL,
   min_size = NULL,
   max_size = NULL,
-  compactness = 0.4,
+  simplicity = 0.4,
+  compactness = 0,
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
@@ -42,15 +43,19 @@ matrix or one numeric vector. Geometry columns are left out.}
 a message names regions of a single place or below a tenth of the average;
 \code{min_size = 0} allows them without it.}
 
-\item{compactness}{The price of borders, in points of variance explained
-for each percent of all borders that is cut. 0 or more; 0 looks only at how
-alike places are. The default of 0.4 is a starting point. See Details.}
+\item{simplicity}{How strongly to keep borders simple: 0 or more. One more
+percent of border complexity has to explain at least this many more points
+of the variation. The default of 0.4 is a starting point. See Details.}
 
-\item{border}{\code{"count"} prices every pair of neighbours alike, \code{"length"} in
-proportion to the border they share.}
+\item{compactness}{How strongly to keep regions compact: 0, the default, or
+more. One more percent of sprawl has to explain at least this many more
+points of the variation. Needs the geometry of the places. See Details.}
+
+\item{border}{What border complexity counts: \code{"count"} every pair of
+neighbours alike, \code{"length"} in proportion to the border they share.}
 
 \item{seams}{Where borders should preferably run: a \code{\link[=seam]{seam()}} or a list of
-them. Does not work with \code{compactness = 0}, unless the seam is never crossed.}
+them. Does not work with \code{simplicity = 0}, unless the seam is never crossed.}
 
 \item{nb}{The neighbours of each place, if not those worked out from the
 polygons.}

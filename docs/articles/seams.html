@@ -103,14 +103,14 @@ such lines.</p>
 <p>A seam can be a column of the data. The border between two tracts is
 on the seam when they are in different counties.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">free</span> <span class="op">&lt;-</span> <span class="fu">regions</span><span class="op">(</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">plain</span> <span class="op">&lt;-</span> <span class="fu">regions</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">along</span> <span class="op">&lt;-</span> <span class="fu">regions</span><span class="op">(</span>seams <span class="op">=</span> <span class="fu"><a href="../reference/seam.html">seam</a></span><span class="op">(</span><span class="va">county</span>, strength <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">strict</span> <span class="op">&lt;-</span> <span class="fu">regions</span><span class="op">(</span>seams <span class="op">=</span> <span class="fu"><a href="../reference/seam.html">seam</a></span><span class="op">(</span><span class="va">county</span>, never_cross <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Joined separate pieces of the map to the nearest place on the same side of</span></span>
 <span><span class="co">#&gt;   the seams that are never crossed, by row: 707 to 967 and 808 to 810.</span></span></code></pre></div>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">outlines</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">free</span><span class="op">)</span>, map <span class="op">=</span> <span class="st">"1. No seam"</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">plain</span><span class="op">)</span>, map <span class="op">=</span> <span class="st">"1. No seam"</span><span class="op">)</span>,</span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">along</span><span class="op">)</span>, map <span class="op">=</span> <span class="st">"2. Preferred, strength 2"</span><span class="op">)</span>,</span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">strict</span><span class="op">)</span>, map <span class="op">=</span> <span class="st">"3. Never crossed"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
@@ -127,23 +127,23 @@ percentage of region borders that lie on a seam, and
 <code>seam_pairs</code> counts the neighbouring pairs each seam
 separates and how many of those are borders:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">free</span><span class="op">)</span>, <span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">along</span><span class="op">)</span>, <span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">strict</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">plain</span><span class="op">)</span>, <span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">along</span><span class="op">)</span>, <span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">strict</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>map <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"no seam"</span>, <span class="st">"preferred"</span>, <span class="st">"never crossed"</span><span class="op">)</span>, .before <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">map</span>, <span class="va">variance_explained</span>, <span class="va">borders_cut</span>, <span class="va">along_seams</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">map</span>, <span class="va">variance_explained</span>, <span class="va">border_complexity</span>, <span class="va">along_seams</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 4</span></span></span>
-<span><span class="co">#&gt;   map           variance_explained borders_cut along_seams</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> no seam                     63.2        17.7        <span style="color: #BB0000;">NA</span>  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> preferred                   63.0        18.2        21.3</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> never crossed               49.0        13.2        49.4</span></span>
+<span><span class="co">#&gt;   map           variance_explained border_complexity along_seams</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> no seam                     63.2              17.7        <span style="color: #BB0000;">NA</span>  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> preferred                   63.0              18.2        21.3</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> never crossed               49.0              13.2        49.4</span></span>
 <span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">along</span><span class="op">)</span><span class="op">$</span><span class="va">seam_pairs</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 3</span></span></span>
 <span><span class="co">#&gt;   seam   pairs  used</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> county   174   103</span></span></code></pre></div>
-<p>A preference costs little here, because many borders can move to a
-county line without explaining much less. The ban costs a great deal:
+<p>A preference gives up little here, because many borders can move to a
+county line without explaining much less. The ban gives up a great deal:
 with eight regions for five counties, there are only three left to
 divide counties with. Ask for more regions when a seam may not be
 crossed.</p>
@@ -151,23 +151,28 @@ crossed.</p>
 <div class="section level2">
 <h2 id="how-strong">How strong?<a class="anchor" aria-label="anchor" href="#how-strong"></a>
 </h2>
-<p><code>strength</code> works on the price that
-<code>compactness</code> sets, so it does nothing when that is 0.</p>
+<p>geoseam keeps borders simple, and <code>strength</code> makes an
+exception for the seam:</p>
 <ul>
 <li>
-<strong>Up to 1</strong> borders on the seam get cheaper. At 1, the
-default, they are free.</li>
+<strong>At 0</strong> the seam makes no difference.</li>
 <li>
-<strong>Around 2</strong> the seam is clearly preferred, because a
-border on it is rewarded.</li>
+<strong>At 1</strong>, the default, borders along the seam add
+nothing to border complexity, so they can go there without making the
+map less simple.</li>
 <li>
-<strong>From about 4</strong> the reward can shape regions by
-itself. Look for thin strips along the seam whose places have little in
-common.</li>
+<strong>Around 2</strong> the seam is clearly preferred, because
+borders along it count in favour of the map.</li>
+<li>
+<strong>From about 4</strong> the seam can shape regions by itself.
+Look for thin strips along it whose places have little in common.</li>
 <li>
 <strong><code>never_cross = TRUE</code></strong> rules out any
-region with places on both sides, whatever the price.</li>
+region with places on both sides.</li>
 </ul>
+<p>How much border complexity counts at all is set by
+<code>simplicity</code>, so <code>strength</code> does nothing when that
+is 0.</p>
 <p>These steps are a rule of thumb. Several seams can be given in a
 <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code>; where they meet, the strongest counts.</p>
 </div>
@@ -182,7 +187,7 @@ to move them.</p>
 renting as the old ones, and make new ones from home values and age.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">update</span> <span class="op">&lt;-</span> <span class="va">tracts</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>before <span class="op">=</span> <span class="fu"><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment</a></span><span class="op">(</span><span class="va">free</span><span class="op">)</span><span class="op">$</span><span class="va">.region</span>, log_home <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">home_value</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>before <span class="op">=</span> <span class="fu"><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment</a></span><span class="op">(</span><span class="va">plain</span><span class="op">)</span><span class="op">$</span><span class="va">.region</span>, log_home <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">home_value</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">log_home</span><span class="op">)</span>, <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">age</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">redraw</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">...</span><span class="op">)</span> <span class="op">{</span></span>

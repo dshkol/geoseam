@@ -61,7 +61,7 @@ summary(fit)
 
 * `fit$region` has the region of each row, and `st_as_sf(fit)` is the whole map with a column `.region`.
 * `augment(fit)`, `tidy(fit)` and `glance(fit)` work as in broom: a row for each place, for each region, and for the whole fit.
-* `compare_options(fit)` shows what each option costs.
+* `compare_options(fit)` shows how much variance explained each option gives up.
 * `stability(fit)` draws the regions again with noise in the data, and shows which borders come back.
 
 ## Learn more

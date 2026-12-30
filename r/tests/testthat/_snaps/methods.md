@@ -6,7 +6,8 @@
       <geoseam> # regions from # places
       Variables: a, b
       Variance explained: #%
-      Borders cut: #%, #% of them along seams
+      Border complexity: #%, with #% of the borders along seams
+      Sprawl: #%
       Seam row > #: strength #, on # of # pairs of neighbours, #% of them used
       Region sizes: # to #
       Search: effort #, seed #

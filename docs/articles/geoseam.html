@@ -131,7 +131,8 @@ compared.</p>
 <span><span class="co">#&gt; &lt;geoseam&gt; 8 regions from 984 places</span></span>
 <span><span class="co">#&gt; Variables: log_income, degree, renters</span></span>
 <span><span class="co">#&gt; Variance explained: 63.3%</span></span>
-<span><span class="co">#&gt; Borders cut: 17.9%</span></span>
+<span><span class="co">#&gt; Border complexity: 17.9%</span></span>
+<span><span class="co">#&gt; Sprawl: 68.1%</span></span>
 <span><span class="co">#&gt; Region sizes: 30 to 265</span></span>
 <span><span class="co">#&gt; Left out for missing values: 14 places</span></span>
 <span><span class="co">#&gt; Search: effort 1, seed 1</span></span></code></pre></div>
@@ -181,14 +182,16 @@ tables: <code><a href="https://generics.r-lib.org/reference/augment.html" class=
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">8</span> 8            83    83      2.28        10.1   12.5    56.5</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 1 more variable: geometry &lt;GEOMETRY [m]&gt;</span></span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 5</span></span></span>
-<span><span class="co">#&gt;       k variance_explained borders_cut along_seams seam_pairs      </span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>          </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>     8               63.3        17.9          <span style="color: #BB0000;">NA</span> <span style="color: #949494;">&lt;tibble [0 × 3]&gt;</span></span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 6</span></span></span>
+<span><span class="co">#&gt;       k variance_explained border_complexity sprawl along_seams seam_pairs      </span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>          </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>     8               63.3              17.9   68.1          <span style="color: #BB0000;">NA</span> <span style="color: #949494;">&lt;tibble [0 × 3]&gt;</span></span></span></code></pre></div>
 <p><code>variance_explained</code> says how much of the variation
 between tracts is between regions and not inside them.
-<code>borders_cut</code> is the percentage of neighbouring pairs that
-end up in different regions, and falls as shapes get simpler.</p>
+<code>border_complexity</code> is the percentage of all pairs of
+neighbours that a border separates, and is lower when borders are
+simple. <code>sprawl</code> is lower when regions are compact.
+<code><a href="../articles/shape-and-size.html">vignette("shape-and-size")</a></code> is about both.</p>
 <p>For an sf object <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> has the outlines of the regions
 too, so they can be drawn over any other map.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">

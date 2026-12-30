@@ -3,9 +3,9 @@
 `geoseam()` groups the rows of an sf object, such as counties or census
 tracts, into `k` connected regions that are as alike inside as possible
 on the variables you choose. `fit$region` is the region of each row,
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the map,
-and [`summary()`](https://rdrr.io/r/base/summary.html) describes the
-regions.
+[`plot()`](https://r-spatial.github.io/sf/reference/plot.html) draws the
+map, and [`summary()`](https://rdrr.io/r/base/summary.html) describes
+the regions.
 [`augment()`](https://generics.r-lib.org/reference/augment.html),
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) and
 [`glance()`](https://generics.r-lib.org/reference/glance.html) return
@@ -22,7 +22,8 @@ geoseam(
   weight = NULL,
   min_size = NULL,
   max_size = NULL,
-  compactness = 0.4,
+  simplicity = 0.4,
+  compactness = 0,
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
@@ -75,22 +76,28 @@ geoseam(
   names regions of a single place or below a tenth of the average;
   `min_size = 0` allows them without it.
 
+- simplicity:
+
+  How strongly to keep borders simple: 0 or more. One more percent of
+  border complexity has to explain at least this many more points of the
+  variation. The default of 0.4 is a starting point. See Details.
+
 - compactness:
 
-  The price of borders, in points of variance explained for each percent
-  of all borders that is cut. 0 or more; 0 looks only at how alike
-  places are. The default of 0.4 is a starting point. See Details.
+  How strongly to keep regions compact: 0, the default, or more. One
+  more percent of sprawl has to explain at least this many more points
+  of the variation. Needs the geometry of the places. See Details.
 
 - border:
 
-  `"count"` prices every pair of neighbours alike, `"length"` in
-  proportion to the border they share.
+  What border complexity counts: `"count"` every pair of neighbours
+  alike, `"length"` in proportion to the border they share.
 
 - seams:
 
   Where borders should preferably run: a
   [`seam()`](https://dshkol.github.io/geoseam/reference/seam.md) or a
-  list of them. Does not work with `compactness = 0`, unless the seam is
+  list of them. Does not work with `simplicity = 0`, unless the seam is
   never crossed.
 
 - nb:
@@ -160,21 +167,46 @@ and
 
 ## Details
 
-The search looks for the division that explains the most variation, less
-the price of its borders. Variance explained runs from 0, for one
-region, to 100, for every place on its own.
+Regions are judged on three things, each in percent:
 
-**The price of borders.** Asked only for places that are alike, the
-search winds a border around single places to gain a sliver of
-similarity. So each border has a price, set by `compactness`. At the
-default of 0.4, another one percent of all pairs of neighbours is split
-only if that explains at least 0.4 points more of the variation. With 0
-only similarity counts, and higher values give simpler shapes. The
-default is a judgement, not a derived or best value: a starting point
-that gave readable maps in our trials. Try a few values and look at the
-maps;
+- **Variance explained:** how alike the places in a region are. It is 0
+  for a single region and 100 if all places within each region are the
+  same.
+
+- **Border complexity:** the share of all pairs of neighbours that a
+  border between regions separates. A border that winds separates more
+  pairs than a straight one.
+
+- **Sprawl:** how far places lie from the middle of their region. It is
+  the average squared distance, in percent of what it is with the whole
+  map as one region.
+
+The search looks for the division with the highest variance explained,
+minus `simplicity` times border complexity, minus `compactness` times
+sprawl. Complexity goes up and sprawl goes down with the number of
+regions, so compare them only between maps with the same number.
+
+**Simple borders.** Asked only for places that are alike, the search
+winds borders around single places to gain a sliver of similarity.
+`simplicity` sets how strongly it avoids that. At the default of 0.4,
+separating another one percent of all pairs of neighbours has to explain
+at least 0.4 points more of the variation. At 0 border complexity does
+not count, and higher values give simpler borders. The default is a
+judgement, not a derived or best value: a starting point that gave
+readable maps in our trials.
+
+**Compact regions.** A region can have simple borders and still be long,
+or wrap around others. `compactness` draws the places of a region
+together. At 1, another percent of sprawl has to explain at least one
+point more of the variation. It is 0 by default, because it can cost a
+lot of similarity, and because a ring of like suburbs may really be a
+ring. Every place counts the same, whatever its area, and large regions
+count for more than small ones, so it also favours regions of similar
+extent.
+
+Try a few values and look at the maps;
 [`compare_options()`](https://dshkol.github.io/geoseam/reference/compare_options.md)
-shows what the price costs in variance explained.
+shows how much variance explained each option gives up.
 
 **Which division you get.** The search is random, and longer searches
 find slightly better answers. It stops after a fixed amount of work, so
@@ -208,13 +240,11 @@ borders along counties and other existing lines.
 
 ``` r
 library(sf)
-#> Warning: package ‘sf’ was built under R version 4.5.2
-#> Linking to GEOS 3.13.0, GDAL 3.8.5, PROJ 9.5.1; sf_use_s2() is TRUE
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 nc$sids <- 1000 * nc$SID74 / nc$BIR74
 nc$nonwhite <- nc$NWBIR74 / nc$BIR74
 
-fit <- geoseam(nc, c("sids", "nonwhite"), k = 6, compactness = 0.3, effort = 0.1, seed = 1)
+fit <- geoseam(nc, c("sids", "nonwhite"), k = 6, simplicity = 0.3, effort = 0.1, seed = 1)
 #> ! 1 of the 6 regions is very small, against an average of 16.7: 5 (1 place).
 #> ℹ Give a `min_size` to prevent that. `min_size = 5` is a quarter of the
 #>   average; `min_size = 0` allows small regions without this message.
@@ -222,7 +252,8 @@ fit
 #> <geoseam> 6 regions from 100 places
 #> Variables: sids, nonwhite
 #> Variance explained: 69.3%
-#> Borders cut: 15.2%
+#> Border complexity: 15.2%
+#> Sprawl: 23.6%
 #> Search: effort 0.1, seed 1
 plot(fit)
 
@@ -230,7 +261,7 @@ nc$region <- fit$region
 
 # the same in a pipe
 nc |>
-  geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.1, seed = 1) |>
+  geoseam(c(sids, nonwhite), k = 6, simplicity = 0.3, effort = 0.1, seed = 1) |>
   tidy()
 #> ! 1 of the 6 regions is very small, against an average of 16.7: 5 (1 place).
 #> ℹ Give a `min_size` to prevent that. `min_size = 5` is a quarter of the
@@ -255,8 +286,8 @@ nc |>
   geoseam(c(sids, nonwhite), k = c(4, 8), weight = BIR74, min_size = 20000,
     effort = 0.1, seed = 1) |>
   glance()
-#> # A tibble: 1 × 5
-#>       k variance_explained borders_cut along_seams seam_pairs      
-#>   <int>              <dbl>       <dbl>       <dbl> <list>          
-#> 1     8               66.8        32.0          NA <tibble [0 × 3]>
+#> # A tibble: 1 × 6
+#>       k variance_explained border_complexity sprawl along_seams seam_pairs      
+#>   <int>              <dbl>             <dbl>  <dbl>       <dbl> <list>          
+#> 1     8               66.8              32.0   12.5          NA <tibble [0 × 3]>
 ```

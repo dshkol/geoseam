@@ -3,7 +3,7 @@
 Groups the places on a map, such as counties or census tracts, into
 connected regions that are as alike inside as possible. The number of
 regions can be fixed or a range, regions can be held to limits on size
-or population, borders can carry a price that makes regions compact, and
+or population, borders can be kept simple and regions compact, and
 borders can be drawn towards existing lines such as county borders.
 Shows how settled each border is when the data change a little. Works on
 'sf' objects and data frames, in base R, 'tidyverse' pipelines and

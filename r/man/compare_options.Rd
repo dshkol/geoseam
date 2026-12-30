@@ -2,7 +2,7 @@
 % Please edit documentation in R/compare.R
 \name{compare_options}
 \alias{compare_options}
-\title{What each option costs}
+\title{What each option gives up}
 \usage{
 compare_options(fit)
 }
@@ -13,12 +13,12 @@ compare_options(fit)
 A tibble. The first row is the fit itself, and each row after it is
 the fit without one option:
 \itemize{
-\item \code{without}, the option left out: \code{compactness} (with the seams that depend
-on it), a seam, \code{min_size} or \code{max_size}.
+\item \code{without}, the option left out: \code{simplicity} (with the seams that depend
+on it), \code{compactness}, a seam, \code{min_size} or \code{max_size}.
 \item \code{k}, the number of regions.
 \item \code{variance_explained}, in percent, and \code{gain}, the points gained by leaving
 the option out.
-\item \code{borders_cut}, in percent.
+\item \code{border_complexity} and \code{sprawl}, in percent, as in \code{\link[=geoseam]{geoseam()}}.
 \item \code{moved}, the percent of places whose region is another one, after
 matching regions by the places they share.
 }
@@ -27,17 +27,17 @@ A row holds \code{NA} if no regions were found without the option.
 }
 \description{
 Makes the regions again without each of the options used in a fit, one at a
-time, to show what the option costs in variance explained and how much it
-moves the regions. Every row is a new search of the same length and seed.
+time, to show how much variance explained the option gives up and how much
+it moves the regions. Every row is a new search of the same length and seed.
 }
 \details{
 Differences between searches are partly chance. With a low \code{effort} that
-chance can be larger than the cost of an option.
+chance can be larger than what an option gives up.
 }
 \examples{
 library(sf)
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
-fit <- geoseam(nc, c(BIR74, SID74), k = 5, compactness = 0.4, min_size = 10,
+fit <- geoseam(nc, c(BIR74, SID74), k = 5, simplicity = 0.4, min_size = 10,
   effort = 0.1, seed = 1)
 compare_options(fit)
 }

@@ -65,7 +65,7 @@ tidy(fit)
 glance(fit)
 ```
 
-`variance_explained` says how much of the variation between tracts is between regions and not inside them. `borders_cut` is the percentage of neighbouring pairs that end up in different regions, and falls as shapes get simpler.
+`variance_explained` says how much of the variation between tracts is between regions and not inside them. `border_complexity` is the percentage of all pairs of neighbours that a border separates, and is lower when borders are simple. `sprawl` is lower when regions are compact. `vignette("shape-and-size")` is about both.
 
 For an sf object `tidy()` has the outlines of the regions too, so they can be drawn over any other map.
 

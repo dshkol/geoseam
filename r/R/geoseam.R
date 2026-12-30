@@ -7,19 +7,39 @@
 #' `tidy()` and `glance()` return the results as tables.
 #'
 #' @details
-#' The search looks for the division that explains the most variation, less
-#' the price of its borders. Variance explained runs from 0, for one region, to
-#' 100, for every place on its own.
+#' Regions are judged on three things, each in percent:
+#' * **Variance explained:** how alike the places in a region are. It is 0 for a
+#'   single region and 100 if all places within each region are the same.
+#' * **Border complexity:** the share of all pairs of neighbours that a border
+#'   between regions separates. A border that winds separates more pairs than a
+#'   straight one.
+#' * **Sprawl:** how far places lie from the middle of their region. It is the
+#'   average squared distance, in percent of what it is with the whole map as
+#'   one region.
 #'
-#' **The price of borders.** Asked only for places that are alike, the search
-#' winds a border around single places to gain a sliver of similarity. So each
-#' border has a price, set by `compactness`. At the default of 0.4, another
-#' one percent of all pairs of neighbours is split only if that explains at
-#' least 0.4 points more of the variation. With 0 only similarity counts, and
-#' higher values give simpler shapes. The default is a judgement, not a derived
-#' or best value: a starting point that gave readable maps in our trials. Try a
-#' few values and look at the maps; [compare_options()] shows what the price
-#' costs in variance explained.
+#' The search looks for the division with the highest variance explained, minus
+#' `simplicity` times border complexity, minus `compactness` times sprawl.
+#' Complexity goes up and sprawl goes down with the number of regions, so
+#' compare them only between maps with the same number.
+#'
+#' **Simple borders.** Asked only for places that are alike, the search winds
+#' borders around single places to gain a sliver of similarity. `simplicity`
+#' sets how strongly it avoids that. At the default of 0.4, separating another
+#' one percent of all pairs of neighbours has to explain at least 0.4 points
+#' more of the variation. At 0 border complexity does not count, and higher
+#' values give simpler borders. The default is a judgement, not a derived or
+#' best value: a starting point that gave readable maps in our trials.
+#'
+#' **Compact regions.** A region can have simple borders and still be long, or
+#' wrap around others. `compactness` draws the places of a region together. At
+#' 1, another percent of sprawl has to explain at least one point more of the
+#' variation. It is 0 by default, because it can cost a lot of similarity, and
+#' because a ring of like suburbs may really be a ring. Every place counts the
+#' same, whatever its area, and large regions count for more than small ones, so
+#' it also favours regions of similar extent.
+#'
+#' Try a few values and look at the maps; [compare_options()] shows how much
+#' variance explained each option gives up.
 #'
 #' **Which division you get.** The search is random, and longer searches find
 #' slightly better answers. It stops after a fixed amount of work, so the same
@@ -54,13 +74,16 @@
 #' @param min_size,max_size The least and most a region may hold. Without a `min_size`
 #'   a message names regions of a single place or below a tenth of the average;
 #'   `min_size = 0` allows them without it.
-#' @param compactness The price of borders, in points of variance explained
-#'   for each percent of all borders that is cut. 0 or more; 0 looks only at how
-#'   alike places are. The default of 0.4 is a starting point. See Details.
-#' @param border `"count"` prices every pair of neighbours alike, `"length"` in
-#'   proportion to the border they share.
+#' @param simplicity How strongly to keep borders simple: 0 or more. One more
+#'   percent of border complexity has to explain at least this many more points
+#'   of the variation. The default of 0.4 is a starting point. See Details.
+#' @param compactness How strongly to keep regions compact: 0, the default, or
+#'   more. One more percent of sprawl has to explain at least this many more
+#'   points of the variation. Needs the geometry of the places. See Details.
+#' @param border What border complexity counts: `"count"` every pair of
+#'   neighbours alike, `"length"` in proportion to the border they share.
 #' @param seams Where borders should preferably run: a [seam()] or a list of
-#'   them. Does not work with `compactness = 0`, unless the seam is never crossed.
+#'   them. Does not work with `simplicity = 0`, unless the seam is never crossed.
 #' @param nb <[`data-masking`][rlang::args_data_masking]> The neighbours of
 #'   each place, if not those worked out from the polygons: an spdep `nb`
 #'   object, a list of row numbers, or a list column such as sfdep makes.
@@ -94,14 +117,14 @@
 #' nc$sids <- 1000 * nc$SID74 / nc$BIR74
 #' nc$nonwhite <- nc$NWBIR74 / nc$BIR74
 #'
-#' fit <- geoseam(nc, c("sids", "nonwhite"), k = 6, compactness = 0.3, effort = 0.1, seed = 1)
+#' fit <- geoseam(nc, c("sids", "nonwhite"), k = 6, simplicity = 0.3, effort = 0.1, seed = 1)
 #' fit
 #' plot(fit)
 #' nc$region <- fit$region
 #'
 #' # the same in a pipe
 #' nc |>
-#'   geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.1, seed = 1) |>
+#'   geoseam(c(sids, nonwhite), k = 6, simplicity = 0.3, effort = 0.1, seed = 1) |>
 #'   tidy()
 #'
 #' # between 4 and 8 regions with at least 20,000 births each
@@ -109,7 +132,7 @@
 #'   geoseam(c(sids, nonwhite), k = c(4, 8), weight = BIR74, min_size = 20000,
 #'     effort = 0.1, seed = 1) |>
 #'   glance()
-geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0.4,
+geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size = NULL, simplicity = 0.4, compactness = 0,
                     border = c("count", "length"), seams = NULL, nb = NULL, corners = FALSE, islands = c("error", "link"),
                     na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL,
                     cores = getOption("geoseam.cores", 2)) {
@@ -136,7 +159,7 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
   x <- as_values(rlang::set_names(mask[at], names(at)), call)
   problem <- new_problem(
     x = x, geometry = geometry, k = k, weight = named_column(rlang::eval_tidy(enquo(weight), mask), mask, "weight", call), min_size = min_size,
-    max_size = max_size, compactness = compactness, border = rlang::arg_match(border),
+    max_size = max_size, simplicity = simplicity, compactness = compactness, border = rlang::arg_match(border),
     seams = evaluate_seams(seams, mask, geometry, nrow(data), call), nb = named_column(rlang::eval_tidy(enquo(nb), mask), mask, "nb", call),
     corners = corners, islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize,
     effort = effort, seconds = seconds, seed = seed,
@@ -189,7 +212,7 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
 #'   mutate(region = geoseam_vec(pick(BIR74, SID74), geometry, k = 5, effort = 0.1)) |>
 #'   group_by(region) |>
 #'   summarise(births = sum(BIR74))
-geoseam_vec <- function(x, geometry = NULL, k, ..., weight = NULL, min_size = NULL, max_size = NULL, compactness = 0.4,
+geoseam_vec <- function(x, geometry = NULL, k, ..., weight = NULL, min_size = NULL, max_size = NULL, simplicity = 0.4, compactness = 0,
                         border = c("count", "length"), seams = NULL, nb = NULL, corners = FALSE, islands = c("error", "link"),
                         na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL,
                         cores = getOption("geoseam.cores", 2)) {
@@ -210,7 +233,7 @@ geoseam_vec <- function(x, geometry = NULL, k, ..., weight = NULL, min_size = NU
   }
   problem <- new_problem(
     x = x, geometry = geometry, k = k, weight = weight, min_size = min_size, max_size = max_size,
-    compactness = compactness, border = rlang::arg_match(border),
+    simplicity = simplicity, compactness = compactness, border = rlang::arg_match(border),
     seams = evaluate_seams(seams, mask, geometry, nrow(x), call), nb = nb, corners = corners,
     islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize, effort = effort, seconds = seconds, seed = seed,
     cores = cores, call = call

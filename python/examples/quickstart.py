@@ -27,6 +27,6 @@ print(fit.regions.drop(columns="geometry").round(2))
 # The same places, measured a second time.
 again = np.column_stack([income, rent]) + r.normal(size=(900, 2)) * 0.3
 print(
-    f"\nVariation left inside regions: {100 - fit.summary['variance_explained'][0]:.1f}% on the data used, "
-    f"{geoseam.cost(again, fit.labels):.1f}% on a second measurement"
+    f"\nVariance explained: {fit.summary['variance_explained'][0]:.1f}% on the data used, "
+    f"{geoseam.variance_explained(again, fit.labels):.1f}% on a second measurement"
 )

@@ -32,7 +32,7 @@ For whoever changes `r/`, people and agents. Commands and paths start from that 
 
 ## Validation
 - The solver is a method of its own (see `../design/algorithm.md`), so there is no oracle. The evidence is: every answer listed on small maps, costs worked out from the definition, repeatability, and a comparison with an earlier build. The first three run in `../core/tests` and here.
-- "Variance explained", "borders cut" and `tidy()` totals are recomputed in tests from their definitions.
+- "Variance explained", "border complexity", "sprawl" and `tidy()` totals are recomputed in tests from their definitions.
 
 ## Pitfalls
 - Topology is worked out with the CRS taken off, so that the answer does not depend on `sf_use_s2()`. With s2 on, sf refuses many real layers as invalid, and with it off it prints a message each time. Lengths alone go through s2, which is switched on for that call and put back.

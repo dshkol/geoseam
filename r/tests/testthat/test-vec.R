@@ -22,7 +22,7 @@ test_that("geoseam_vec() works within groups", {
     dplyr::group_by(east) |>
     dplyr::mutate(region = geoseam_vec(
       dplyr::pick(sids, nonwhite), geometry, k = 3, weight = BIR74, min_size = 2e4,
-      compactness = 0.3, seams = seam(BIR74 > 5000, strength = 0.5), effort = 0.2, islands = "link"
+      simplicity = 0.3, seams = seam(BIR74 > 5000, strength = 0.5), effort = 0.2, islands = "link"
     ))
   expect_s3_class(out, "grouped_df")
   expect_s3_class(out, "sf")

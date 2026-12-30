@@ -22,7 +22,7 @@ AZP is the version with simulated annealing, started from the regions of REDCAP.
 - That the regions exist in the world. A high score only says that places in a region are alike.
 - That the same holds everywhere. The maps were chosen for variety, not at random, and most are in the Americas.
 
-The rest of this page is the full record: the conditions, written down before the run, and what came out. It gives the results as variation *left inside* regions, which is 100 less the score, so lower is better there. "A price on borders" is the option `compactness`.
+The rest of this page is the full record: the conditions, written down before the run, and what came out. It gives the results as variation *left inside* regions, which is 100 less the score, so lower is better there. "A price on borders", and `compactness` there, is the option that is called `simplicity` since the release. The `compactness` of the release came later and was not part of this test.
 
 ## The conditions, written before the run
 

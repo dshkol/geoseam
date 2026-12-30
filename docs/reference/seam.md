@@ -22,7 +22,7 @@ seam(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier"))
 
 - strength:
 
-  How strongly borders are drawn to the seam: 0 or more.
+  How strongly borders follow the seam: 0 or more. See Details.
 
 - never_cross:
 
@@ -42,14 +42,17 @@ An object to pass to the `seams` argument of
 
 ## Details
 
-With `strength = 0` a border on the seam costs as much as any other,
-with 1 it is free, and above 1 it is rewarded. Around 2 the seam is
-clearly preferred. From about 4 the reward can shape regions by itself:
-look for thin strips along the seam whose places have little in common.
+`strength` sets how strongly borders follow the seam. At 0 the seam
+makes no difference. At 1, the default, borders along it add nothing to
+border complexity, so they can go there without making the map less
+simple. Above 1 they count in favour of the map: around 2 the seam is
+clearly preferred, and from about 4 it can shape regions by itself. Look
+then for thin strips along the seam whose places have little in common.
 These steps are a rule of thumb from one map. If no region may cross the
 seam, use `never_cross` and not a high strength. Where several seams
-meet, the strongest one counts. The cost of an ordinary border is set by
-`compactness` in
+meet, the strongest one counts.
+
+How much border complexity counts at all is set by `simplicity` in
 [`geoseam()`](https://dshkol.github.io/geoseam/reference/geoseam.md), so
 strength means nothing while that is 0.
 
@@ -99,15 +102,15 @@ library(sf)
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 road <- st_sfc(st_linestring(rbind(c(-84, 35.4), c(-76, 35.9))), crs = st_crs(nc))
 
-fit <- geoseam(nc, c(BIR74, SID74), k = 5, compactness = 0.4,
+fit <- geoseam(nc, c(BIR74, SID74), k = 5, simplicity = 0.4,
   seams = seam(road), effort = 0.1, seed = 1)
 #> ! 2 of the 5 regions are very small, against an average of 20: 3 (1 place), 5
 #>   (1 place).
 #> ℹ Give a `min_size` to prevent that. `min_size = 5` is a quarter of the
 #>   average; `min_size = 0` allows small regions without this message.
 glance(fit)
-#> # A tibble: 1 × 5
-#>       k variance_explained borders_cut along_seams seam_pairs      
-#>   <int>              <dbl>       <dbl>       <dbl> <list>          
-#> 1     5               66.6        17.7        17.1 <tibble [1 × 3]>
+#> # A tibble: 1 × 6
+#>       k variance_explained border_complexity sprawl along_seams seam_pairs      
+#>   <int>              <dbl>             <dbl>  <dbl>       <dbl> <list>          
+#> 1     5               66.6              17.7   97.6        17.1 <tibble [1 × 3]>
 ```

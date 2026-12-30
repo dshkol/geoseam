@@ -82,7 +82,7 @@ def connected(labels, pairs):
     return True
 
 
-def left_inside(x, labels):
-    """Variation left inside regions, in percent, for columns of equal spread."""
-    z = (x - x.mean(0)) / x.std(0)
+def left_inside(x, labels, standardize=True):
+    """Variation left inside regions, in percent, with columns of equal spread unless told otherwise."""
+    z = (x - x.mean(0)) / (x.std(0) if standardize else 1)
     return 100 * sum(((z[labels == r] - z[labels == r].mean(0)) ** 2).sum() for r in np.unique(labels)) / (z**2).sum()

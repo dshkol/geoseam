@@ -104,6 +104,8 @@ regions again, and does so many times. <code>noise = 0.25</code> adds
 noise with a quarter of the standard deviation of each variable.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">settled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/stability.html">stability</a></span><span class="op">(</span><span class="va">fit</span>, noise <span class="op">=</span> <span class="fl">0.25</span>, times <span class="op">=</span> <span class="fl">20</span>, seed <span class="op">=</span> <span class="fl">1</span>, progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Drawing the regions again 20 times takes about 40 seconds.</span></span>
+<span><span class="co">#&gt;   A smaller `times` or `effort`, or more `cores`, makes it shorter.</span></span>
 <span><span class="va">settled</span></span>
 <span><span class="co">#&gt; &lt;geoseam stability&gt; 8 regions drawn again 20 times</span></span>
 <span><span class="co">#&gt; Noise: 0.25 of the spread of each variable</span></span>
@@ -181,6 +183,8 @@ error divided by the value.</p>
 <span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="va">survey</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/stability.html">stability</a></span><span class="op">(</span><span class="va">fit</span>, noise <span class="op">=</span> <span class="va">errors</span>, times <span class="op">=</span> <span class="fl">20</span>, seed <span class="op">=</span> <span class="fl">1</span>, progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Drawing the regions again 20 times takes about 40 seconds.</span></span>
+<span><span class="co">#&gt;   A smaller `times` or `effort`, or more `cores`, makes it shorter.</span></span>
 <span></span>
 <span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">settled</span><span class="op">)</span>, <span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">survey</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>noise <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"a quarter of the spread"</span>, <span class="st">"survey errors"</span><span class="op">)</span>, .before <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>

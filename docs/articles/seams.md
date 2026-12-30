@@ -34,7 +34,7 @@ A seam can be a column of the data. The border between two tracts is on
 the seam when they are in different counties.
 
 ``` r
-free <- regions()
+plain <- regions()
 along <- regions(seams = seam(county, strength = 2))
 strict <- regions(seams = seam(county, never_cross = TRUE))
 #> ℹ Joined separate pieces of the map to the nearest place on the same side of
@@ -43,7 +43,7 @@ strict <- regions(seams = seam(county, never_cross = TRUE))
 
 ``` r
 outlines <- bind_rows(
-  mutate(tidy(free), map = "1. No seam"),
+  mutate(tidy(plain), map = "1. No seam"),
   mutate(tidy(along), map = "2. Preferred, strength 2"),
   mutate(tidy(strict), map = "3. Never crossed")
 )
@@ -66,15 +66,15 @@ neighbouring pairs each seam separates and how many of those are
 borders:
 
 ``` r
-bind_rows(glance(free), glance(along), glance(strict)) |>
+bind_rows(glance(plain), glance(along), glance(strict)) |>
   mutate(map = c("no seam", "preferred", "never crossed"), .before = 1) |>
-  select(map, variance_explained, borders_cut, along_seams)
+  select(map, variance_explained, border_complexity, along_seams)
 #> # A tibble: 3 × 4
-#>   map           variance_explained borders_cut along_seams
-#>   <chr>                      <dbl>       <dbl>       <dbl>
-#> 1 no seam                     63.2        17.7        NA  
-#> 2 preferred                   63.0        18.2        21.3
-#> 3 never crossed               49.0        13.2        49.4
+#>   map           variance_explained border_complexity along_seams
+#>   <chr>                      <dbl>             <dbl>       <dbl>
+#> 1 no seam                     63.2              17.7        NA  
+#> 2 preferred                   63.0              18.2        21.3
+#> 3 never crossed               49.0              13.2        49.4
 
 glance(along)$seam_pairs[[1]]
 #> # A tibble: 1 × 3
@@ -83,25 +83,29 @@ glance(along)$seam_pairs[[1]]
 #> 1 county   174   103
 ```
 
-A preference costs little here, because many borders can move to a
-county line without explaining much less. The ban costs a great deal:
+A preference gives up little here, because many borders can move to a
+county line without explaining much less. The ban gives up a great deal:
 with eight regions for five counties, there are only three left to
 divide counties with. Ask for more regions when a seam may not be
 crossed.
 
 ## How strong?
 
-`strength` works on the price that `compactness` sets, so it does
-nothing when that is 0.
+geoseam keeps borders simple, and `strength` makes an exception for the
+seam:
 
-- **Up to 1** borders on the seam get cheaper. At 1, the default, they
-  are free.
-- **Around 2** the seam is clearly preferred, because a border on it is
-  rewarded.
-- **From about 4** the reward can shape regions by itself. Look for thin
-  strips along the seam whose places have little in common.
+- **At 0** the seam makes no difference.
+- **At 1**, the default, borders along the seam add nothing to border
+  complexity, so they can go there without making the map less simple.
+- **Around 2** the seam is clearly preferred, because borders along it
+  count in favour of the map.
+- **From about 4** the seam can shape regions by itself. Look for thin
+  strips along it whose places have little in common.
 - **`never_cross = TRUE`** rules out any region with places on both
-  sides, whatever the price.
+  sides.
+
+How much border complexity counts at all is set by `simplicity`, so
+`strength` does nothing when that is 0.
 
 These steps are a rule of thumb. Several seams can be given in a
 [`list()`](https://rdrr.io/r/base/list.html); where they meet, the
@@ -119,7 +123,7 @@ as the old ones, and make new ones from home values and age.
 
 ``` r
 update <- tracts |>
-  mutate(before = augment(free)$.region, log_home = log(home_value)) |>
+  mutate(before = augment(plain)$.region, log_home = log(home_value)) |>
   filter(!is.na(log_home), !is.na(age))
 
 redraw <- function(...) {

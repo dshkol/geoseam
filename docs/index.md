@@ -44,7 +44,8 @@ fit
 #> <geoseam> 10 regions from 984 places
 #> Variables: log_income, degree, renters
 #> Variance explained: 65.1%
-#> Borders cut: 18.5%
+#> Border complexity: 18.5%
+#> Sprawl: 53.8%
 #> Region sizes: 200,298 to 1,083,896
 #> Left out for missing values: 14 places
 #> Search: effort 1, seed 1
@@ -73,7 +74,8 @@ summary(fit)
   whole map with a column `.region`.
 - `augment(fit)`, `tidy(fit)` and `glance(fit)` work as in broom: a row
   for each place, for each region, and for the whole fit.
-- `compare_options(fit)` shows what each option costs.
+- `compare_options(fit)` shows how much variance explained each option
+  gives up.
 - `stability(fit)` draws the regions again with noise in the data, and
   shows which borders come back.
 

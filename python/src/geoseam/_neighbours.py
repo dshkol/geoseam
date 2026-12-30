@@ -62,6 +62,21 @@ def pieces(n: int, *pairs: Pairs) -> NDArray[np.int32]:
     return _core.pieces(n, a.copy(), b.copy())
 
 
+def locations(shapes: Shapes, crs: pyproj.CRS | None) -> NDArray[np.float64] | None:
+    """The middle of each place, to measure how far regions sprawl. None if a place has no location.
+
+    In map units, or for longitude and latitude as a point on a globe, rounded to a millimetre so that it is the same in R.
+    """
+    if empty(shapes).any():
+        return None
+    at = shapely.get_coordinates(shapely.centroid(shapes))
+    if crs is None or not crs.is_geographic:
+        return at
+    lon, lat = (at * np.pi / 180).T
+    globe = np.column_stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)])
+    return np.floor(globe * 2**33 + 0.5) / 2**33
+
+
 def pairs_from_polygons(shapes: Shapes, corners: bool) -> Pairs:
     """Places are neighbours when they share an edge, or with `corners` also when they only touch at a point."""
     if not all_polygons(shapes):

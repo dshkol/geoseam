@@ -1,8 +1,8 @@
 # Six columns and four rows of unit squares; inner points are at .5. Which pairs a seam marks is known.
 map <- function(crs = sf::NA_crs_) squares(4, 6, crs = crs)
 
-marked <- function(data, x, ..., compactness = 0.4) {
-  fit <- quick(data, c(a, b), k = 4, compactness = compactness, seams = seam(!!x, ...))
+marked <- function(data, x, ..., simplicity = 0.4) {
+  fit <- quick(data, c(a, b), k = 4, simplicity = simplicity, seams = seam(!!x, ...))
   pairs <- fit$problem$pairs
   list(from = pairs$from, to = pairs$to, on = unname(fit$problem$marks[, 1]))
 }
@@ -91,26 +91,26 @@ test_that("a seam is a column, a vector or something from outside the data", {
   expect_between(marked(data, quote(side)), data, 3)
   expect_between(marked(data, quote(col > 3)), data, 3)
   outside <- factor(data$side)
-  expect_identical(pairs_marked(quick(data, a, k = 3, compactness = 0.4, seams = seam(outside))), 4L)
+  expect_identical(pairs_marked(quick(data, a, k = 3, simplicity = 0.4, seams = seam(outside))), 4L)
   expect_between(marked(data, quote(.data[["side"]])), data, 3)
   plain <- sf::st_drop_geometry(data)
-  fit <- geoseam(plain, a, k = 3, nb = sharing(data), compactness = 0.4, seams = seam(side), effort = 0.2, seed = 1)
+  fit <- geoseam(plain, a, k = 3, nb = sharing(data), simplicity = 0.4, seams = seam(side), effort = 0.2, seed = 1)
   expect_identical(pairs_marked(fit), 4L)
 })
 
 test_that("strength draws borders to the seam, and passes 1", {
   data <- map()
   data$side <- data$col > 3
-  along <- function(strength) glance(quick(data, c(a, b), k = 5, compactness = 0.8, seams = seam(side, strength = strength)))$along_seams
+  along <- function(strength) glance(quick(data, c(a, b), k = 5, simplicity = 0.8, seams = seam(side, strength = strength)))$along_seams
   expect_gte(along(3), along(0))
-  hard <- quick(data, c(a, b), k = 4, compactness = 3, seams = seam(side, strength = 4))
+  hard <- quick(data, c(a, b), k = 4, simplicity = 3, seams = seam(side, strength = 4))
   expect_true(all(tapply(data$side, hard$region, function(v) length(unique(v))) == 1))
 })
 
-test_that("the price of a border is what the documentation says", {
+test_that("what a border on a seam counts is what the documentation says", {
   data <- map()
   data$side <- data$col > 3
-  fit <- quick(data, a, k = 3, compactness = 0.5, seams = list(seam(side, strength = 0.5), seam(row > 2, strength = 3), seam(col > 1, never_cross = TRUE)))
+  fit <- quick(data, a, k = 3, simplicity = 0.5, seams = list(seam(side, strength = 0.5), seam(row > 2, strength = 3), seam(col > 1, never_cross = TRUE)))
   price <- geoseam:::border_prices(fit$problem)
   marks <- fit$problem$marks
   strength <- pmax(0.5 * marks[, 1], 3 * marks[, 2])
@@ -120,10 +120,10 @@ test_that("the price of a border is what the documentation says", {
   expect_identical(pairs_marked(fit), c(4L, 6L, 4L))
 })
 
-test_that("seams without a price are an error, unless they are never crossed", {
+test_that("seams with simplicity 0 are an error, unless they are never crossed", {
   expect_no_error(quick(map(), a, k = 3, seams = seam(row > 2)))
-  expect_error(quick(map(), a, k = 3, compactness = 0, seams = seam(row > 2)), "compactness = 0.*default of 0.4", class = "geoseam_error_seam")
-  expect_no_error(quick(map(), a, k = 3, compactness = 0, seams = seam(row > 2, never_cross = TRUE)))
+  expect_error(quick(map(), a, k = 3, simplicity = 0, seams = seam(row > 2)), "simplicity = 0.*default of 0.4", class = "geoseam_error_seam")
+  expect_no_error(quick(map(), a, k = 3, simplicity = 0, seams = seam(row > 2, never_cross = TRUE)))
 })
 
 test_that("never_cross holds for columns, lines and polygons", {
@@ -210,13 +210,13 @@ test_that("a piece is linked past the end of a barrier, not across it", {
 })
 
 test_that("a layer that marks nothing, or most pairs, gives a warning", {
-  expect_warning(quick(map(), a, k = 3, compactness = 0.3, seams = seam(line(c(50, 0), c(50, 9)))), "no neighbouring", class = "geoseam_warning_seam")
+  expect_warning(quick(map(), a, k = 3, simplicity = 0.3, seams = seam(line(c(50, 0), c(50, 9)))), "no neighbouring", class = "geoseam_warning_seam")
   streets <- do.call(c, c(lapply(1:5, function(x) line(c(x, 0), c(x, 4))), lapply(1:3, function(y) line(c(0, y), c(6, y)))))
-  expect_warning(quick(map(), a, k = 3, compactness = 0.3, seams = seam(streets)), "nearly everywhere", class = "geoseam_warning_seam")
+  expect_warning(quick(map(), a, k = 3, simplicity = 0.3, seams = seam(streets)), "nearly everywhere", class = "geoseam_warning_seam")
 })
 
 test_that("layers that make no sense are refused", {
-  bad <- function(x, ...) expect_error(quick(map(), a, k = 3, compactness = 0.3, seams = seam(!!x, ...)), class = "geoseam_error_seam")
+  bad <- function(x, ...) expect_error(quick(map(), a, k = 3, simplicity = 0.3, seams = seam(!!x, ...)), class = "geoseam_error_seam")
   road <- line(c(3, 0), c(3, 4))
   lake <- sf::st_buffer(road, 0.1)
   bad(sf::st_sfc(sf::st_point(c(1, 1))))
@@ -228,18 +228,18 @@ test_that("layers that make no sense are refused", {
   bad(1:3)
   bad(quote(list(1)))
   expect_between(marked(map(), c(road, lake), as = "barrier"), map(), 3)
-  expect_error(quick(map(), a, k = 3, compactness = 0.3, seams = "col"), class = "geoseam_error_seam")
+  expect_error(quick(map(), a, k = 3, simplicity = 0.3, seams = "col"), class = "geoseam_error_seam")
   expect_error(seam(col, strength = -1), class = "geoseam_error_input")
   expect_error(seam(), class = "geoseam_error_seam")
-  expect_error(quick(sf::st_drop_geometry(map()), a, k = 3, compactness = 0.3, seams = seam(road), nb = as.list(c(2:24, 1))), "no geometry", class = "geoseam_error_seam")
+  expect_error(quick(sf::st_drop_geometry(map()), a, k = 3, simplicity = 0.3, seams = seam(road), nb = as.list(c(2:24, 1))), "no geometry", class = "geoseam_error_seam")
 })
 
 test_that("missing values in a seam column are treated as in any other column", {
   data <- map()
   data$side <- ifelse(data$col > 3, "east", NA)
-  expect_error(quick(data, a, k = 3, compactness = 0.3, seams = seam(side)), "side", class = "geoseam_error_missing")
+  expect_error(quick(data, a, k = 3, simplicity = 0.3, seams = seam(side)), "side", class = "geoseam_error_missing")
   data$side <- replace(as.character(data$col > 3), 2, NA)
-  expect_identical(which(is.na(quick(data, a, k = 3, compactness = 0.3, seams = seam(side), na = "omit")$region)), 2L)
+  expect_identical(which(is.na(quick(data, a, k = 3, simplicity = 0.3, seams = seam(side), na = "omit")$region)), 2L)
 })
 
 test_that("seam() prints what it holds", {

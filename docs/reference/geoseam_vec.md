@@ -18,7 +18,8 @@ geoseam_vec(
   weight = NULL,
   min_size = NULL,
   max_size = NULL,
-  compactness = 0.4,
+  simplicity = 0.4,
+  compactness = 0,
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
@@ -64,22 +65,28 @@ geoseam_vec(
   names regions of a single place or below a tenth of the average;
   `min_size = 0` allows them without it.
 
+- simplicity:
+
+  How strongly to keep borders simple: 0 or more. One more percent of
+  border complexity has to explain at least this many more points of the
+  variation. The default of 0.4 is a starting point. See Details.
+
 - compactness:
 
-  The price of borders, in points of variance explained for each percent
-  of all borders that is cut. 0 or more; 0 looks only at how alike
-  places are. The default of 0.4 is a starting point. See Details.
+  How strongly to keep regions compact: 0, the default, or more. One
+  more percent of sprawl has to explain at least this many more points
+  of the variation. Needs the geometry of the places. See Details.
 
 - border:
 
-  `"count"` prices every pair of neighbours alike, `"length"` in
-  proportion to the border they share.
+  What border complexity counts: `"count"` every pair of neighbours
+  alike, `"length"` in proportion to the border they share.
 
 - seams:
 
   Where borders should preferably run: a
   [`seam()`](https://dshkol.github.io/geoseam/reference/seam.md) or a
-  list of them. Does not work with `compactness = 0`, unless the seam is
+  list of them. Does not work with `simplicity = 0`, unless the seam is
   never crossed.
 
 - nb:

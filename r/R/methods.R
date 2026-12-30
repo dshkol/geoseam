@@ -33,9 +33,12 @@
 #' `glance()`: a tibble with one row and columns
 #' * `k`, the number of regions.
 #' * `variance_explained`, in percent.
-#' * `borders_cut`, the percent of all borders between neighbours that separate
-#'   regions, by count or by length as chosen in `border`.
-#' * `along_seams`, the percent of those that lie on a seam.
+#' * `border_complexity`, the percent of all pairs of neighbours that a border
+#'   between regions separates, by count or by length as chosen in `border`.
+#' * `sprawl`, how far places lie from the middle of their region, in percent of
+#'   what it is with the whole map as one region. `NA` without a geometry.
+#' * `along_seams`, the percent of the borders between regions that lie on a
+#'   seam.
 #' * `seam_pairs`, a list column with a tibble that has a row for each `seam`: how
 #'   many `pairs` of neighbours it separates, and how many of those are `used`
 #'   as borders between regions. `tidyr::unnest(glance(fit), seam_pairs)` gives
@@ -104,9 +107,6 @@ tidy.geoseam <- function(x, ...) {
   labels <- x$result$labels
   places <- tabulate(labels, x$result$k)
   by_region <- function(v) unname(rowsum(v, labels, reorder = TRUE))
-  z <- scaled_values(problem$x, problem$standardize)
-  left <- rowSums(by_region(z^2)) - rowSums(by_region(z)^2) / places
-  total <- sum(z^2)
   means <- by_region(problem$x) / places
   colnames(means) <- colnames(problem$x)
   out <- tibble::new_tibble(
@@ -115,7 +115,7 @@ tidy.geoseam <- function(x, ...) {
         .region = factor(seq_len(x$result$k), levels = levels(x$region)),
         .places = places,
         .size = if (is.null(problem$weight)) as.double(places) else as.double(by_region(problem$weight)),
-        .variation = if (total > 0) 100 * pmax(left, 0) / total else rep(NA_real_, length(places))
+        .variation = left_inside(scaled_values(problem$x, problem$standardize), labels, x$result$k)
       ),
       lapply(seq_len(ncol(means)), function(j) means[, j]) |> rlang::set_names(colnames(means))
     ),
@@ -134,7 +134,8 @@ glance.geoseam <- function(x, ...) {
   tibble::tibble(
     k = x$result$k,
     variance_explained = x$result$variance_explained,
-    borders_cut = x$result$borders_cut,
+    border_complexity = x$result$border_complexity,
+    sprawl = x$result$sprawl,
     along_seams = x$result$along_seams,
     seam_pairs = list(seam_pairs(x))
   )
@@ -149,7 +150,8 @@ print.geoseam <- function(x, ...) {
   line("<geoseam> ", r$k, " regions from ", length(p$used), " places")
   line("Variables: ", paste(colnames(p$x), collapse = ", "))
   line("Variance explained: ", percent(r$variance_explained))
-  line("Borders cut: ", percent(r$borders_cut), if (!is.na(r$along_seams)) paste0(", ", percent(r$along_seams), " of them along seams"))
+  line("Border complexity: ", percent(r$border_complexity), if (!is.na(r$along_seams)) paste0(", with ", percent(r$along_seams), " of the borders along seams"))
+  if (!is.na(r$sprawl)) line("Sprawl: ", percent(r$sprawl))
   on <- seam_pairs(x)
   for (j in seq_len(nrow(on))) {
     line(

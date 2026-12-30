@@ -33,7 +33,8 @@ def geoseam(
     weight: Hashable | ArrayLike | None = None,
     min_size: float | None = None,
     max_size: float | None = None,
-    compactness: float = 0.4,
+    simplicity: float = 0.4,
+    compactness: float = 0,
     border: Literal["count", "length"] = "count",
     seams: Seam | Sequence[Seam] | None = None,
     nb: Any = None,
@@ -65,11 +66,14 @@ def geoseam(
     min_size, max_size : float, optional
         The least and most a region may hold. Without a `min_size` a warning names regions of a single
         place or below a tenth of the average; `min_size=0` allows them without it.
+    simplicity : float
+        How strongly to keep borders simple: 0 or more. One more percent of border complexity has to explain at least this
+        many more points of the variation. The default of 0.4 is a starting point. See Notes.
     compactness : float
-        The price of borders, in points of variance explained for each percent of all borders that is cut. 0 looks only at
-        how alike places are. The default of 0.4 is a starting point. See Notes.
+        How strongly to keep regions compact: 0, the default, or more. One more percent of sprawl has to explain at least
+        this many more points of the variation. Needs the geometry of the places. See Notes.
     border : {"count", "length"}
-        Price every pair of neighbours alike, or in proportion to the border they share.
+        What border complexity counts: every pair of neighbours alike, or in proportion to the border they share.
     seams : seam or list of seams, optional
         Where borders should preferably run. See :func:`seam`.
     nb : optional
@@ -108,15 +112,32 @@ def geoseam(
 
     Notes
     -----
-    The search looks for the division that explains the most variation, less the price of its borders. Variance explained
-    runs from 0, for one region, to 100, for every place on its own.
+    Regions are judged on three things, each in percent:
 
-    **The price of borders.** Asked only for places that are alike, the search winds a border around single places to gain
-    a sliver of similarity. So each border has a price, set by `compactness`. At the default of 0.4, another one percent of
-    all pairs of neighbours is split only if that explains at least 0.4 points more of the variation. With 0 only
-    similarity counts, and higher values give simpler shapes. The default is a judgement, not a derived or best value: a
-    starting point that gave readable maps in our trials. Try a few values and look at the maps; `fit.compare_options()`
-    shows what the price costs in variance explained.
+    - **Variance explained:** how alike the places in a region are. It is 0 for a single region and 100 if all places within
+      each region are the same.
+    - **Border complexity:** the share of all pairs of neighbours that a border between regions separates. A border that
+      winds separates more pairs than a straight one.
+    - **Sprawl:** how far places lie from the middle of their region. It is the average squared distance, in percent of what
+      it is with the whole map as one region.
+
+    The search looks for the division with the highest variance explained, minus `simplicity` times border complexity, minus
+    `compactness` times sprawl. Complexity goes up and sprawl goes down with the number of regions, so compare them only
+    between maps with the same number.
+
+    **Simple borders.** Asked only for places that are alike, the search winds borders around single places to gain a sliver
+    of similarity. `simplicity` sets how strongly it avoids that. At the default of 0.4, separating another one percent of
+    all pairs of neighbours has to explain at least 0.4 points more of the variation. At 0 border complexity does not count,
+    and higher values give simpler borders. The default is a judgement, not a derived or best value: a starting point that
+    gave readable maps in our trials.
+
+    **Compact regions.** A region can have simple borders and still be long, or wrap around others. `compactness` draws the
+    places of a region together. At 1, another percent of sprawl has to explain at least one point more of the variation. It
+    is 0 by default, because it can cost a lot of similarity, and because a ring of like suburbs may really be a ring. Every
+    place counts the same, whatever its area, and large regions count for more than small ones, so it also favours regions
+    of similar extent.
+
+    Try a few values and look at the maps; `fit.compare_options()` shows how much variance explained each option gives up.
 
     **Which division you get.** The search is random, and longer searches find slightly better answers. It stops after a
     fixed amount of work, so the same seed and `effort` give the same regions on the same installation, however busy the
@@ -163,12 +184,14 @@ def geoseam(
         variables=names,
         index=data.index,
         shapes=shapes,
+        at=None,
         crs=crs,
         k=k,
         weight=weight,
         weight_name=weight_name,
         min_size=min_size,
         max_size=max_size,
+        simplicity=simplicity,
         compactness=compactness,
         border=border,
         guides=read_seams(seams, data, data.index, shapes, crs),
@@ -197,8 +220,10 @@ def regions(
     weight: ArrayLike | None = None,
     min_size: float | None = None,
     max_size: float | None = None,
-    compactness: float = 0.4,
+    simplicity: float = 0.4,
+    compactness: float = 0,
     seams: Seam | Sequence[Seam] | None = None,
+    xy: ArrayLike | None = None,
     na: Literal["error", "omit"] = "error",
     standardize: bool = True,
     effort: float = 1,
@@ -214,7 +239,9 @@ def regions(
         One row per place, one column per variable.
     nb
         The neighbours of each place, by position. All the forms :func:`geoseam` takes.
-    k, weight, min_size, max_size, compactness, seams, na, standardize, effort, seconds, seed, cores
+    xy : array, optional
+        Two columns with the location of each place on a flat map. Only `compactness` uses it.
+    k, weight, min_size, max_size, simplicity, compactness, seams, na, standardize, effort, seconds, seed, cores
         As in :func:`geoseam`. A seam is an array with a value for each place.
 
     Returns
@@ -233,17 +260,22 @@ def regions(
     index = pd.RangeIndex(len(x))
     if nb is None:
         raise GeoseamError("nb must say which places are neighbours.")
+    at = None if xy is None else matrix(xy)
+    if at is not None and (at.shape != (len(x), 2) or not np.isfinite(at).all()):
+        raise GeoseamError(f"xy must have two columns and a row for each of the {len(x)} places, with nothing missing.")
     problem = new_problem(
         x=x,
         variables=[f"column {j}" for j in range(x.shape[1])],
         index=index,
         shapes=None,
+        at=at,
         crs=None,
         k=k,
         weight=weight,
         weight_name="weight",
         min_size=min_size,
         max_size=max_size,
+        simplicity=simplicity,
         compactness=compactness,
         border="count",
         guides=read_seams(seams, None, index, None, None),
@@ -322,11 +354,12 @@ class Fit:
     def summary(self) -> pd.DataFrame:
         """One row for the whole fit, so that several can be put together with `pandas.concat`.
 
-        `k` is the number of regions and `variance_explained` is in percent. `borders_cut` is the percent of all borders
-        between neighbours that separate regions, by count or by length as chosen in `border`, and `along_seams` the
-        percent of those that lie on a seam.
+        `k` is the number of regions and `variance_explained` is in percent. `border_complexity` is the percent of
+        all pairs of neighbours that a border between regions separates, by count or by length as chosen in `border`, and
+        `along_seams` the percent of the borders between regions that lie on a seam. `sprawl` is how far places lie from the
+        middle of their region, in percent of what it is with the whole map as one region, and is missing without a geometry.
         """
-        names = ["k", "variance_explained", "borders_cut", "along_seams"]
+        names = ["k", "variance_explained", "border_complexity", "sprawl", "along_seams"]
         return pd.DataFrame({name: [getattr(self._answer, name)] for name in names})
 
     @property
@@ -344,22 +377,22 @@ class Fit:
         return self._problem.seed
 
     def compare_options(self) -> pd.DataFrame:
-        """What each option costs.
+        """What each option gives up.
 
         Makes the regions again without each of the options used, one at a time. Every row is a new search of the same
         length and seed. Differences between searches are partly chance, and with a low `effort` that chance can be larger
-        than the cost of an option.
+        than what an option gives up.
 
         Returns
         -------
         DataFrame
             The first row is the fit itself, and each row after it is the fit without one option.
 
-            - `without`: the option left out: `compactness` (with the seams that depend on it), a seam, `min_size` or
-              `max_size`.
+            - `without`: the option left out: `simplicity` (with the seams that depend on it), `compactness`, a seam,
+              `min_size` or `max_size`.
             - `k`: the number of regions.
             - `variance_explained`, in percent, and `gain`, the points gained by leaving the option out.
-            - `borders_cut`, in percent.
+            - `border_complexity` and `sprawl`, in percent, as in `summary`.
             - `moved`: the percent of places whose region is another one, after matching regions by the places they share.
 
             Values are missing where no regions were found without the option.
@@ -379,7 +412,8 @@ class Fit:
                 "k": pd.array([None if a is None else a.k for a in found], dtype="Int64"),
                 "variance_explained": explained,
                 "gain": explained - explained[0],
-                "borders_cut": [np.nan if a is None else a.borders_cut for a in found],
+                "border_complexity": [np.nan if a is None else a.border_complexity for a in found],
+                "sprawl": [np.nan if a is None else a.sprawl for a in found],
                 "moved": [np.nan if a is None else moved(here.labels, a.labels) for a in found],
             }
         )
@@ -452,13 +486,15 @@ class Fit:
 
     def __repr__(self) -> str:
         p, a = self._problem, self._answer
-        along = "" if np.isnan(a.along_seams) else f", {_percent(a.along_seams)} of them along seams"
+        along = "" if np.isnan(a.along_seams) else f", with {_percent(a.along_seams)} of the borders along seams"
         lines = [
             f"<geoseam> {a.k} regions from {len(p.used):,} places",
             f"Variables: {', '.join(str(v) for v in p.variables)}",
             f"Variance explained: {_percent(a.variance_explained)}",
-            f"Borders cut: {_percent(a.borders_cut)}{along}",
+            f"Border complexity: {_percent(a.border_complexity)}{along}",
         ]
+        if not np.isnan(a.sprawl):
+            lines.append(f"Sprawl: {_percent(a.sprawl)}")
         for j, row in enumerate(self.seams.itertuples()):
             how = "never crossed" if p.never_cross[j] else f"strength {plain(p.strength[j])}"
             used = f", {_percent(100 * row.used / row.pairs)} of them used" if row.pairs else ""
@@ -515,8 +551,10 @@ def _without_each_option(p: Problem) -> dict[str, Problem]:
         )
 
     others = {}
+    if p.simplicity > 0:
+        others["simplicity"] = keep(p.never_cross, simplicity=0)
     if p.compactness > 0:
-        others["compactness"] = keep(p.never_cross, compactness=0)
+        others["compactness"] = replace(p, compactness=0)
     for j, name in enumerate(p.seams):
         others[f"seam {name}"] = keep(np.arange(len(p.seams)) != j)
     if p.min_size is not None:

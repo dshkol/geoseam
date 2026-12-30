@@ -52,11 +52,12 @@
 <code><a href="../reference/geoseam.html">geoseam()</a></code> divides an sf object or a data frame into connected regions of similar places, with a fixed number of regions or a range, and limits on size. Columns are named with or without quotes. The regions are in <code>fit$region</code>; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, <code><a href="https://r-spatial.github.io/sf/reference/st_as_sf.html" class="external-link">st_as_sf()</a></code> and <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> work on the result, and so do <code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code>, <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code>.</li>
 <li>
 <code><a href="../reference/geoseam_vec.html">geoseam_vec()</a></code> returns the regions as a factor, for <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate()</a></code>, for <code>:=</code> in a data.table or for <code>$&lt;-</code>, also within groups.</li>
-<li>Borders have a price by default, <code>compactness = 0.4</code>: a starting point for readable maps, not a derived or best value. <code>compactness = 0</code> looks only at how alike places are.</li>
+<li>
+<code>simplicity</code> keeps borders simple. The default of 0.4 is a starting point for readable maps, not a derived or best value; 0 looks only at how alike places are. <code>compactness</code> keeps regions compact, and is 0 unless you ask for it.</li>
 <li>
 <code><a href="../reference/seam.html">seam()</a></code> draws borders towards existing lines: columns such as a county, polygons, and lines such as rivers. <code>never_cross = TRUE</code> forbids crossing them.</li>
 <li>
-<code><a href="../reference/compare_options.html">compare_options()</a></code> shows what each option costs.</li>
+<code><a href="../reference/compare_options.html">compare_options()</a></code> shows how much variance explained each option gives up.</li>
 <li>
 <code><a href="../reference/stability.html">stability()</a></code> shows how settled each border and each place is, by drawing the regions again many times with noise added to the data.</li>
 <li>The search uses two processor cores by default. The same seed gives the same regions, whatever the number of cores.</li>

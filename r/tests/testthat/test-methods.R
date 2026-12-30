@@ -77,7 +77,7 @@ test_that(".region has levels in order of first appearance", {
 
 test_that("glance() is one row", {
   fit <- quick(squares(4, 5), a, k = c(2, 4))
-  expect_named(glance(fit), c("k", "variance_explained", "borders_cut", "along_seams", "seam_pairs"))
+  expect_named(glance(fit), c("k", "variance_explained", "border_complexity", "sprawl", "along_seams", "seam_pairs"))
   expect_identical(nrow(glance(fit)), 1L)
   expect_identical(glance(fit)$along_seams, NA_real_)
   expect_identical(nrow(glance(fit)$seam_pairs[[1]]), 0L)
@@ -86,7 +86,7 @@ test_that("glance() is one row", {
 test_that("glance() counts the pairs on each seam and those used as borders", {
   data <- squares(4, 6)
   data$side <- data$col > 3
-  fit <- quick(data, c(a, b), k = 4, compactness = 0.5, seams = list(seam(side, strength = 2), seam(row > 2)))
+  fit <- quick(data, c(a, b), k = 4, simplicity = 0.5, seams = list(seam(side, strength = 2), seam(row > 2)))
   nb <- sharing(data)
   pairs <- cbind(rep(seq_along(nb), lengths(nb)), unlist(nb))
   pairs <- pairs[pairs[, 1] < pairs[, 2], ]
@@ -110,7 +110,7 @@ test_that("the result goes on through dplyr and ggplot2", {
 
 test_that("print, summary and plot work", {
   map <- squares(4, 5)
-  fit <- quick(map, c(a, b), k = 3, compactness = 0.2, seams = seam(row > 2, strength = 2), min_size = 2)
+  fit <- quick(map, c(a, b), k = 3, simplicity = 0.2, seams = seam(row > 2, strength = 2), min_size = 2)
   expect_snapshot(fit, transform = function(x) gsub("[0-9.]+", "#", x)) # the wording, not the numbers
   expect_snapshot(summary(fit)$regions$.region)
   expect_output(print(summary(fit)), "Variance explained")

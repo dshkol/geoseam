@@ -1,8 +1,8 @@
-test_that("answers are connected, have k regions, and report their real cost", {
+test_that("answers are connected, have k regions, and report their real score", {
   nc <- nc_map()
   nb <- sharing(nc)
   for (k in list(1, 7, c(3, 9), 100)) {
-    fit <- quick(nc, c(sids, nonwhite), k = k, compactness = 0.3)
+    fit <- quick(nc, c(sids, nonwhite), k = k, simplicity = 0.3)
     region <- regions_of(fit)
     found <- length(unique(region))
     expect_gte(found, min(k))
@@ -15,7 +15,7 @@ test_that("answers are connected, have k regions, and report their real cost", {
     pairs <- pairs[pairs[, 1] < pairs[, 2], ]
     cut <- 100 * mean(region[pairs[, 1]] != region[pairs[, 2]])
     expect_equal(glance(fit)$variance_explained, 100 - 100 * left / sum(x^2))
-    expect_equal(glance(fit)$borders_cut, cut)
+    expect_equal(glance(fit)$border_complexity, cut)
     expect_equal(fit$result$cost, 100 * left / sum(x^2) + 0.3 * cut)
   }
 })
@@ -147,13 +147,13 @@ test_that("a .region column in the data is not written over", {
   expect_error(quick(map, a, k = 2), ".region", class = "geoseam_error_input")
 })
 
-test_that("borders cost 0.4 points per percent by default, by count, by length and within groups", {
+test_that("border complexity counts 0.4 by default, by count, by length and within groups", {
   nc <- nc_map()
   for (border in c("count", "length")) {
     fit <- quick(nc, c(sids, nonwhite), k = 6, border = border)
-    expect_identical(fit$region, quick(nc, c(sids, nonwhite), k = 6, border = border, compactness = 0.4)$region)
+    expect_identical(fit$region, quick(nc, c(sids, nonwhite), k = 6, border = border, simplicity = 0.4)$region)
     expect_equal(sum(geoseam:::border_prices(fit$problem)), 40) # all borders are 100 percent of them
-    expect_lt(glance(fit)$borders_cut, glance(quick(nc, c(sids, nonwhite), k = 6, border = border, compactness = 0))$borders_cut)
+    expect_lt(glance(fit)$border_complexity, glance(quick(nc, c(sids, nonwhite), k = 6, border = border, simplicity = 0))$border_complexity)
   }
   nc$half <- seq_len(nrow(nc)) %% 100 < 50
   regions <- function(...) {
@@ -164,7 +164,7 @@ test_that("borders cost 0.4 points per percent by default, by count, by length a
     )
     out$region
   }
-  suppressMessages(expect_identical(regions(), regions(compactness = 0.4)))
+  suppressMessages(expect_identical(regions(), regions(simplicity = 0.4)))
 })
 
 test_that("a map of one place is one region, and nothing is said about seams", {

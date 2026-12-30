@@ -33,7 +33,7 @@ def rgeoda(method):
 
 
 # One core for geoSEAM, as the others have. With its default options it stops by effort and not by the clock.
-METHODS = {"geoseam": lambda X, e, k, s, seed: geoseam.regions(X, e, k, compactness=0, min_size=0, seconds=s, seed=seed, cores=1), "geoseam-default": lambda X, e, k, s, seed: geoseam.regions(X, e, k, min_size=0, seed=seed), "ward": ward, "redcap-azp": rgeoda("redcap-azp"), "skater": rgeoda("skater")}
+METHODS = {"geoseam": lambda X, e, k, s, seed: geoseam.regions(X, e, k, simplicity=0, min_size=0, seconds=s, seed=seed, cores=1), "geoseam-default": lambda X, e, k, s, seed: geoseam.regions(X, e, k, min_size=0, seed=seed), "ward": ward, "redcap-azp": rgeoda("redcap-azp"), "skater": rgeoda("skater")}
 
 
 def main():
@@ -48,7 +48,7 @@ def main():
         try: g = METHODS[s](X[w], e, k, 5 + 5 * M[m][0]["n"] / 1000, a.seed)
         except (geoseam.NoDivision, subprocess.SubprocessError) as err: return dict(map=m, k=k, made_from=w, method=s, problem=f"{type(err).__name__}")
         bad = geoseam.check(e, g, k)
-        return dict(map=m, k=k, made_from=w, method=s, problem="; ".join(bad), used=geoseam.cost(X[w], g), second=geoseam.cost(X[1 - w], g), seconds=round(time.time() - t, 1))
+        return dict(map=m, k=k, made_from=w, method=s, problem="; ".join(bad), used=100 - geoseam.variance_explained(X[w], g), second=100 - geoseam.variance_explained(X[1 - w], g), seconds=round(time.time() - t, 1))
     out = ROOT / "benchmark/out"; out.mkdir(exist_ok=True)
     with ThreadPoolExecutor(a.jobs) as ex: rows = list(ex.map(one, jobs))
     (out / "runs.json").write_text(json.dumps(rows, indent=1)); D = {(r["map"], r["k"], r["made_from"], r["method"]): r for r in rows if not r["problem"]}

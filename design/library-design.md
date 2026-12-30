@@ -23,12 +23,12 @@ set.seed(1)
 
 fit <- tracts |>
   geoseam(c(income, rent, starts_with("age")), k = 8,
-          compactness = 0.4, min_size = 20,
+          simplicity = 0.4, min_size = 20,
           seams = list(seam(county, strength = 2), seam(rivers_basin, strength = 1)))
 
 augment(fit)                      # tracts, same class, order and columns, plus .region
 tidy(fit)                         # sf, one row per region: size, share of variation, mean of each variable, geometry
-glance(fit)                       # one row: k, variance explained, borders cut, share along seams
+glance(fit)                       # one row: k, variance explained, border complexity, sprawl, share along seams
 augment(fit) |> ggplot() + geom_sf(aes(fill = .region))
 augment(fit) |> group_by(.region) |> summarise(pop = sum(pop))   # geometry unions as usual
 
@@ -39,17 +39,26 @@ tracts |> group_by(state) |> mutate(region = geoseam_vec(pick(income, rent), geo
 - **`geoseam(data, vars, k, ...)`**: `vars` is tidyselect; geometry is sticky and never a variable. Name, position, helpers and `all_of(chr)` all work. The data comes back untouched: class (tbl_sf, sf over data.frame, grouped), row order, row names, geometry column name, CRS, agr. A character vector kept in a variable works without tidyselect's warning; a column of the same name comes first. A data frame or data.table with one geometry column is taken as a map; without any it works when `nb` is given. A fit keeps its own copy of a data.table, which could otherwise be sorted in place afterwards.
 - **`k`**: a number or `c(fewest, most)`.
 - **`weight`**: a column by data masking (`weight = pop`) or its name in quotes (`"pop"`); the same for `nb` and the column of a `seam()`; `min_size`, `max_size` are then in its units, else in places.
-- **`compactness`**: price of the borders in points of variance explained, default 0.4 (the owner's decision). `border = "count"` or `"length"`.
-  - At 0.4 another 1% of neighbouring pairs is split only if that explains at least 0.4 points more of the variation. Without a price, borders wind round single places for a sliver of similarity.
-  - It is a judgement and a starting point that gave readable maps in trials, not a derived or best value. The documentation says so, and `compare_options()` shows what it costs, also when it was left at the default.
+- **Two measures of shape**, both in percent and reported for every fit. The owner's decision: they are different traits, with a name and an option each.
+  - *Border complexity*, held down by `simplicity`: the share of all pairs of neighbours that a border between regions separates.
+  - *Sprawl*, held down by `compactness`: the average squared distance of places from the middle of their region, in percent of what it is with one region.
+  - The public text says these words, and does not speak of prices, costs or rewards. Inside the code a pair still has a price: what a border on it takes off the score.
+- **`simplicity`**: default 0.4 (the owner's decision). `border = "count"` or `"length"`.
+  - At 0.4 another 1% of neighbouring pairs is separated only if that explains at least 0.4 points more of the variation. At 0, borders wind round single places for a sliver of similarity.
+  - It is a judgement and a starting point that gave readable maps in trials, not a derived or best value. The documentation says so, and `compare_options()` shows what it gives up, also when it was left at the default.
   - Both packages have this default. The core and the command line keep 0: they take prices, not opinions.
+- **`compactness`**: default 0. One more percent of sprawl has to explain at least that many points more.
+  - Not on by default: a ring of like suburbs may be a ring, and it can give up much similarity. On five maps 0.5 explained 1 to 4 points less, and values above 2 changed little more.
+  - Every place counts the same whatever its area. Weighing by area would need weighted sums of squares in the core.
+  - Needs a geometry (in Python's `regions()` the argument `xy`). For longitude and latitude it is measured through the globe, so no projection is chosen for the user.
+  - The core does not know about it: both packages pass the locations on as further variables (`design/algorithm.md`).
 - **`seams`**: a `seam()` or a list of them. `seam(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier"))`: `x` is evaluated with the data as a mask, so it is a column (`county`), a vector as long as the data, or an sf/sfc layer of polygons or lines. Layers are put in the data's CRS and cut to its extent.
   - **Areas** (polygons): each place goes to the polygon that covers most of it; say so when many places straddle a line. A border between two areas is on the seam. If more than half of the places given to polygons lie mostly outside them, the layer is probably a river: say so and name `as = "barrier"`.
   - **Barriers** (lines, such as rivers and roads): a pair of neighbours is on the seam when the straight segment between the two places' inner points (`st_point_on_surface`) crosses the layer at least once. Not an odd number of times: divided highways are often drawn as two parallel lines. There is no tolerance to set. An inner point exactly on the line counts to one side, the same for all points. With `as = "barrier"` polygons, such as wide rivers or lakes, use the same rule, and touching or crossing the polygon counts.
   - `"auto"` takes lines as barriers and polygons as areas. Lines and polygons mixed are an error unless `as` settles it; points are an error.
   - The same with s2 on and off for longitude/latitude data, or the documentation says where not.
   - Columns come first in the documentation. Rivers and roads are an advanced section that recommends `never_cross` and warns about thin regions from a high strength; nothing shows that following them makes regions better.
-  - A border on a seam costs (1 - strength) of an ordinary one; the strongest seam wins; strength may pass 1. Seams with `compactness = 0` are an error that explains why.
+  - A border on a seam counts (1 - strength) times as much as an ordinary one; the strongest seam wins; strength may pass 1. Seams with `simplicity = 0` are an error that explains why.
   - `never_cross` removes the links. More separate pieces than k, or a piece below `min_size`, is an error that names the rows of the small pieces and says what to change.
   - `glance()` has a tibble in the list column `seam_pairs`: for each `seam`, how many `pairs` of neighbours it marked and how many of those are `used` as borders. `print()` gives the share used. Warn when a layer marks none, or most of them: a dense street network makes nearly every border a seam.
 - **Neighbours** worked out from the polygons share an edge: their boundaries meet along a line, or the places overlap. `corners = FALSE` is the default (the owner's decision). With corners counted, regions on a real map held together at single points and looked like 10 to 16 pieces for 8 regions, and shared edges explained as much, within the spread between seeds. If a map is in pieces that touch at a corner, the error mentions `corners = TRUE`. Together with `nb` it is an error.

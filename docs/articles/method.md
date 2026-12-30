@@ -32,8 +32,11 @@ another part of the map, which would take a great many exchanges.
 Several searches are run, and good answers are then combined: where two
 of them agree is kept, and the search goes on with the rest.
 
-Borders have a price, set by `compactness`, and limits on size are kept
-by a penalty that grows until they are met. The full description is in
+What the search improves is the variance explained, minus `simplicity`
+times border complexity, minus `compactness` times sprawl;
+[`vignette("shape-and-size")`](https://dshkol.github.io/geoseam/articles/shape-and-size.md)
+shows what those are. Limits on size are kept by a penalty that grows
+until they are met. The full description is in
 [design/algorithm.md](https://github.com/dshkol/geoseam/blob/main/design/algorithm.md).
 
 ## An example beside SKATER
@@ -68,7 +71,7 @@ regions <- function(...) {
   fit <- geoseam(city, c(log_income, degree, renters), k = 8, min_size = 5, ..., effort = 0.5, seed = 1)
   augment(fit)$.region
 }
-city$geoseam <- regions(compactness = 0)
+city$geoseam <- regions(simplicity = 0)
 city$geoseam_default <- regions()
 ```
 
@@ -77,7 +80,7 @@ explained <- function(region) {
   within <- sum(resid(lm(x ~ factor(region)))^2)
   100 * (1 - within / sum(scale(x, scale = FALSE)^2))
 }
-cut <- function(region) {
+complexity <- function(region) {
   i <- rep(seq_along(nb), lengths(nb))
   100 * mean(region[i] != region[unlist(nb)])
 }
@@ -88,15 +91,15 @@ tibble(
 ) |>
   mutate(
     variance_explained = vapply(region, explained, 0),
-    borders_cut = vapply(region, cut, 0)
+    border_complexity = vapply(region, complexity, 0)
   ) |>
   select(-region)
 #> # A tibble: 3 × 3
-#>   method                   variance_explained borders_cut
-#>   <chr>                                 <dbl>       <dbl>
-#> 1 SKATER                                 56.0        13.8
-#> 2 geoSEAM, default options               65.6        17.4
-#> 3 geoSEAM, similarity only               67.0        28.4
+#>   method                   variance_explained border_complexity
+#>   <chr>                                 <dbl>             <dbl>
+#> 1 SKATER                                 56.0              13.8
+#> 2 geoSEAM, default options               65.6              17.4
+#> 3 geoSEAM, similarity only               67.0              28.4
 ```
 
 ``` r
@@ -105,8 +108,8 @@ outlines <- function(column, name) {
     group_by(region = as.integer({{ column }})) |>
     summarise(income = median(income)) |>
     mutate(method = sprintf(
-      "%s\nexplains %.0f%% of the variation\nsplits %.0f%% of neighbours",
-      name, explained(pull(city, {{ column }})), cut(pull(city, {{ column }}))
+      "%s\nexplains %.0f%% of the variation\nborder complexity %.0f%%",
+      name, explained(pull(city, {{ column }})), complexity(pull(city, {{ column }}))
     ))
 }
 
@@ -128,15 +131,16 @@ bind_rows(
 options, and by geoSEAM on similarity only, where the borders wind
 more.](method_files/figure-html/three-maps-1.png)
 
-Neighbours are split when two tracts that touch end up in different
-regions, so a low number means simple borders.
+Border complexity is the share of all pairs of neighbouring tracts that
+a border between regions separates, so a low number means simple
+borders.
 
 One map proves little. The same comparison on 18 real maps, from crime
 in Chicago to rainfall around the world:
 
 | Method | How it makes regions | Average score |
 |----|----|---:|
-| geoSEAM, similarity only (`compactness = 0`) |  | 56.7 |
+| geoSEAM, similarity only (`simplicity = 0`) |  | 56.7 |
 | geoSEAM, default options |  | 54.5 |
 | AZP, from GeoDa | moves places between regions, one at a time | 54.5 |
 | Ward’s method, from scikit-learn | joins the two most similar neighbouring regions, over and over | 52.6 |
@@ -148,9 +152,8 @@ regions, 20 regions and one region for every 50 places.
 - **If only similarity counts,** geoSEAM scored higher than each of the
   other three on 17 of the 18 maps.
 - **With the default options** it scores the same as AZP, the best of
-  the others, with simpler borders: they split 21% of neighbours, and
-  those of AZP 33%. This was counted on the eight maps of up to 700
-  places.
+  the others, with simpler borders: their complexity is 21%, and that of
+  AZP 33%. This was counted on the eight maps of up to 700 places.
 - **SKATER and Ward’s method** are quicker, and good for a first look.
   For 1,000 places they take a fraction of a second, and geoSEAM about 3
   seconds. SKATER also has the simplest borders, and the lowest score.
@@ -194,3 +197,6 @@ None of the parts is new.
   partitioning: KaFFPaE, by Sanders and Schulz (2012).
 - Annealing with one place moved at a time is AZP: Openshaw (1977), and
   Openshaw and Rao (1995).
+- Measuring how compact a district is by how far its people live from
+  its middle: Weaver and Hess (1963),
+  [doi:10.2307/794769](https://doi.org/10.2307/794769).

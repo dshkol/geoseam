@@ -13,6 +13,19 @@ flat <- function(geometry) {
 
 is_longlat <- function(geometry) isTRUE(sf::st_is_longlat(geometry))
 
+# The middle of each place, to measure how far regions sprawl: in map units, or for longitude and latitude as a point on
+# a globe, rounded to a millimetre so that it is the same in Python. NULL if a place has no location.
+locations <- function(geometry) {
+  if (is.null(geometry)) return(NULL)
+  shape <- flat(geometry)
+  if (any(sf::st_is_empty(shape))) return(NULL)
+  at <- unname(sf::st_coordinates(sf::st_centroid(shape)))[, 1:2, drop = FALSE]
+  if (!is_longlat(geometry)) return(at)
+  at <- at * pi / 180
+  globe <- cbind(cos(at[, 2]) * cos(at[, 1]), cos(at[, 2]) * sin(at[, 1]), sin(at[, 2]))
+  floor(globe * 2^33 + 0.5) / 2^33
+}
+
 new_pairs <- function(from, to, n) {
   low <- pmin(from, to)
   high <- pmax(from, to)

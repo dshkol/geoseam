@@ -5,14 +5,17 @@
 #' list of several, to the `seams` argument of [geoseam()].
 #'
 #' @details
-#' With `strength = 0` a border on the seam costs as much as any other, with 1
-#' it is free, and above 1 it is rewarded. Around 2 the seam is clearly
-#' preferred. From about 4 the reward can shape regions by itself: look for thin
-#' strips along the seam whose places have little in common. These steps are a
-#' rule of thumb from one map. If no region may cross the seam, use
-#' `never_cross` and not a high strength. Where several seams meet, the
-#' strongest one counts. The cost of an ordinary border is set by
-#' `compactness` in [geoseam()], so strength means nothing while that is 0.
+#' `strength` sets how strongly borders follow the seam. At 0 the seam makes no
+#' difference. At 1, the default, borders along it add nothing to border
+#' complexity, so they can go there without making the map less simple. Above 1
+#' they count in favour of the map: around 2 the seam is clearly preferred, and
+#' from about 4 it can shape regions by itself. Look then for thin strips along
+#' the seam whose places have little in common. These steps are a rule of thumb
+#' from one map. If no region may cross the seam, use `never_cross` and not a
+#' high strength. Where several seams meet, the strongest one counts.
+#'
+#' How much border complexity counts at all is set by `simplicity` in
+#' [geoseam()], so strength means nothing while that is 0.
 #'
 #' **Areas.** A column or a layer of polygons puts every place in one area, and
 #' the border between two neighbours is on the seam when their areas differ.
@@ -49,7 +52,7 @@
 #' @param x Where the seam is. A column of the data (`county`, or in quotes `"county"`), a vector with a
 #'   value for each place, or an sf or sfc layer of polygons or lines. It is
 #'   looked up in the data first, then where `seam()` is called.
-#' @param strength How strongly borders are drawn to the seam: 0 or more.
+#' @param strength How strongly borders follow the seam: 0 or more. See Details.
 #' @param never_cross If `TRUE`, no region may lie on both sides of the seam.
 #' @param as How to read a layer. `"auto"` takes polygons as areas and lines as
 #'   barriers. `"barrier"` lets polygons, such as a wide river or lakes,
@@ -65,7 +68,7 @@
 #' nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 #' road <- st_sfc(st_linestring(rbind(c(-84, 35.4), c(-76, 35.9))), crs = st_crs(nc))
 #'
-#' fit <- geoseam(nc, c(BIR74, SID74), k = 5, compactness = 0.4,
+#' fit <- geoseam(nc, c(BIR74, SID74), k = 5, simplicity = 0.4,
 #'   seams = seam(road), effort = 0.1, seed = 1)
 #' glance(fit)
 seam <- function(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier")) {

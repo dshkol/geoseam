@@ -72,7 +72,7 @@ looked up in the data first, then where <code>seam()</code> is called.</p></dd>
 
 
 <dt id="arg-strength">strength<a class="anchor" aria-label="anchor" href="#arg-strength"></a></dt>
-<dd><p>How strongly borders are drawn to the seam: 0 or more.</p></dd>
+<dd><p>How strongly borders follow the seam: 0 or more. See Details.</p></dd>
 
 
 <dt id="arg-never-cross">never_cross<a class="anchor" aria-label="anchor" href="#arg-never-cross"></a></dt>
@@ -92,14 +92,16 @@ separate the places on either side of them.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>With <code>strength = 0</code> a border on the seam costs as much as any other, with 1
-it is free, and above 1 it is rewarded. Around 2 the seam is clearly
-preferred. From about 4 the reward can shape regions by itself: look for thin
-strips along the seam whose places have little in common. These steps are a
-rule of thumb from one map. If no region may cross the seam, use
-<code>never_cross</code> and not a high strength. Where several seams meet, the
-strongest one counts. The cost of an ordinary border is set by
-<code>compactness</code> in <code><a href="geoseam.html">geoseam()</a></code>, so strength means nothing while that is 0.</p>
+    <p><code>strength</code> sets how strongly borders follow the seam. At 0 the seam makes no
+difference. At 1, the default, borders along it add nothing to border
+complexity, so they can go there without making the map less simple. Above 1
+they count in favour of the map: around 2 the seam is clearly preferred, and
+from about 4 it can shape regions by itself. Look then for thin strips along
+the seam whose places have little in common. These steps are a rule of thumb
+from one map. If no region may cross the seam, use <code>never_cross</code> and not a
+high strength. Where several seams meet, the strongest one counts.</p>
+<p>How much border complexity counts at all is set by <code>simplicity</code> in
+<code><a href="geoseam.html">geoseam()</a></code>, so strength means nothing while that is 0.</p>
 <p><strong>Areas.</strong> A column or a layer of polygons puts every place in one area, and
 the border between two neighbours is on the seam when their areas differ.
 A place goes to the polygon that covers the largest part of it, however
@@ -139,17 +141,17 @@ cross the antimeridian are not handled.</p>
 <span class="r-in"><span><span class="va">nc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_read.html" class="external-link">st_read</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"shape/nc.shp"</span>, package <span class="op">=</span> <span class="st">"sf"</span><span class="op">)</span>, quiet <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">road</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/sfc.html" class="external-link">st_sfc</a></span><span class="op">(</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st.html" class="external-link">st_linestring</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">84</span>, <span class="fl">35.4</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">76</span>, <span class="fl">35.9</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, crs <span class="op">=</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_crs.html" class="external-link">st_crs</a></span><span class="op">(</span><span class="va">nc</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="geoseam.html">geoseam</a></span><span class="op">(</span><span class="va">nc</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">BIR74</span>, <span class="va">SID74</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">5</span>, compactness <span class="op">=</span> <span class="fl">0.4</span>,</span></span>
+<span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="geoseam.html">geoseam</a></span><span class="op">(</span><span class="va">nc</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">BIR74</span>, <span class="va">SID74</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">5</span>, simplicity <span class="op">=</span> <span class="fl">0.4</span>,</span></span>
 <span class="r-in"><span>  seams <span class="op">=</span> <span class="fu">seam</span><span class="op">(</span><span class="va">road</span><span class="op">)</span>, effort <span class="op">=</span> <span class="fl">0.1</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 2 of the 5 regions are very small, against an average of 20: 3 (1 place), 5</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span>   (1 place).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Give a `min_size` to prevent that. `min_size = 5` is a quarter of the</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span>   average; `min_size = 0` allows small regions without this message.</span>
 <span class="r-in"><span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 5</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       k variance_explained borders_cut along_seams seam_pairs      </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>          </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>     5               66.6        17.7        17.1 <span style="color: #949494;">&lt;tibble [1 × 3]&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 6</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       k variance_explained border_complexity sprawl along_seams seam_pairs      </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>     5               66.6              17.7   97.6        17.1 <span style="color: #949494;">&lt;tibble [1 × 3]&gt;</span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

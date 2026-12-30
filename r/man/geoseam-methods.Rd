@@ -55,9 +55,12 @@ Together with the variance explained these add up to 100.
 \itemize{
 \item \code{k}, the number of regions.
 \item \code{variance_explained}, in percent.
-\item \code{borders_cut}, the percent of all borders between neighbours that separate
-regions, by count or by length as chosen in \code{border}.
-\item \code{along_seams}, the percent of those that lie on a seam.
+\item \code{border_complexity}, the percent of all pairs of neighbours that a border
+between regions separates, by count or by length as chosen in \code{border}.
+\item \code{sprawl}, how far places lie from the middle of their region, in percent of
+what it is with the whole map as one region. \code{NA} without a geometry.
+\item \code{along_seams}, the percent of the borders between regions that lie on a
+seam.
 \item \code{seam_pairs}, a list column with a tibble that has a row for each \code{seam}: how
 many \code{pairs} of neighbours it separates, and how many of those are \code{used}
 as borders between regions. \code{tidyr::unnest(glance(fit), seam_pairs)} gives

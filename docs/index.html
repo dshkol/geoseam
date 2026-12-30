@@ -11,9 +11,9 @@
 <script src="deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Divide a Map into Connected Regions of Similar Places">
-<meta name="description" content="Connected regions of similar places for sf objects, in base R, the tidyverse and data.table, with limits on size, simpler shapes, borders along existing lines, and a measure of how settled each border is.
+<meta name="description" content="Connected regions of similar places for sf objects, in base R, the tidyverse and data.table, with limits on size, simple borders, compact regions, borders along existing lines, and a measure of how settled each border is.
 ">
-<meta property="og:description" content="Connected regions of similar places for sf objects, in base R, the tidyverse and data.table, with limits on size, simpler shapes, borders along existing lines, and a measure of how settled each border is.
+<meta property="og:description" content="Connected regions of similar places for sf objects, in base R, the tidyverse and data.table, with limits on size, simple borders, compact regions, borders along existing lines, and a measure of how settled each border is.
 ">
 </head>
 <body>
@@ -97,7 +97,8 @@
 <span><span class="co">#&gt; &lt;geoseam&gt; 10 regions from 984 places</span></span>
 <span><span class="co">#&gt; Variables: log_income, degree, renters</span></span>
 <span><span class="co">#&gt; Variance explained: 65.1%</span></span>
-<span><span class="co">#&gt; Borders cut: 18.5%</span></span>
+<span><span class="co">#&gt; Border complexity: 18.5%</span></span>
+<span><span class="co">#&gt; Sprawl: 53.8%</span></span>
 <span><span class="co">#&gt; Region sizes: 200,298 to 1,083,896</span></span>
 <span><span class="co">#&gt; Left out for missing values: 14 places</span></span>
 <span><span class="co">#&gt; Search: effort 1, seed 1</span></span>
@@ -121,7 +122,7 @@
 <li>
 <code>augment(fit)</code>, <code>tidy(fit)</code> and <code>glance(fit)</code> work as in broom: a row for each place, for each region, and for the whole fit.</li>
 <li>
-<code>compare_options(fit)</code> shows what each option costs.</li>
+<code>compare_options(fit)</code> shows how much variance explained each option gives up.</li>
 <li>
 <code>stability(fit)</code> draws the regions again with noise in the data, and shows which borders come back.</li>
 </ul>

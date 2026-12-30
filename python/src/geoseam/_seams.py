@@ -50,8 +50,7 @@ def seam(
         A column of the data, a value for each place, or a layer of polygons or lines. A Series is matched by its index,
         an array goes by position.
     strength : float
-        How strongly borders are drawn to the seam. With 0 a border on it costs as much as any other, with 1 it is free,
-        and above 1 it is rewarded. Where several seams meet, the strongest one counts. See Notes.
+        How strongly borders follow the seam: 0 or more. Where several seams meet, the strongest one counts. See Notes.
     never_cross : bool
         If True, no region may lie on both sides of the seam.
     kind : {"auto", "areas", "barrier"}
@@ -63,9 +62,12 @@ def seam(
 
     Notes
     -----
-    **Strength.** Around 2 the seam is clearly preferred. From about 4 the reward can shape regions by itself: look for thin
-    strips along the seam whose places have little in common. These steps are a rule of thumb from one map. If no region may
-    cross the seam, use `never_cross` and not a high strength.
+    **Strength.** At 0 the seam makes no difference. At 1, the default, borders along it add nothing to border complexity,
+    so they can go there without making the map less simple. Above 1 they count in favour of the map: around 2 the seam is
+    clearly preferred, and from about 4 it can shape regions by itself. Look then for thin strips along the seam whose places
+    have little in common. These steps are a rule of thumb from one map. If no region may cross the seam, use `never_cross`
+    and not a high strength. How much border complexity counts at all is set by `simplicity` in :func:`geoseam`, so strength
+    means nothing while that is 0.
 
     **Areas.** A column or a layer of polygons puts every place in one area, and the border between two neighbours is on
     the seam when their areas differ. A place goes to the polygon that covers the largest part of it, however small, and

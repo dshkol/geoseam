@@ -164,7 +164,8 @@ and says what it joined:</p>
 <span><span class="co">#&gt; &lt;geoseam&gt; 4 regions from 258 places</span></span>
 <span><span class="co">#&gt; Variables: degree</span></span>
 <span><span class="co">#&gt; Variance explained: 72.7%</span></span>
-<span><span class="co">#&gt; Borders cut: 12.6%</span></span>
+<span><span class="co">#&gt; Border complexity: 12.6%</span></span>
+<span><span class="co">#&gt; Sprawl: 33.2%</span></span>
 <span><span class="co">#&gt; Search: effort 0.2, seed 1</span></span></code></pre></div>
 <p>A region can then reach across the gap. If it should not, make the
 regions of each piece by itself, as in the last section.</p>
@@ -190,10 +191,10 @@ them.</p>
 <span>  <span class="fu"><a href="../reference/geoseam.html">geoseam</a></span><span class="op">(</span><span class="va">degree</span>, k <span class="op">=</span> <span class="fl">6</span>, nb <span class="op">=</span> <span class="va">nb</span>, islands <span class="op">=</span> <span class="st">"link"</span>, effort <span class="op">=</span> <span class="fl">0.2</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="va">nearest</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 5</span></span></span>
-<span><span class="co">#&gt;       k variance_explained borders_cut along_seams seam_pairs      </span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>          </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>     6               80.6        16.6          <span style="color: #BB0000;">NA</span> <span style="color: #949494;">&lt;tibble [0 × 3]&gt;</span></span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 6</span></span></span>
+<span><span class="co">#&gt;       k variance_explained border_complexity sprawl along_seams seam_pairs      </span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>          </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>     6               80.6              16.6   79.4          <span style="color: #BB0000;">NA</span> <span style="color: #949494;">&lt;tibble [0 × 3]&gt;</span></span></span></code></pre></div>
 <p>With <code>nb</code> the data need no geometry at all, so a plain
 data frame works as well.</p>
 <p>Outlines that were simplified one by one, or drawn by different

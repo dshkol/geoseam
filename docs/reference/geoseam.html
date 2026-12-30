@@ -58,7 +58,7 @@ tidy() and glance() return the results as tables."></head><body>
     <p><code>geoseam()</code> groups the rows of an sf object, such as counties or census
 tracts, into <code>k</code> connected regions that are as alike inside as possible on
 the variables you choose. <code>fit$region</code> is the region of each row,
-<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the map, and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> describes the regions. <code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code>,
+<code><a href="https://r-spatial.github.io/sf/reference/plot.html" class="external-link">plot()</a></code> draws the map, and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> describes the regions. <code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code>,
 <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> and <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code> return the results as tables.</p>
     </div>
 
@@ -72,7 +72,8 @@ the variables you choose. <code>fit$region</code> is the region of each row,
 <span>  weight <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  min_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  max_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  compactness <span class="op">=</span> <span class="fl">0.4</span>,</span>
+<span>  simplicity <span class="op">=</span> <span class="fl">0.4</span>,</span>
+<span>  compactness <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  border <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"count"</span>, <span class="st">"length"</span><span class="op">)</span>,</span>
 <span>  seams <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  nb <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -122,20 +123,26 @@ a message names regions of a single place or below a tenth of the average;
 <code>min_size = 0</code> allows them without it.</p></dd>
 
 
+<dt id="arg-simplicity">simplicity<a class="anchor" aria-label="anchor" href="#arg-simplicity"></a></dt>
+<dd><p>How strongly to keep borders simple: 0 or more. One more
+percent of border complexity has to explain at least this many more points
+of the variation. The default of 0.4 is a starting point. See Details.</p></dd>
+
+
 <dt id="arg-compactness">compactness<a class="anchor" aria-label="anchor" href="#arg-compactness"></a></dt>
-<dd><p>The price of borders, in points of variance explained
-for each percent of all borders that is cut. 0 or more; 0 looks only at how
-alike places are. The default of 0.4 is a starting point. See Details.</p></dd>
+<dd><p>How strongly to keep regions compact: 0, the default, or
+more. One more percent of sprawl has to explain at least this many more
+points of the variation. Needs the geometry of the places. See Details.</p></dd>
 
 
 <dt id="arg-border">border<a class="anchor" aria-label="anchor" href="#arg-border"></a></dt>
-<dd><p><code>"count"</code> prices every pair of neighbours alike, <code>"length"</code> in
-proportion to the border they share.</p></dd>
+<dd><p>What border complexity counts: <code>"count"</code> every pair of
+neighbours alike, <code>"length"</code> in proportion to the border they share.</p></dd>
 
 
 <dt id="arg-seams">seams<a class="anchor" aria-label="anchor" href="#arg-seams"></a></dt>
 <dd><p>Where borders should preferably run: a <code><a href="seam.html">seam()</a></code> or a list of
-them. Does not work with <code>compactness = 0</code>, unless the seam is never crossed.</p></dd>
+them. Does not work with <code>simplicity = 0</code>, unless the seam is never crossed.</p></dd>
 
 
 <dt id="arg-nb">nb<a class="anchor" aria-label="anchor" href="#arg-nb"></a></dt>
@@ -194,18 +201,34 @@ read with <code><a href="https://rdrr.io/r/base/summary.html" class="external-li
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The search looks for the division that explains the most variation, less
-the price of its borders. Variance explained runs from 0, for one region, to
-100, for every place on its own.</p>
-<p><strong>The price of borders.</strong> Asked only for places that are alike, the search
-winds a border around single places to gain a sliver of similarity. So each
-border has a price, set by <code>compactness</code>. At the default of 0.4, another
-one percent of all pairs of neighbours is split only if that explains at
-least 0.4 points more of the variation. With 0 only similarity counts, and
-higher values give simpler shapes. The default is a judgement, not a derived
-or best value: a starting point that gave readable maps in our trials. Try a
-few values and look at the maps; <code><a href="compare_options.html">compare_options()</a></code> shows what the price
-costs in variance explained.</p>
+    <p>Regions are judged on three things, each in percent:</p><ul><li><p><strong>Variance explained:</strong> how alike the places in a region are. It is 0 for a
+single region and 100 if all places within each region are the same.</p></li>
+<li><p><strong>Border complexity:</strong> the share of all pairs of neighbours that a border
+between regions separates. A border that winds separates more pairs than a
+straight one.</p></li>
+<li><p><strong>Sprawl:</strong> how far places lie from the middle of their region. It is the
+average squared distance, in percent of what it is with the whole map as
+one region.</p></li>
+</ul><p>The search looks for the division with the highest variance explained, minus
+<code>simplicity</code> times border complexity, minus <code>compactness</code> times sprawl.
+Complexity goes up and sprawl goes down with the number of regions, so
+compare them only between maps with the same number.</p>
+<p><strong>Simple borders.</strong> Asked only for places that are alike, the search winds
+borders around single places to gain a sliver of similarity. <code>simplicity</code>
+sets how strongly it avoids that. At the default of 0.4, separating another
+one percent of all pairs of neighbours has to explain at least 0.4 points
+more of the variation. At 0 border complexity does not count, and higher
+values give simpler borders. The default is a judgement, not a derived or
+best value: a starting point that gave readable maps in our trials.</p>
+<p><strong>Compact regions.</strong> A region can have simple borders and still be long, or
+wrap around others. <code>compactness</code> draws the places of a region together. At
+1, another percent of sprawl has to explain at least one point more of the
+variation. It is 0 by default, because it can cost a lot of similarity, and
+because a ring of like suburbs may really be a ring. Every place counts the
+same, whatever its area, and large regions count for more than small ones, so
+it also favours regions of similar extent.</p>
+<p>Try a few values and look at the maps; <code><a href="compare_options.html">compare_options()</a></code> shows how much
+variance explained each option gives up.</p>
 <p><strong>Which division you get.</strong> The search is random, and longer searches find
 slightly better answers. It stops after a fixed amount of work, so the same
 seed and <code>effort</code> give the same regions on the same installation, however
@@ -232,13 +255,11 @@ the coordinates as they stand, so the answer does not depend on
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-spatial.github.io/sf/" class="external-link">sf</a></span><span class="op">)</span></span></span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>package ‘sf’ was built under R version 4.5.2</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Linking to GEOS 3.13.0, GDAL 3.8.5, PROJ 9.5.1; sf_use_s2() is TRUE</span>
 <span class="r-in"><span><span class="va">nc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_read.html" class="external-link">st_read</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"shape/nc.shp"</span>, package <span class="op">=</span> <span class="st">"sf"</span><span class="op">)</span>, quiet <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">nc</span><span class="op">$</span><span class="va">sids</span> <span class="op">&lt;-</span> <span class="fl">1000</span> <span class="op">*</span> <span class="va">nc</span><span class="op">$</span><span class="va">SID74</span> <span class="op">/</span> <span class="va">nc</span><span class="op">$</span><span class="va">BIR74</span></span></span>
 <span class="r-in"><span><span class="va">nc</span><span class="op">$</span><span class="va">nonwhite</span> <span class="op">&lt;-</span> <span class="va">nc</span><span class="op">$</span><span class="va">NWBIR74</span> <span class="op">/</span> <span class="va">nc</span><span class="op">$</span><span class="va">BIR74</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu">geoseam</span><span class="op">(</span><span class="va">nc</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sids"</span>, <span class="st">"nonwhite"</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">6</span>, compactness <span class="op">=</span> <span class="fl">0.3</span>, effort <span class="op">=</span> <span class="fl">0.1</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu">geoseam</span><span class="op">(</span><span class="va">nc</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sids"</span>, <span class="st">"nonwhite"</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">6</span>, simplicity <span class="op">=</span> <span class="fl">0.3</span>, effort <span class="op">=</span> <span class="fl">0.1</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 1 of the 6 regions is very small, against an average of 16.7: 5 (1 place).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Give a `min_size` to prevent that. `min_size = 5` is a quarter of the</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span>   average; `min_size = 0` allows small regions without this message.</span>
@@ -246,7 +267,8 @@ the coordinates as they stand, so the answer does not depend on
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;geoseam&gt; 6 regions from 100 places</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Variables: sids, nonwhite</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Variance explained: 69.3%</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Borders cut: 15.2%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Border complexity: 15.2%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Sprawl: 23.6%</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Search: effort 0.1, seed 1</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="geoseam-1.png" alt="" width="700" height="433"></span>
@@ -254,7 +276,7 @@ the coordinates as they stand, so the answer does not depend on
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># the same in a pipe</span></span></span>
 <span class="r-in"><span><span class="va">nc</span> <span class="op">|&gt;</span></span></span>
-<span class="r-in"><span>  <span class="fu">geoseam</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">sids</span>, <span class="va">nonwhite</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">6</span>, compactness <span class="op">=</span> <span class="fl">0.3</span>, effort <span class="op">=</span> <span class="fl">0.1</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu">geoseam</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">sids</span>, <span class="va">nonwhite</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">6</span>, simplicity <span class="op">=</span> <span class="fl">0.3</span>, effort <span class="op">=</span> <span class="fl">0.1</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> 1 of the 6 regions is very small, against an average of 16.7: 5 (1 place).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Give a `min_size` to prevent that. `min_size = 5` is a quarter of the</span>
@@ -279,10 +301,10 @@ the coordinates as they stand, so the answer does not depend on
 <span class="r-in"><span>  <span class="fu">geoseam</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">sids</span>, <span class="va">nonwhite</span><span class="op">)</span>, k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">8</span><span class="op">)</span>, weight <span class="op">=</span> <span class="va">BIR74</span>, min_size <span class="op">=</span> <span class="fl">20000</span>,</span></span>
 <span class="r-in"><span>    effort <span class="op">=</span> <span class="fl">0.1</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance</a></span><span class="op">(</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 5</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       k variance_explained borders_cut along_seams seam_pairs      </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>          </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>     8               66.8        32.0          <span style="color: #BB0000;">NA</span> <span style="color: #949494;">&lt;tibble [0 × 3]&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 6</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       k variance_explained border_complexity sprawl along_seams seam_pairs      </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>     8               66.8              32.0   12.5          <span style="color: #BB0000;">NA</span> <span style="color: #949494;">&lt;tibble [0 × 3]&gt;</span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

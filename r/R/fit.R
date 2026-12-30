@@ -1,9 +1,9 @@
 # The work behind geoseam() and geoseam_vec(): from columns, shapes and options to a problem for the core.
 
 # `x` is a numeric matrix, `geometry` an sfc or NULL, `seams` come from evaluate_seams(). Returns the
-# problem without missing places, with every pair of neighbours, what a border on it costs before
-# seams, and which seams it lies on. compare_options() changes one part of it and solves again.
-new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness, border, seams, nb,
+# problem without missing places, with every pair of neighbours, what a border on it adds to border
+# complexity before seams, and which seams it lies on. compare_options() changes one part of it and solves again.
+new_problem <- function(x, geometry, k, weight, min_size, max_size, simplicity, compactness, border, seams, nb,
                         corners, islands, na, standardize, effort, seconds, seed, cores, call) {
   n <- nrow(x)
   k <- check_k(k, n, call)
@@ -12,6 +12,7 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
   if (!is.null(min_size) && !is.null(max_size) && min_size > max_size) {
     stop_geoseam("{.arg min_size} ({min_size}) is above {.arg max_size} ({max_size}).", "input", call)
   }
+  simplicity <- check_number(simplicity, "simplicity", call, least = 0)
   compactness <- check_number(compactness, "compactness", call, least = 0)
   effort <- check_number(effort, "effort", call, above = 0)
   if (!is.null(seconds)) seconds <- check_number(seconds, "seconds", call, above = 0)
@@ -21,13 +22,13 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
     stop_geoseam("{.arg corners} says how to work out neighbours from the polygons, and {.arg nb} already gives them. Leave one out.", "nb", call)
   }
   weight <- check_weight(weight, n, call)
-  priced <- !vapply(seams, function(s) s$never_cross, NA)
-  if (compactness == 0 && any(priced)) {
+  preferred <- !vapply(seams, function(s) s$never_cross, NA)
+  if (simplicity == 0 && any(preferred)) {
     stop_geoseam(
       c(
-        "{.arg seams} do nothing with {.code compactness = 0}.",
-        "x" = "A seam makes some borders cheaper than others, and at 0 every border is free already.",
-        "i" = "Leave {.arg compactness} at its default of 0.4 or give another price above 0, or use {.code never_cross = TRUE} to forbid crossing the seam."
+        "{.arg seams} do nothing with {.code simplicity = 0}.",
+        "x" = "Borders along a seam add less to border complexity, and at 0 border complexity does not count.",
+        "i" = "Leave {.arg simplicity} at its default of 0.4 or give another value above 0, or use {.code never_cross = TRUE} to forbid crossing the seam."
       ),
       "seam", call
     )
@@ -38,6 +39,10 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
   all <- geometry
   if (!is.null(geometry)) geometry <- geometry[used]
   m <- length(used)
+  at <- locations(geometry)
+  if (compactness > 0 && is.null(at)) {
+    stop_geoseam("{.arg compactness} needs to know where the places are: {if (is.null(geometry)) 'give their geometry' else 'some have an empty geometry'}.", "input", call)
+  }
   if (is.null(nb)) {
     if (is.null(geometry)) {
       stop_geoseam(
@@ -62,17 +67,17 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
   })
   marks <- mark_pairs(seams, pairs, geometry, call)
   if (islands == "link") {
-    blocked <- rowSums(marks[, !priced, drop = FALSE]) > 0
-    links <- join_islands(pairs, blocked, seams[!priced], geometry, all, used, call)
+    blocked <- rowSums(marks[, !preferred, drop = FALSE]) > 0
+    links <- join_islands(pairs, blocked, seams[!preferred], geometry, all, used, call)
     marks <- rbind(marks, mark_pairs(seams, links, geometry, call))
     pairs <- Map(c, pairs, links)
-    tell_links(links, pieces(m, pairs), used, any(!priced))
+    tell_links(links, pieces(m, pairs), used, any(!preferred))
     sorted <- order(pairs$from, pairs$to)
     pairs <- pick_pairs(pairs, sorted)
     marks <- marks[sorted, , drop = FALSE]
   }
   # a seam that kept pieces of the map apart does something, also when no pair of neighbours is on it
-  warn_seams(seams, marks, was_apart & !priced)
+  warn_seams(seams, marks, was_apart & !preferred)
   list(
     x = x[used, , drop = FALSE],
     used = used,
@@ -82,13 +87,15 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, compactness,
     border = if (border == "length") border_lengths(pairs, geometry, call) else rep(1, length(pairs$from)),
     marks = marks,
     strength = vapply(seams, function(s) s$strength, 0),
-    never_cross = !priced,
+    never_cross = !preferred,
     islands = islands,
     k = k,
     weight = if (is.null(weight)) NULL else weight[used],
     min_size = min_size,
     max_size = max_size,
+    simplicity = simplicity,
     compactness = compactness,
+    at = at,
     border_unit = border,
     standardize = standardize,
     effort = effort,
@@ -164,15 +171,42 @@ complete_places <- function(x, weight, seams, na, call) {
   which(!gone)
 }
 
-# Points (percent of all variation) that a border on each pair costs.
+# What a border on each pair takes off the score, in points (percent of all variation).
 border_prices <- function(problem) {
   total <- sum(problem$border)
-  if (problem$compactness == 0 || total == 0) return(numeric(length(problem$border)))
+  if (problem$simplicity == 0 || total == 0) return(numeric(length(problem$border)))
   strength <- numeric(length(problem$border))
   for (j in which(!problem$never_cross)) {
     strength <- pmax(strength, problem$strength[j] * problem$marks[, j])
   }
-  100 * problem$compactness * problem$border / total * (1 - strength)
+  100 * problem$simplicity * problem$border / total * (1 - strength)
+}
+
+# The values for the core. With `compactness` the location of each place goes in as further variables, spread so that
+# `compactness` points of variation are lost for each percent of sprawl. The core counts in percent of everything it is
+# given, which is `total` times the variation of the variables.
+core_values <- function(problem) {
+  z <- scaled_values(problem$x, problem$standardize)
+  at <- if (problem$compactness > 0) scaled_values(problem$at, FALSE)
+  if (is.null(at) || all(at == 0)) return(list(values = z, total = 1))
+  varies <- any(z != 0)
+  if (varies) z <- z / max(abs(z))
+  at <- at / max(abs(at))
+  spread <- if (varies) sum(z^2) else 1
+  list(
+    values = cbind(z, at * sqrt(problem$compactness * spread / sum(at^2))),
+    total = problem$compactness + varies
+  )
+}
+
+# What is left inside each region of the variation in the columns of `z`, which are centred, in percent of all of it.
+left_inside <- function(z, labels, k) {
+  largest <- max(abs(z))
+  if (largest == 0) return(rep(NA_real_, k))
+  z <- z / largest
+  by_region <- function(v) rowsum(v, labels, reorder = TRUE)
+  left <- rowSums(by_region(z^2)) - rowSums(by_region(z)^2) / tabulate(labels, k)
+  100 * pmax(unname(left), 0) / sum(z^2)
 }
 
 solve_problem <- function(problem, call) {
@@ -180,8 +214,9 @@ solve_problem <- function(problem, call) {
   blocked <- rowSums(problem$marks[, problem$never_cross, drop = FALSE]) > 0
   open <- pick_pairs(problem$pairs, !blocked)
   check_areas(problem, open, call)
+  given <- core_values(problem)
   answer <- solve_cpp(
-    t(scaled_values(problem$x, problem$standardize)), open$from, open$to, border_prices(problem)[!blocked],
+    t(given$values), open$from, open$to, border_prices(problem)[!blocked] / given$total,
     problem$weight %||% numeric(), problem$min_size %||% -Inf, problem$max_size %||% Inf,
     problem$k[1], problem$k[2], problem$seed, problem$effort, problem$seconds %||% 0, problem$cores
   )
@@ -201,11 +236,12 @@ solve_problem <- function(problem, call) {
   list(
     labels = labels,
     k = answer$k,
-    # with variables that do not vary there is nothing to explain
-    variance_explained = if (all(scaled_values(problem$x, problem$standardize) == 0)) NA_real_ else 100 - answer$variation,
-    borders_cut = if (length(cut) > 0L) 100 * sum(problem$border[cut]) / sum(problem$border) else 0,
+    # NA with variables that do not vary: there is nothing to explain
+    variance_explained = 100 - sum(left_inside(scaled_values(problem$x, problem$standardize), labels, answer$k)),
+    border_complexity = if (length(cut) > 0L) 100 * sum(problem$border[cut]) / sum(problem$border) else 0,
+    sprawl = if (is.null(problem$at)) NA_real_ else sum(left_inside(scaled_values(problem$at, FALSE), labels, answer$k)),
     along_seams = if (ncol(problem$marks) > 0L && any(cut)) 100 * sum(problem$border[cut & on]) / sum(problem$border[cut]) else NA_real_,
-    cost = answer$cost,
+    cost = answer$cost * given$total,
     moves = answer$moves
   )
 }

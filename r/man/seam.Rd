@@ -11,7 +11,7 @@ seam(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier"))
 value for each place, or an sf or sfc layer of polygons or lines. It is
 looked up in the data first, then where \code{seam()} is called.}
 
-\item{strength}{How strongly borders are drawn to the seam: 0 or more.}
+\item{strength}{How strongly borders follow the seam: 0 or more. See Details.}
 
 \item{never_cross}{If \code{TRUE}, no region may lie on both sides of the seam.}
 
@@ -29,14 +29,17 @@ of counties or of an earlier set of regions, or a map layer. Give one, or a
 list of several, to the \code{seams} argument of \code{\link[=geoseam]{geoseam()}}.
 }
 \details{
-With \code{strength = 0} a border on the seam costs as much as any other, with 1
-it is free, and above 1 it is rewarded. Around 2 the seam is clearly
-preferred. From about 4 the reward can shape regions by itself: look for thin
-strips along the seam whose places have little in common. These steps are a
-rule of thumb from one map. If no region may cross the seam, use
-\code{never_cross} and not a high strength. Where several seams meet, the
-strongest one counts. The cost of an ordinary border is set by
-\code{compactness} in \code{\link[=geoseam]{geoseam()}}, so strength means nothing while that is 0.
+\code{strength} sets how strongly borders follow the seam. At 0 the seam makes no
+difference. At 1, the default, borders along it add nothing to border
+complexity, so they can go there without making the map less simple. Above 1
+they count in favour of the map: around 2 the seam is clearly preferred, and
+from about 4 it can shape regions by itself. Look then for thin strips along
+the seam whose places have little in common. These steps are a rule of thumb
+from one map. If no region may cross the seam, use \code{never_cross} and not a
+high strength. Where several seams meet, the strongest one counts.
+
+How much border complexity counts at all is set by \code{simplicity} in
+\code{\link[=geoseam]{geoseam()}}, so strength means nothing while that is 0.
 
 \strong{Areas.} A column or a layer of polygons puts every place in one area, and
 the border between two neighbours is on the seam when their areas differ.
@@ -77,7 +80,7 @@ library(sf)
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 road <- st_sfc(st_linestring(rbind(c(-84, 35.4), c(-76, 35.9))), crs = st_crs(nc))
 
-fit <- geoseam(nc, c(BIR74, SID74), k = 5, compactness = 0.4,
+fit <- geoseam(nc, c(BIR74, SID74), k = 5, simplicity = 0.4,
   seams = seam(road), effort = 0.1, seed = 1)
 glance(fit)
 }
