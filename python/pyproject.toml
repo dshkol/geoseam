@@ -49,7 +49,7 @@ input = "src/geoseam/_version.py"
 [tool.cibuildwheel]
 # One wheel for each system serves every Python from 3.12, through the stable ABI.
 build = "cp312-*"
-skip = "*-musllinux_*"
+skip = ["*-musllinux_*", "*-win32"]  # NumPy has no 32-bit wheels for Windows
 test-groups = ["test"]
 test-command = "python -m pytest -q {package}/tests"
 
