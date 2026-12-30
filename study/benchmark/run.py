@@ -33,7 +33,7 @@ def rgeoda(method):
 
 
 # One core for geoSEAM, as the others have. With its default options it stops by effort and not by the clock.
-METHODS = {"geoseam": lambda X, e, k, s, seed: geoseam.regions(X, e, k, compactness=0, seconds=s, seed=seed, cores=1), "geoseam-default": lambda X, e, k, s, seed: geoseam.regions(X, e, k, seed=seed), "ward": ward, "redcap-azp": rgeoda("redcap-azp"), "skater": rgeoda("skater")}
+METHODS = {"geoseam": lambda X, e, k, s, seed: geoseam.regions(X, e, k, compactness=0, min_size=0, seconds=s, seed=seed, cores=1), "geoseam-default": lambda X, e, k, s, seed: geoseam.regions(X, e, k, min_size=0, seed=seed), "ward": ward, "redcap-azp": rgeoda("redcap-azp"), "skater": rgeoda("skater")}
 
 
 def main():
