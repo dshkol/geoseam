@@ -14,7 +14,7 @@ from scipy.sparse import coo_matrix
 import geoseam
 
 ROOT = Path(__file__).resolve().parent.parent
-NAMES = {"geoseam": "geoSEAM", "ward": "Ward with contiguity (scikit-learn)", "redcap-azp": "AZP annealing from REDCAP (rgeoda)", "skater": "SKATER (rgeoda)"}
+NAMES = {"geoseam": "geoSEAM", "geoseam-default": "geoSEAM, default options", "ward": "Ward with contiguity (scikit-learn)", "redcap-azp": "AZP annealing from REDCAP (rgeoda)", "skater": "SKATER (rgeoda)"}
 
 
 def ward(X, e, k, seconds, seed):
@@ -32,7 +32,8 @@ def rgeoda(method):
     return run
 
 
-METHODS = {"geoseam": lambda X, e, k, s, seed: geoseam.regions(X, e, k, compactness=0, seconds=s, seed=seed), "ward": ward, "redcap-azp": rgeoda("redcap-azp"), "skater": rgeoda("skater")}
+# One core for geoSEAM, as the others have. With its default options it stops by effort and not by the clock.
+METHODS = {"geoseam": lambda X, e, k, s, seed: geoseam.regions(X, e, k, compactness=0, seconds=s, seed=seed, cores=1), "geoseam-default": lambda X, e, k, s, seed: geoseam.regions(X, e, k, seed=seed), "ward": ward, "redcap-azp": rgeoda("redcap-azp"), "skater": rgeoda("skater")}
 
 
 def main():
