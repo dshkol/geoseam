@@ -5,7 +5,16 @@
 \alias{geoseam-package}
 \title{geoseam: Divide a Map into Connected Regions of Similar Places}
 \description{
-Groups the places on a map, such as counties or census tracts, into connected regions that are as alike inside as possible. The number of regions can be fixed or a range, regions can be held to limits on size or population, borders can carry a price that makes regions compact, and borders can be drawn towards existing lines such as county borders. Works on 'sf' objects in 'tidyverse' pipelines. The search is simulated annealing that exchanges places and merges and splits regions, after "ReCom" by DeFord, Duchin and Solomon (2021) \doi{10.1162/99608f92.eb30390f}, with good answers combined.
+Groups the places on a map, such as counties or census tracts, into connected regions that are as alike inside as possible. The number of regions can be fixed or a range, regions can be held to limits on size or population, borders can carry a price that makes regions compact, and borders can be drawn towards existing lines such as county borders. Shows how settled each border is when the data change a little. Works on 'sf' objects in 'tidyverse' pipelines. The search is simulated annealing that exchanges places and merges and splits regions, after the "ReCom" method of DeFord, Duchin and Solomon (2021) \doi{10.1162/99608f92.eb30390f}, with good answers combined.
+}
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://dshkol.github.io/geoseam/}
+  \item \url{https://github.com/dshkol/geoseam}
+  \item Report bugs at \url{https://github.com/dshkol/geoseam/issues}
+}
+
 }
 \author{
 \strong{Maintainer}: Dmitry Shkolnik \email{maintainer@example.com} [copyright holder]

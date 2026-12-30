@@ -1,0 +1,8 @@
+bibentry(
+  bibtype = "Manual",
+  title = "geoseam: Divide a Map into Connected Regions of Similar Places",
+  author = person("Dmitry", "Shkolnik"),
+  year = sub("-.*", "", if (is.null(meta$`Date/Publication`)) "2026" else meta$`Date/Publication`),
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/dshkol/geoseam"
+)

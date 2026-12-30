@@ -1,3 +1,9 @@
+# geoseam 0.5.1
+
+* Two datasets, `philadelphia` and `schuylkill`: the 998 census tracts around Philadelphia with estimates and margins of error, and the river that runs through them.
+* Six vignettes: a start, shape and size, seams, stability, difficult data, and the method.
+* The regions are the same as in 0.5.0.
+
 # geoseam 0.5.0
 
 * `stability()` shows how settled each border and each place is: it draws the regions again many times with noise added to the data, and counts how often every border comes back and every place stays in its region. `augment()` also gives the region a place could as well be in, `tidy()` the borders as lines, and `plot()` a map of either. It says beforehand how long it will take, and shows a progress bar.

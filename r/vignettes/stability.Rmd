@@ -1,0 +1,104 @@
+---
+title: "How settled are the borders?"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{How settled are the borders?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5, dpi = 80, out.width = "100%",
+  eval = requireNamespace("dplyr", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)
+)
+```
+
+A map of regions looks equally sure of every border on it. Some borders follow a sharp change and would be drawn again from slightly different data. Others cross a gradual slope, and could run one place further and explain nearly as much. `stability()` tells them apart.
+
+```{r setup, message = FALSE, warning = FALSE}
+library(sf)
+library(dplyr)
+library(ggplot2)
+library(geoseam)
+
+theme_set(theme_void())
+```
+
+```{r}
+city <- philadelphia |>
+  filter(county == "Philadelphia") |>
+  mutate(log_income = log(income), log_home = log(home_value)) |>
+  filter(!is.na(log_income), !is.na(log_home))
+
+fit <- city |>
+  geoseam(c(log_income, log_home), k = 8, min_size = 15, islands = "link", effort = 0.2, seed = 1)
+```
+
+## Draw the regions again
+
+`stability()` adds a little noise to the data, draws the regions again, and does so many times. `noise = 0.25` adds noise with a quarter of the standard deviation of each variable.
+
+```{r}
+settled <- stability(fit, noise = 0.25, times = 20, seed = 1, progress = FALSE)
+settled
+```
+
+```{r, fig.alt = c("Philadelphia by how often each tract keeps its region. Tracts in the middle of regions nearly always stay, and those that move lie along some of the borders.", "The same map with borders drawn darker and wider the more often they come back.")}
+plot(settled)
+plot(settled, type = "borders")
+```
+
+## Where could a place go instead?
+
+`augment()` gives the share of redraws in which each place stays in its region, `.stays`, and the region it goes to most often otherwise. These are the places to discuss with someone who knows the area. If they want one of them moved, the data have little against it.
+
+```{r}
+augment(settled) |>
+  st_drop_geometry() |>
+  filter(.stays < 40) |>
+  select(geoid, income, home_value, .region, .stays, .runner_up, .runner_up_share) |>
+  arrange(.stays)
+```
+
+`tidy()` has one row for each border, as lines. It includes borders that are not on the map but came up in a redraw, with `.drawn` as `FALSE`:
+
+```{r}
+tidy(settled) |>
+  st_drop_geometry() |>
+  count(.drawn, often = .redraws >= 50)
+```
+
+## Use the errors you know
+
+How much noise is right? A share of the spread is a guess. If the figures come with standard errors, use those: `noise` takes a data frame with a row for every place and a column for every variable.
+
+The American Community Survey publishes margins of error for 90 percent confidence, which are 1.645 standard errors. Our variables are logarithms, and the standard error of a logarithm is about the standard error divided by the value.
+
+```{r}
+errors <- city |>
+  st_drop_geometry() |>
+  transmute(
+    log_income = income_moe / 1.645 / income,
+    log_home = home_value_moe / 1.645 / home_value
+  )
+
+survey <- stability(fit, noise = errors, times = 20, seed = 1, progress = FALSE)
+
+bind_rows(glance(settled), glance(survey)) |>
+  mutate(noise = c("a quarter of the spread", "survey errors"), .before = 1)
+```
+
+On this map a quarter of the spread turns out to be close to the error of the survey. With the errors the question becomes a concrete one: had the survey happened to ask other households, which borders would still be there?
+
+```{r, fig.alt = "Borders drawn darker and wider the more often they come back when the survey errors are used as noise."}
+plot(survey, type = "borders")
+```
+
+## What the shares mean
+
+They are percentages of redraws at the noise you chose, and not the chance that a border is right. More noise makes everything look less settled. With 20 redraws, a share near 50 percent is uncertain by about 22 points either way; with 200, by about 7.
+
+A border can also come back every time for a reason that is not in the data: a minimum size, a seam that is never crossed, or a narrow neck in the map.
+
+Every redraw is a full search, so this is the slowest thing in the package. Fifty redraws take about fifty times as long as the fit. A message says how long to expect when it is more than half a minute, a progress bar shows the time left, and `cores` helps.

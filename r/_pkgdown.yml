@@ -1,0 +1,22 @@
+# Built locally only until the repository is public: Rscript -e 'options(pkgdown.internet = FALSE); pkgdown::build_site()'
+url: https://dshkol.github.io/geoseam/
+destination: docs
+template:
+  bootstrap: 5
+  light-switch: true
+
+reference:
+  - title: Make regions
+    contents: [geoseam, geoseam_vec, seam]
+  - title: Read and judge them
+    contents: [geoseam-methods, compare_options, stability]
+  - title: Data
+    contents: [philadelphia, schuylkill]
+
+articles:
+  - title: Using geoseam
+    navbar: Using geoseam
+    contents: [geoseam, shape-and-size, seams, stability, your-data]
+  - title: Background
+    navbar: Background
+    contents: method

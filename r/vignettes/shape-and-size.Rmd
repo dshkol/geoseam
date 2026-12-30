@@ -1,0 +1,122 @@
+---
+title: "Shape, size and number of regions"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Shape, size and number of regions}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5, dpi = 80, out.width = "100%",
+  eval = requireNamespace("dplyr", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)
+)
+```
+
+The best regions on paper are often no use in practice: they wind around single places, one holds half the population, or there are too many to work with. This vignette is about the options that settle such things, and about finding out what each of them costs.
+
+```{r setup, message = FALSE, warning = FALSE}
+library(sf)
+library(dplyr)
+library(ggplot2)
+library(geoseam)
+
+theme_set(theme_void())
+```
+
+```{r}
+tracts <- philadelphia |>
+  mutate(log_income = log(income)) |>
+  filter(!is.na(income), !is.na(degree), !is.na(renters))
+
+regions <- function(..., effort = 0.3) {
+  geoseam(tracts, c(log_income, degree, renters), ..., islands = "link", effort = effort, seed = 1)
+}
+```
+
+`regions()` saves repeating the data and the variables. The low `effort` keeps this page quick to build.
+
+## Simpler shapes
+
+Asked only for places that are alike, the search winds borders around single tracts to gain a sliver of similarity. So every border has a price, `compactness`. At the default of 0.4, another one percent of neighbouring pairs is separated only if that explains at least 0.4 points more of the variation. At 0 only similarity counts.
+
+```{r, fig.height = 7.4, message = FALSE, fig.alt = "Four maps of eight regions at compactness 0, 0.4, 1 and 2. The borders wind less as the price goes up, and at 2 the suburbs are one region."}
+prices <- c(0, 0.4, 1, 2)
+fits <- lapply(prices, \(price) regions(k = 8, min_size = 30, compactness = price))
+
+outlines <- Map(\(fit, price) mutate(tidy(fit), price = paste("compactness", price)), fits, prices) |>
+  bind_rows()
+
+ggplot(outlines) +
+  geom_sf(aes(fill = degree), colour = "black", linewidth = 0.3) +
+  facet_wrap(vars(price)) +
+  scale_fill_viridis_c(option = "mako", direction = -1, name = "degree, %") +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+fits |>
+  lapply(glance) |>
+  bind_rows() |>
+  transmute(compactness = prices, variance_explained, borders_cut)
+```
+
+Much of the winding can go at little cost, because the first borders to disappear are those that explained least. The default is a judgement that gave readable maps in our trials, and not a derived or best value. Try a few prices and look at the maps.
+
+`border = "length"` prices each border by its length and not as one pair of neighbours. It matters where places differ a lot in size, as large rural tracts and small city ones do.
+
+## Regions of a certain size
+
+`min_size` and `max_size` count places, unless `weight` names something else to count. For planning that is usually population:
+
+```{r}
+districts <- regions(k = 12, weight = population, min_size = 250000, max_size = 450000)
+
+tidy(districts) |>
+  st_drop_geometry() |>
+  select(.region, .places, .size, log_income, degree, renters)
+```
+
+`weight` only counts towards the limits. It does not make populous tracts more important in the comparison.
+
+If no division meets the conditions, `geoseam()` says which ones clash instead of returning something close:
+
+```{r, error = TRUE}
+regions(k = 12, weight = population, min_size = 400000)
+```
+
+## How many regions
+
+geoseam does not choose the number for you, because the data rarely do. More regions always explain more, so a curve of variance explained keeps rising:
+
+```{r, fig.alt = "Variance explained against the number of regions, rising steeply up to about six regions and slowly after that."}
+numbers <- c(2, 4, 6, 8, 12, 16, 24, 32)
+
+curve <- lapply(numbers, \(k) glance(regions(k = k, min_size = 0, effort = 0.1))) |>
+  bind_rows()
+
+ggplot(curve, aes(k, variance_explained)) +
+  geom_line() +
+  geom_point() +
+  labs(x = "number of regions", y = "variance explained, %") +
+  theme_minimal()
+```
+
+Such a curve shows where extra regions begin to add little. What the regions are for usually says more: how many field offices there are, or how many people one region must have for its rates to be reliable.
+
+In that second case give a range. With a limit on size, the search picks the number that does best within it:
+
+```{r}
+regions(k = c(5, 20), weight = population, min_size = 200000)
+```
+
+## What did that cost?
+
+`compare_options()` makes the regions again without each option in turn. `gain` is what leaving the option out would explain in addition, and `moved` is the share of tracts that would change region.
+
+```{r}
+compare_options(districts)
+```
+
+Small differences are partly chance, more so at a low `effort`.

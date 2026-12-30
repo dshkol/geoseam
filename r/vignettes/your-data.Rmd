@@ -1,0 +1,118 @@
+---
+title: "Missing values, islands and your own neighbours"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Missing values, islands and your own neighbours}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5, dpi = 80, out.width = "100%",
+  eval = requireNamespace("dplyr", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)
+)
+```
+
+Real maps have gaps, islands and odd shapes. geoseam stops and names the rows instead of deciding quietly what to do about them. This vignette shows the messages you may meet and the choices they offer.
+
+```{r setup, message = FALSE, warning = FALSE}
+library(sf)
+library(dplyr)
+library(ggplot2)
+library(geoseam)
+
+theme_set(theme_void())
+```
+
+## Missing values
+
+```{r, error = TRUE}
+tracts <- philadelphia |>
+  mutate(log_income = log(income))
+
+tracts |>
+  geoseam(c(log_income, renters), k = 8)
+```
+
+`na = "omit"` leaves those tracts out of the search. They stay in the result, with `NA` as their region.
+
+```{r, message = FALSE}
+fit <- tracts |>
+  geoseam(c(log_income, renters), k = 8, na = "omit", islands = "link", effort = 0.2, seed = 1)
+
+augment(fit) |>
+  st_drop_geometry() |>
+  count(.region)
+```
+
+Filling the gaps, for instance with the average of the neighbours, is a decision about your data that geoseam leaves to you.
+
+## Scales and skew
+
+Variables get the same spread before places are compared, so dollars and percentages count alike. Two things are left to you:
+
+* **Skewed variables.** A few very rich tracts can take up regions of their own. A logarithm, as above, often helps.
+* **Variables that say the same thing.** Income, home value and education are closely related. Using all three gives that one theme three votes.
+
+If your variables are on a common scale already, such as shares of the same total, keep it with `standardize = FALSE`.
+
+## Islands
+
+Regions have to be connected, so a map in several pieces needs a decision. The error names the pieces:
+
+```{r, error = TRUE}
+two <- philadelphia |>
+  filter(county %in% c("Bucks", "Chester"), !is.na(degree))
+
+two |>
+  geoseam(degree, k = 4)
+```
+
+`islands = "link"` joins each piece to the nearest place, and says what it joined:
+
+```{r}
+two |>
+  geoseam(degree, k = 4, islands = "link", effort = 0.2, seed = 1)
+```
+
+A region can then reach across the gap. If it should not, make the regions of each piece by itself, as in the last section.
+
+## Who is a neighbour
+
+Places are neighbours when their outlines share an edge. With `corners = TRUE`, touching at a single point is enough, and a region can then hang together at that point.
+
+Anything else goes into `nb`: travel times, ferries, or the k nearest places for data that are points. It takes an `nb` object from spdep, or a list column as sfdep makes them.
+
+```{r, eval = requireNamespace("sfdep", quietly = TRUE) && requireNamespace("dplyr", quietly = TRUE)}
+points <- philadelphia |>
+  filter(!is.na(degree)) |>
+  st_point_on_surface() |>
+  suppressWarnings() |>
+  mutate(nb = sfdep::st_knn(geometry, k = 6))
+
+nearest <- points |>
+  geoseam(degree, k = 6, nb = nb, islands = "link", effort = 0.2, seed = 1)
+
+glance(nearest)
+```
+
+With `nb` the data need no geometry at all, so a plain data frame works as well.
+
+Outlines that were simplified one by one, or drawn by different hands, may not share exact edges. Then neighbours are missed, and the map falls into many pieces. Clean the layer first, for example with `st_snap()` or a simplification that keeps shared edges.
+
+## Regions within groups
+
+`geoseam_vec()` works on columns and returns a factor, so it fits into `mutate()`. On grouped data it makes regions within each group:
+
+```{r}
+within <- philadelphia |>
+  filter(!is.na(degree), !is.na(renters)) |>
+  group_by(county) |>
+  mutate(region = geoseam_vec(pick(degree, renters), geometry, k = 3, min_size = 10, islands = "link", effort = 0.1)) |>
+  ungroup()
+
+table(within$county, within$region)
+```
+
+This is the same as a seam that is never crossed, except that you decide how many regions each county gets.

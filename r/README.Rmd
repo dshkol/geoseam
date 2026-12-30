@@ -1,0 +1,63 @@
+---
+output: github_document
+---
+
+<!-- README.md is made from README.Rmd. Edit that one, then run devtools::build_readme(). -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.path = "man/figures/README-", fig.width = 8, fig.height = 4.6, dpi = 110, out.width = "100%")
+```
+
+# geoseam
+
+geoseam divides a map into connected regions whose places are as alike as possible, for sf objects in tidyverse pipelines. You choose the variables and the number of regions, and can set limits on population, ask for simpler shapes, or have borders follow counties and rivers. It then shows which of the borders are firm.
+
+It is the R package of [geoSEAM](https://github.com/dshkol/geoseam). There is one for Python too, with the same solver and the same answers.
+
+## Installation
+
+The package is not on CRAN yet. It needs a C++ compiler, which on Windows comes with [Rtools](https://cran.r-project.org/bin/windows/Rtools/) and on macOS with the Xcode command line tools.
+
+```r
+# install.packages("remotes")
+remotes::install_github("dshkol/geoseam", subdir = "r")
+```
+
+## Example
+
+Ten regions of the census tracts around Philadelphia, alike in income, education and renting, with at least 200,000 people in each:
+
+```{r example, message = FALSE, warning = FALSE, fig.alt = "Household income by census tract around Philadelphia, with the borders of ten regions drawn over it."}
+library(sf)
+library(dplyr)
+library(ggplot2)
+library(geoseam)
+
+fit <- philadelphia |>
+  mutate(log_income = log(income)) |>
+  geoseam(c(log_income, degree, renters),
+    k = 10, weight = population, min_size = 200000,
+    na = "omit", islands = "link", seed = 1
+  )
+
+fit
+
+ggplot(philadelphia) +
+  geom_sf(aes(fill = income), colour = NA) +
+  geom_sf(data = tidy(fit), fill = NA, colour = "black", linewidth = 0.5) +
+  scale_fill_viridis_c(option = "mako", direction = -1, na.value = "grey85", name = "income, $") +
+  theme_void()
+```
+
+* `augment(fit)` is the data with a column `.region`, `tidy(fit)` has one row per region, and `glance(fit)` one for the whole fit.
+* `compare_options(fit)` shows what each option costs.
+* `stability(fit)` draws the regions again with noise in the data, and shows which borders come back.
+
+## Learn more
+
+* `vignette("geoseam")`: get started
+* `vignette("shape-and-size")`: simpler shapes, limits on population, and the number of regions
+* `vignette("seams")`: borders along counties, rivers and earlier regions
+* `vignette("stability")`: how settled the borders are
+* `vignette("your-data")`: missing values, islands and your own neighbours
+* `vignette("method")`: how the search works, how it compares, and when to use something else

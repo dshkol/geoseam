@@ -1,186 +1,109 @@
 ---
-title: "Regions in a tidy workflow"
+title: "Get started with geoseam"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Regions in a tidy workflow}
+  %\VignetteIndexEntry{Get started with geoseam}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
-  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 3.2,
+  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 5, dpi = 80, out.width = "100%",
   eval = requireNamespace("dplyr", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)
 )
 ```
 
-```{r setup, message = FALSE}
+geoseam divides a map into connected regions whose places are as alike as possible. You bring an sf object with one row per place, name the variables that should count, and say how many regions you want.
+
+```{r setup, message = FALSE, warning = FALSE}
 library(sf)
 library(dplyr)
 library(ggplot2)
 library(geoseam)
 
-nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE) |>
-  mutate(
-    sids = 1000 * SID74 / BIR74,
-    nonwhite = NWBIR74 / BIR74,
-    growth = BIR79 / BIR74
-  )
+theme_set(theme_void())
 ```
 
-`nc` holds the 100 counties of North Carolina with births and sudden infant deaths from 1974 to 1978. The variables are chosen as in `select()`, and `k` is the number of regions. `effort` is low here to keep the examples quick; leave it at 1 for real work.
+The package comes with the 998 census tracts of Philadelphia and four counties around it.
 
 ```{r}
-set.seed(1)
+philadelphia
+```
 
-fit <- nc |>
-  geoseam(c(sids, nonwhite, growth), k = 6, effort = 0.25)
+## Make the regions
+
+Variables are chosen as in `select()`, and `k` is the number of regions. Incomes are skewed, so we take their logarithm. All variables are given the same spread before places are compared.
+
+```{r}
+tracts <- philadelphia |>
+  mutate(log_income = log(income))
+
+fit <- tracts |>
+  geoseam(c(log_income, degree, renters),
+    k = 8, min_size = 30,
+    na = "omit", islands = "link", seed = 1
+  )
 
 fit
 ```
 
-`augment()` returns the counties with a column `.region`, `tidy()` one row per region, and `glance()` one row for the fit.
+Three of the options deal with things most real maps have:
+
+* `na = "omit"` leaves out the tracts with missing values, here mostly tracts where nobody lives. Without it, `geoseam()` stops and names the rows.
+* `islands = "link"` joins separate pieces of the map to the nearest place. Leaving tracts out can cut others off.
+* `min_size = 30` keeps every region at 30 tracts or more. There is no minimum by default, so a few unusual tracts can become a region of their own, and a message says so.
+
+## Read the result
+
+`augment()` returns your data with a column `.region`, `tidy()` one row per region, and `glance()` one row for the whole fit.
 
 ```{r}
 tidy(fit)
-
-augment(fit) |>
-  ggplot() +
-  geom_sf(aes(fill = .region))
+glance(fit)
 ```
 
-The regions are a factor column like any other. The geometry comes along when they are summed up.
+`variance_explained` says how much of the variation between tracts is between regions and not inside them. `borders_cut` is the percentage of neighbouring pairs that end up in different regions, and falls as shapes get simpler.
+
+For an sf object `tidy()` has the outlines of the regions too, so they can be drawn over any other map.
+
+```{r, fig.alt = "Household income by census tract around Philadelphia, with the borders of eight regions drawn over it."}
+ggplot(tracts) +
+  geom_sf(aes(fill = income), colour = NA) +
+  geom_sf(data = tidy(fit), fill = NA, colour = "black", linewidth = 0.5) +
+  scale_fill_viridis_c(option = "mako", direction = -1, na.value = "grey85", name = "income, $")
+```
+
+The regions are a factor like any other. Here they are described by a few figures that had no part in making them:
 
 ```{r}
 augment(fit) |>
-  group_by(.region) |>
-  summarise(births = sum(BIR74), deaths = sum(SID74))
-```
-
-## The price of borders
-
-Asked only for places that are alike, the search winds a border around single counties to gain a sliver of similarity. So each border has a price, `compactness`. At the default of 0.4, another one percent of all pairs of neighbours is split only if that explains at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler shapes.
-
-```{r, fig.height = 7}
-prices <- c(0, 0.4, 1)
-
-lapply(prices, \(price) {
-  nc |>
-    geoseam(c(sids, nonwhite, growth), k = 6, compactness = price, effort = 0.25) |>
-    augment() |>
-    mutate(price = paste("compactness", price))
-}) |>
-  bind_rows() |>
-  ggplot() +
-  geom_sf(aes(fill = .region)) +
-  facet_wrap(vars(price), ncol = 1)
-```
-
-The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps. `compare_options()` runs the search again without each option, and shows what the option cost.
-
-```{r}
-compare_options(fit)
-```
-
-## Regions of a certain size
-
-There is no smallest size by default, so a county unlike its neighbours can become a region of its own. A message names such regions. If they are no use to you, set `min_size`; a quarter of the average size is a mild start. `weight` sets the units of `min_size` and `max_size`, here births. `k` can be a range.
-
-```{r}
-sized <- nc |>
-  geoseam(c(sids, nonwhite, growth),
-    k = c(4, 8),
-    weight = BIR74, min_size = 25000, effort = 0.25
-  )
-
-sized |>
-  augment() |>
-  ggplot() +
-  geom_sf(aes(fill = .region))
-```
-
-```{r}
-compare_options(sized)
-```
-
-## How settled the regions are
-
-Some borders hardly depend on the last digits of the data, and others could as well run one county further. `stability()` draws the regions again many times, each time with a little noise added to the data, and counts how often every border comes back and every place stays in its region.
-
-```{r, fig.height = 4}
-settled <- stability(fit, noise = 0.25, times = 20, effort = 0.25, progress = FALSE)
-settled
-plot(settled)
-plot(settled, type = "borders")
-```
-
-The shares are percents of redraws at the noise you choose, and not the chance that a border is right. If your data come with standard errors, give those as `noise`, in a data frame with a column for each variable.
-
-`augment()` has the region each place is in most often otherwise, which is where to look when a border is up for discussion.
-
-```{r}
-settled |>
-  augment() |>
   st_drop_geometry() |>
-  filter(.stays < 75) |>
-  select(NAME, .region, .stays, .runner_up, .runner_up_share) |>
-  arrange(.stays)
+  filter(!is.na(.region)) |>
+  group_by(.region) |>
+  summarise(
+    tracts = n(),
+    people = sum(population),
+    age = median(age),
+    home_value = median(home_value, na.rm = TRUE),
+    rent = median(rent, na.rm = TRUE)
+  )
 ```
 
-Every redraw is a full search, so with the default of 50 this takes about 50 times as long as the fit. A message says how long to expect when it is more than half a minute, and a progress bar shows the time left.
+## Run it again
 
-## Borders along existing lines
+The search is random. With the same `seed` it gives the same regions on the same installation; without one it draws a seed from R's generator, so `set.seed()` works too.
 
-A seam is where borders should preferably run: a column such as the county, or an earlier set of regions. Here the regions made from 1974 to 1978 are redrawn with the births and deaths of 1979 to 1984, with a preference for the old borders, drawn in black.
-
-```{r}
-update <- augment(fit) |>
-  rename(before = .region) |>
-  mutate(sids79 = 1000 * SID79 / BIR79, nonwhite79 = NWBIR79 / BIR79)
-
-updated <- update |>
-  geoseam(c(sids79, nonwhite79), k = 6, seams = seam(before, strength = 2), effort = 0.25)
-
-glance(updated)$seam_pairs[[1]] # how many pairs of neighbours the old regions separate, and how many are still borders
-
-augment(updated) |>
-  ggplot() +
-  geom_sf(aes(fill = .region)) +
-  geom_sf(data = summarise(group_by(update, before)), fill = NA, colour = "black", linewidth = 0.8)
-```
-
-With `strength = 1`, the default, a border on the seam is free. Above 1 it is rewarded, and around 2 the seam is clearly preferred. From about 4 the reward can shape regions by itself, so look for thin strips along the seam. These steps are a rule of thumb. Seams change prices, so they do nothing with `compactness = 0`. `never_cross = TRUE` rules out regions that lie on both sides, whatever the price.
-
-## Regions within groups
-
-`geoseam_vec()` is made for `mutate()`, and divides each group by itself.
-
-```{r}
-nc |>
-  mutate(half = if_else(st_coordinates(st_centroid(geometry))[, 1] < -79, "west", "east")) |>
-  group_by(half) |>
-  mutate(region = geoseam_vec(pick(sids, nonwhite), geometry, k = 3, effort = 0.1)) |>
-  count(half, region)
-```
-
-## Advanced: rivers and roads
-
-A seam can also be a layer of polygons or lines. If the river or road must divide the regions, use `never_cross = TRUE`. As a mere preference it moves borders to the line, which does not make better regions by itself. Keep to a few main lines, and give a wide river drawn as a polygon with `as = "barrier"`. The road below is made up.
-
-```{r}
-road <- st_sfc(
-  st_linestring(rbind(c(-84.5, 35.5), c(-80.8, 35.2), c(-78.6, 35.8), c(-75.4, 36.5))),
-  crs = st_crs(nc)
-)
-
-nc |>
-  geoseam(c(sids, nonwhite, growth), k = 6, seams = seam(road, never_cross = TRUE), islands = "link", effort = 0.25) |>
-  augment() |>
-  ggplot() +
-  geom_sf(aes(fill = .region)) +
-  geom_sf(data = road, linewidth = 1)
-```
+`effort` sets how long it searches. The default of 1 takes about three seconds for a map of this size. Lower it while trying things out, and go back to 1, or higher, for a map you will use. Longer searches find slightly better regions on average, though a single quick one can be lucky. If the regions matter, try a few seeds: borders that change with the seed were never firm.
 
 ## Before you believe a region
 
-A division always comes out, also from data without regions in it, and a high share of variance explained does not show that the regions are real. Regions made from one measurement are best judged on another one of the same places.
+Some division always comes out, also from data without any regions in it, and a high share of variance explained does not show that the regions are real. `stability()` shows which borders depend on small details of the data. A second measurement of the same places, such as another year, is a better test still.
+
+## Where to go next
+
+* `vignette("shape-and-size")`: simpler shapes, limits on population, and how many regions to ask for.
+* `vignette("seams")`: borders that follow counties, a river or last year's regions.
+* `vignette("stability")`: how settled each border and each place is.
+* `vignette("your-data")`: missing values, islands, your own neighbours, and regions within groups.
+* `vignette("method")`: how the search works, how it compares, and when to use something else.

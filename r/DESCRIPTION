@@ -1,18 +1,23 @@
 Package: geoseam
 Title: Divide a Map into Connected Regions of Similar Places
-Version: 0.5.0
+Version: 0.5.1
 Authors@R:
     person("Dmitry", "Shkolnik", , "maintainer@example.com", role = c("aut", "cre", "cph"))
 Description: Groups the places on a map, such as counties or census tracts,
     into connected regions that are as alike inside as possible. The number of
     regions can be fixed or a range, regions can be held to limits on size or
     population, borders can carry a price that makes regions compact, and
-    borders can be drawn towards existing lines such as county borders. Works on 'sf' objects in 'tidyverse' pipelines. The search is
-    simulated annealing that exchanges places and merges and splits regions,
-    after "ReCom" by DeFord, Duchin and Solomon (2021)
+    borders can be drawn towards existing lines such as county borders.
+    Shows how settled each border is when the data change a little. Works on
+    'sf' objects in 'tidyverse' pipelines. The search is simulated annealing
+    that exchanges places and merges and splits regions, after the "ReCom"
+    method of DeFord, Duchin and Solomon (2021)
     <doi:10.1162/99608f92.eb30390f>, with good answers combined.
 License: MIT + file LICENSE
+URL: https://dshkol.github.io/geoseam/, https://github.com/dshkol/geoseam
+BugReports: https://github.com/dshkol/geoseam/issues
 Encoding: UTF-8
+Language: en-GB
 Depends:
     R (>= 4.1.0)
 Imports:
@@ -34,6 +39,7 @@ Suggests:
     rmarkdown,
     sfdep,
     spdep,
+    spelling,
     testthat (>= 3.0.0),
     withr
 Config/testthat/edition: 3
@@ -41,3 +47,4 @@ Config/testthat/parallel: true
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.2
+LazyData: true

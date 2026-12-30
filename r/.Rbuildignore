@@ -7,3 +7,13 @@
 ^.*\.Rcheck$
 ^.*\.tar\.gz$
 ^src/.*\.(o|so)$
+^data-raw$
+^README\.Rmd$
+^_pkgdown\.yml$
+^pkgdown$
+^docs$
+^cran-comments\.md$
+^CRAN-SUBMISSION$
+^LICENSE\.md$
+^README_files$
+^README\.html$
