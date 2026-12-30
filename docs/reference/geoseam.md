@@ -1,0 +1,249 @@
+# Divide a map into connected regions of similar places
+
+`geoseam()` groups the rows of an sf object, such as counties or census
+tracts, into `k` connected regions that are as alike inside as possible
+on the variables you choose.
+[`augment()`](https://generics.r-lib.org/reference/augment.html) returns
+the data with the regions,
+[`tidy()`](https://generics.r-lib.org/reference/tidy.html) one row per
+region, and
+[`glance()`](https://generics.r-lib.org/reference/glance.html) one row
+for the whole fit.
+
+## Usage
+
+``` r
+geoseam(
+  data,
+  vars,
+  k,
+  ...,
+  weight = NULL,
+  min_size = NULL,
+  max_size = NULL,
+  compactness = 0.4,
+  border = c("count", "length"),
+  seams = NULL,
+  nb = NULL,
+  corners = FALSE,
+  islands = c("error", "link"),
+  na = c("error", "omit"),
+  standardize = TRUE,
+  effort = 1,
+  seconds = NULL,
+  seed = NULL,
+  cores = getOption("geoseam.cores", 2)
+)
+```
+
+## Arguments
+
+- data:
+
+  An sf object with one row per place, or a data frame if `nb` is given.
+  Groups are ignored; see
+  [`geoseam_vec()`](https://dshkol.github.io/geoseam/reference/geoseam_vec.md)
+  for regions within groups.
+
+- vars:
+
+  \<[`tidy-select`](https://tidyselect.r-lib.org/reference/language.html)\>
+  The variables to compare places on. They must be numeric. Geometry is
+  never one of them.
+
+- k:
+
+  The number of regions, or `c(fewest, most)`.
+
+- ...:
+
+  Not used; the arguments that follow must be named.
+
+- weight:
+
+  \<[`data-masking`](https://rlang.r-lib.org/reference/args_data_masking.html)\>
+  A column such as population, in whose units `min_size` and `max_size`
+  are given. Without it they count places. It has no part in the
+  comparison of places.
+
+- min_size, max_size:
+
+  The least and most a region may hold. Without a `min_size` a message
+  names regions of a single place or below a tenth of the average;
+  `min_size = 0` allows them without it.
+
+- compactness:
+
+  The price of borders, in points of variance explained for each percent
+  of all borders that is cut. 0 or more; 0 looks only at how alike
+  places are. The default of 0.4 is a starting point. See Details.
+
+- border:
+
+  `"count"` prices every pair of neighbours alike, `"length"` in
+  proportion to the border they share.
+
+- seams:
+
+  Where borders should preferably run: a
+  [`seam()`](https://dshkol.github.io/geoseam/reference/seam.md) or a
+  list of them. Does not work with `compactness = 0`, unless the seam is
+  never crossed.
+
+- nb:
+
+  \<[`data-masking`](https://rlang.r-lib.org/reference/args_data_masking.html)\>
+  The neighbours of each place, if not those worked out from the
+  polygons: an spdep `nb` object, a list of row numbers, or a list
+  column such as sfdep makes.
+
+- corners:
+
+  Count places that touch only at a corner as neighbours too? A region
+  can then hang together at a single point.
+
+- islands:
+
+  What to do when the map is in separate pieces: stop and name the rows,
+  or `"link"` each piece to the nearest place. With a seam that is never
+  crossed, a piece is linked to the nearest place on its own side, also
+  when it is cut off only there. A message names the rows.
+
+- na:
+
+  What to do about missing values: stop, or `"omit"` those places and
+  give them the region `NA`.
+
+- standardize:
+
+  Give every variable the same spread first?
+
+- effort:
+
+  How much work to put into the search. See Details.
+
+- seconds:
+
+  Search for this long instead.
+
+- seed:
+
+  A whole number that decides the random choices. By default it is drawn
+  from R's generator, so
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) works.
+
+- cores:
+
+  The number of processor cores to use. With `effort` it changes how
+  long the search takes and not the regions.
+  `options(geoseam.cores = 4)` sets it for the whole session.
+
+## Value
+
+A `geoseam` object, for
+[`augment()`](https://generics.r-lib.org/reference/augment.html),
+[`tidy()`](https://generics.r-lib.org/reference/tidy.html),
+[`glance()`](https://generics.r-lib.org/reference/glance.html),
+[`summary()`](https://rdrr.io/r/base/summary.html),
+[`plot()`](https://r-spatial.github.io/sf/reference/plot.html),
+[`compare_options()`](https://dshkol.github.io/geoseam/reference/compare_options.md)
+and
+[`stability()`](https://dshkol.github.io/geoseam/reference/stability.md).
+
+## Details
+
+The search looks for the division that explains the most variation, less
+the price of its borders. Variance explained runs from 0, for one
+region, to 100, for every place on its own.
+
+**The price of borders.** Asked only for places that are alike, the
+search winds a border around single places to gain a sliver of
+similarity. So each border has a price, set by `compactness`. At the
+default of 0.4, another one percent of all pairs of neighbours is split
+only if that explains at least 0.4 points more of the variation. With 0
+only similarity counts, and higher values give simpler shapes. The
+default is a judgement, not a derived or best value: a starting point
+that gave readable maps in our trials. Try a few values and look at the
+maps;
+[`compare_options()`](https://dshkol.github.io/geoseam/reference/compare_options.md)
+shows what the price costs in variance explained.
+
+**Which division you get.** The search is random, and longer searches
+find slightly better answers. It stops after a fixed amount of work, so
+the same seed and `effort` give the same regions on the same
+installation, however busy the computer is. With `seconds` it stops by
+the clock instead, and answers can vary. On a recent laptop with two
+cores `effort = 1` takes under a second for 100 places, about 2.5 for
+500, 3 for 1,000 and 6.5 for 3,000. Lower it while exploring.
+
+**A caution.** Some division always comes out, also from data without
+any regions in it. A high share of variance explained does not show that
+the regions are real.
+
+Neighbours are places whose polygons share an edge. With
+`corners = TRUE`, touching at a point is enough. For longitude and
+latitude this is judged on the coordinates as they stand, so the answer
+does not depend on
+[`sf::sf_use_s2()`](https://r-spatial.github.io/sf/reference/s2.html),
+and places are not joined across the antimeridian. Give `nb` for
+anything else.
+
+## See also
+
+[`seam()`](https://dshkol.github.io/geoseam/reference/seam.md) for
+borders along counties and other existing lines.
+
+## Examples
+
+``` r
+library(sf)
+nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
+nc$sids <- 1000 * nc$SID74 / nc$BIR74
+nc$nonwhite <- nc$NWBIR74 / nc$BIR74
+
+fit <- nc |>
+  geoseam(c(sids, nonwhite), k = 6, compactness = 0.3, effort = 0.1, seed = 1)
+#> ! 1 of the 6 regions is very small, against an average of 16.7: 5 (1 place).
+#> ℹ Give a `min_size` to prevent that. `min_size = 5` is a quarter of the
+#>   average; `min_size = 0` allows small regions without this message.
+fit
+#> <geoseam> 6 regions from 100 places
+#> Variables: sids, nonwhite
+#> Variance explained: 69.3%
+#> Borders cut: 15.2%
+#> Search: effort 0.1, seed 1
+glance(fit)
+#> # A tibble: 1 × 5
+#>       k variance_explained borders_cut along_seams seam_pairs      
+#>   <int>              <dbl>       <dbl>       <dbl> <list>          
+#> 1     6               69.3        15.2          NA <tibble [0 × 3]>
+tidy(fit)
+#> Simple feature collection with 6 features and 6 fields
+#> Geometry type: GEOMETRY
+#> Dimension:     XY
+#> Bounding box:  xmin: -84.32385 ymin: 33.88199 xmax: -75.45698 ymax: 36.58965
+#> Geodetic CRS:  NAD27
+#> # A tibble: 6 × 7
+#>   .region .places .size .variation  sids nonwhite                       geometry
+#>   <fct>     <int> <dbl>      <dbl> <dbl>    <dbl>                 <GEOMETRY [°]>
+#> 1 1            41    41      15.0  1.34     0.122 POLYGON ((-80.05907 35.17708,…
+#> 2 2             9     9       3.69 0.800    0.393 MULTIPOLYGON (((-76.00288 35.…
+#> 3 3             6     6       1.01 4.98     0.676 POLYGON ((-76.7075 36.26613, …
+#> 4 4            38    38       9.96 2.16     0.400 MULTIPOLYGON (((-76.46926 34.…
+#> 5 5             1     1       0    9.55     0.606 POLYGON ((-79.90142 34.85241,…
+#> 6 6             5     5       1.04 4.23     0.566 POLYGON ((-79.45597 34.63409,…
+
+regions <- augment(fit)
+plot(regions[".region"])
+
+
+# between 4 and 8 regions with at least 20,000 births each
+nc |>
+  geoseam(c(sids, nonwhite), k = c(4, 8), weight = BIR74, min_size = 20000,
+    effort = 0.1, seed = 1) |>
+  glance()
+#> # A tibble: 1 × 5
+#>       k variance_explained borders_cut along_seams seam_pairs      
+#>   <int>              <dbl>       <dbl>       <dbl> <list>          
+#> 1     8               66.8        32.0          NA <tibble [0 × 3]>
+```

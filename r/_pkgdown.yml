@@ -2,6 +2,13 @@
 url: https://dshkol.github.io/geoseam/
 destination: ../docs
 
+repo:
+  url:
+    home: https://github.com/dshkol/geoseam
+    source: https://github.com/dshkol/geoseam/blob/main/r/
+    issue: https://github.com/dshkol/geoseam/issues/
+    user: https://github.com/
+
 template:
   bootstrap: 5
   bootswatch: flatly
