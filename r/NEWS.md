@@ -2,6 +2,7 @@
 
 * Two datasets, `philadelphia` and `schuylkill`: the 998 census tracts around Philadelphia with estimates and margins of error, and the river that runs through them.
 * Six vignettes: a start, shape and size, seams, stability, difficult data, and the method.
+* The solver was measured again on the 18 maps of its first test, and has kept its lead: see `vignette("method")`.
 * The regions are the same as in 0.5.0.
 
 # geoseam 0.5.0

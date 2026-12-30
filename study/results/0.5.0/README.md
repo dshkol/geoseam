@@ -7,3 +7,31 @@ The main test of `v0.1.0`, run again with the solver that is released. Written b
 - **The mark** is the one of the first test, on the second measurement: a lead over AZP annealing from REDCAP with a 95% interval clear of zero, and ahead on at least 12 of 18 maps.
 - **Against `v0.1.0`,** run for run: it has slipped if the 95% interval of the difference lies wholly on the worse side of zero.
 - **With default options,** `compactness = 0.4` and `effort = 1`, is reported beside it and has no mark: it pays for simpler shapes, and stops by effort.
+
+## What came out
+
+Everything above was written before the run; this was written after it. [real-maps.csv](real-maps.csv) has every run, and `summarise.py` makes the figures.
+
+**The mark is met.** Variation left inside regions, in points of all the variation, on the second measurement:
+
+| geoSEAM 0.5.0 against | Lead, no price on borders | Maps ahead | Lead, default options | Maps ahead |
+|---|--:|--:|--:|--:|
+| AZP annealing from REDCAP | 2.2 [1.4, 3.1] | 17 of 18 | 0.0 [-0.5, 0.5] | 8 of 18 |
+| Ward | 4.6 [3.3, 5.9] | 17 of 18 | 2.4 [1.5, 3.3] | 17 of 18 |
+| SKATER | 8.9 [6.4, 11.4] | 17 of 18 | 6.7 [4.4, 9.1] | 18 of 18 |
+
+**It has not slipped.** Against `v0.1.0`, run for run, 0.5.0 leaves 0.06 points less on the second measurement [-0.03, 0.15], and 0.11 less on the data used [0.06, 0.17]. The one loss without a price is again deaths in European districts.
+
+**AZP came closer than in the first test,** where the lead was 3.2 points. Here it was not held to its time: rgeoda cannot be stopped inside a run, and the script waits for at least one to end. On the five largest maps it ran past its time, on the US election map for up to 637 seconds with 20.5 allowed and on sea temperature for up to 852 with 59. That makes AZP look better than equal time would, and is not the whole difference: on Philadelphia and Phoenix it did 1.8 and 1.1 points better mostly within its time. Eight of its 104 runs, on the three largest of these maps, ended without an answer after ten minutes or more and are left out.
+
+**The default options trade similarity for simpler shapes.** With `compactness = 0.4` geoSEAM is level with AZP on similarity. On the eight maps of up to 700 places, with 8 and 20 regions, it separates far fewer neighbours to get there. This was looked at afterwards, and had no mark:
+
+| | Neighbouring pairs separated | Variation left, data used |
+|---|--:|--:|
+| geoSEAM, no price | 36% | 43.5% |
+| geoSEAM, default | 21% | 46.8% |
+| AZP annealing from REDCAP | 33% | 45.9% |
+| Ward | 26% | 49.0% |
+| SKATER | 19% | 52.6% |
+
+On very smooth maps the default price weighs more: on sea temperature it leaves 2.9% where 1.9% is possible. A lower `compactness` suits such maps.

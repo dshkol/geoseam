@@ -90,23 +90,26 @@ It starts from random connected regions and improves them by simulated annealing
 - **Merge:** two neighbouring regions become one.
 - **Split:** one region is cut in two, at the best edge of a random spanning tree that favours links between similar places.
 
-The number of regions may be off by one during the search, at a price; the answer always has the number you asked for. Several searches are run, and their answers are then combined. On the real maps, with `v0.1.0`, combining added little once splits and merges were in place, and splits and merges added little once answers were combined. Without both, most of the lead below was lost.
+The number of regions may be off by one during the search, at a price; the answer always has the number you asked for. Several searches are run, and their answers are then combined. On the real maps, with `v0.1.0`, either splits and merges or the combining was enough for most of the lead below; without both, most of it was lost.
 
 The full description, meant to be enough to rebuild it from, is in [docs/algorithm.md](docs/algorithm.md).
 
-## Results of v0.1.0
+## How well it does
 
-Everything in this section was measured on the frozen tag `v0.1.0` and has not been measured again since. The solver on this branch differs from it: confirmed faults are fixed, answers are combined by overlaying them only (the pool of all regions seen, and the exact cover made from it, are gone), and the search can be given an amount of work instead of a time. Seams were not part of the test, and borders had no price, so the table does not show what the default of `compactness = 0.4` in both packages gives.
+On 18 real maps of 160 to 10,849 places, each measured twice. Regions were made from one measurement and scored on the other. The lead is how much less variation geoSEAM leaves inside regions, in points of all the variation in the map, with 95% intervals from resampling maps.
 
-On 18 real maps of 160 to 10,849 places, each measured twice. Regions were made from one measurement and scored on the other, with equal time for every method. The solver was frozen and the pass mark written down before the first run.
+| geoSEAM against | First test, `v0.1.0` | Maps ahead | Version 0.5, no price | Maps ahead | Version 0.5, default options | Maps ahead |
+|---|--:|--:|--:|--:|--:|--:|
+| AZP annealing started from REDCAP, the strongest established variant run | 3.2 [2.0, 4.5] | 17 of 18 | 2.2 [1.4, 3.1] | 17 of 18 | 0.0 [-0.5, 0.5] | 8 of 18 |
+| Ward with contiguity | 4.5 [3.2, 5.9] | 17 of 18 | 4.6 [3.3, 5.9] | 17 of 18 | 2.4 [1.5, 3.3] | 17 of 18 |
+| SKATER | 8.8 [6.3, 11.4] | 17 of 18 | 8.9 [6.4, 11.4] | 17 of 18 | 6.7 [4.4, 9.1] | 18 of 18 |
 
-| geoSEAM against | Less variation left inside regions | Maps where geoSEAM is ahead |
-|---|--:|--:|
-| AZP annealing started from REDCAP, the strongest established variant run | 8% [5, 12] | 17 of 18 |
-| Ward with contiguity | 12% [8, 15] | 17 of 18 |
-| SKATER | 21% [15, 27] | 17 of 18 |
+- **The first test** is the evidence for maps nobody has seen: the solver was frozen and the pass mark written down before the first run. The solver was developed further after that, so the second shows that the released one has kept its lead.
+- **In the second test AZP often ran past its time limit** on the five largest maps, which helped it. [study/results/0.5.0/](study/results/0.5.0/README.md) has the details.
+- **The default options** buy simpler shapes with some similarity. They end level with AZP, and separate about 21% of neighbouring pairs instead of 33% on the eight smaller maps where this was counted.
+- **The one loss** without a price on borders, deaths in European districts, is the noisiest map.
 
-Brackets are 95% intervals from resampling maps. The one loss, deaths in European districts, is the noisiest map. [study/results/](study/results/README.md) has every map, the rivals added later, and the limits of the test.
+[study/results/](study/results/README.md) has every map of the first test, the rivals added later, and its limits.
 
 ## When to use something else
 
