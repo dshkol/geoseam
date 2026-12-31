@@ -119,8 +119,9 @@ it they count places. It has no part in the comparison of places.</p></dd>
 
 <dt id="arg-min-size-max-size">min_size, max_size<a class="anchor" aria-label="anchor" href="#arg-min-size-max-size"></a></dt>
 <dd><p>The least and most a region may hold. Without a <code>min_size</code>
-a message names regions of a single place or below a tenth of the average;
-<code>min_size = 0</code> allows them without it.</p></dd>
+a message names regions below a tenth of the average size, and without a
+<code>weight</code> also single places if the average is four or more. Any <code>min_size</code>,
+also 0, turns it off.</p></dd>
 
 
 <dt id="arg-simplicity">simplicity<a class="anchor" aria-label="anchor" href="#arg-simplicity"></a></dt>
@@ -210,7 +211,8 @@ straight one.</p></li>
 average squared distance, in percent of what it is with the whole map as
 one region.</p></li>
 </ul><p>The search looks for the division with the highest variance explained, minus
-<code>simplicity</code> times border complexity, minus <code>compactness</code> times sprawl.
+<code>simplicity</code> times border complexity, minus <code>compactness</code> times sprawl. A
+<code><a href="seam.html">seam()</a></code> changes how much the borders along it count.
 Complexity goes up and sprawl goes down with the number of regions, so
 compare them only between maps with the same number.</p>
 <p><strong>Simple borders.</strong> Asked only for places that are alike, the search winds
@@ -238,8 +240,7 @@ for 100 places, 2.2 for 500, 3.1 for 1,000 and 6.9 for 3,000: medians measured
 with the bench package on an Apple M4 Pro, by
 <a href="https://github.com/dshkol/geoseam/tree/main/study/speed" class="external-link">this script</a>. Lower
 <code>effort</code> while exploring.</p>
-<p><strong>A caution.</strong> Some division always comes out, also from data without any
-regions in it. A high share of variance explained does not show that the
+<p><strong>A caution.</strong> Data without any regions in it are divided just as readily. A high share of variance explained does not show that the
 regions are real.</p>
 <p>Neighbours are places whose polygons share an edge. With <code>corners = TRUE</code>,
 touching at a point is enough. For longitude and latitude this is judged on
@@ -270,7 +271,7 @@ the coordinates as they stand, so the answer does not depend on
 <span class="r-out co"><span class="r-pr">#&gt;</span> Variables: sids, nonwhite</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Variance explained: 69.3%</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Border complexity: 15.2%</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Sprawl: 23.6%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Sprawl: 23.6% of the whole map's</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Search: effort 0.1, seed 1</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="geoseam-1.png" alt="" width="700" height="433"></span>

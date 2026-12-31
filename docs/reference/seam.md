@@ -55,8 +55,9 @@ may cross the seam, use `never_cross` and not a high strength. Where
 several seams meet, the strongest one counts.
 
 How much border complexity counts at all is set by `simplicity` in
-[`geoseam()`](https://dshkol.github.io/geoseam/reference/geoseam.md), so
-strength means nothing while that is 0.
+[`geoseam()`](https://dshkol.github.io/geoseam/reference/geoseam.md). A
+preferred seam needs it to be above 0, and is an error otherwise.
+`never_cross` works without.
 
 **Areas.** A column or a layer of polygons puts every place in one area,
 and the border between two neighbours is on the seam when their areas
@@ -66,9 +67,10 @@ their own.
 
 **Barriers.** For rivers and roads, think first about whether they must
 divide the regions, and use `never_cross` if so. As a preference they
-move borders to the line, which does not make better regions by itself.
-A layer of lines separates two neighbours when the straight line between
-a point well inside one and a point well inside the other (see
+only move borders towards the line, and the regions usually explain a
+little less. A layer of lines separates two neighbours when the straight
+line between a point well inside one and a point well inside the other
+(see
 [`sf::st_point_on_surface()`](https://r-spatial.github.io/sf/reference/geos_unary.html))
 crosses the layer at least once. The layer does not have to follow the
 borders of the places exactly. Where a line runs through the middle of

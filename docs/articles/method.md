@@ -35,8 +35,11 @@ of them agree is kept, and the search goes on with the rest.
 What the search improves is the variance explained, minus `simplicity`
 times border complexity, minus `compactness` times sprawl;
 [`vignette("shape-and-size")`](https://dshkol.github.io/geoseam/articles/shape-and-size.md)
-shows what those are. Limits on size are kept by a penalty that grows
-until they are met. The full description is in
+shows what those are, and
+[`vignette("seams")`](https://dshkol.github.io/geoseam/articles/seams.md)
+how a seam changes what borders along it count for. Limits on size are
+kept by a penalty that grows until they are met. The full description is
+in
 [design/algorithm.md](https://github.com/dshkol/geoseam/blob/main/design/algorithm.md).
 
 ## An example beside SKATER
@@ -122,7 +125,7 @@ bind_rows(
   ggplot() +
   geom_sf(aes(fill = income), colour = "black", linewidth = 0.3) +
   facet_wrap(vars(method)) +
-  scale_fill_viridis_c(option = "mako", direction = -1, name = "median income", labels = function(v) paste0("$", v / 1000, "k")) +
+  scale_fill_viridis_c(option = "mako", direction = -1, name = "income of the median tract", labels = function(v) paste0("$", v / 1000, "k")) +
   theme_void() +
   theme(legend.position = "bottom", strip.text = element_text(size = 11, lineheight = 1.1, margin = margin(b = 6)))
 ```
@@ -135,49 +138,57 @@ Border complexity is the share of all pairs of neighbouring tracts that
 a border between regions separates, so a low number means simple
 borders.
 
-One map proves little. The same comparison on 18 real maps, from crime
-in Chicago to rainfall around the world:
+The regions above are scored on the data they were made from. On 18 real
+maps, from crime in Chicago to rainfall around the world, the regions
+were scored on data they were *not* made from. Each map has two sets of
+measurements of the same places, for example from two years. Regions
+were made from one set and scored on the other, then the other way
+round. That way a method gets no credit for following chance differences
+that are gone the next time.
 
 | Method | How it makes regions | Average score |
 |----|----|---:|
 | geoSEAM, similarity only (`simplicity = 0`) |  | 56.7 |
 | geoSEAM, default options |  | 54.5 |
 | AZP, from GeoDa | moves places between regions, one at a time | 54.5 |
-| Ward’s method, from scikit-learn | joins the two most similar neighbouring regions, over and over | 52.6 |
+| Ward’s method, from scikit-learn | joins two neighbouring regions, over and over, each time those that lose the least variance explained | 52.6 |
 | SKATER, from GeoDa | links all places in a tree and cuts it | 48.8 |
 
 All of them make connected regions. Each map was divided three times,
 into 8 regions, into 20, and into one for every 50 places, and the score
-is the average.
+is the average. AZP gave no answer in 8 of the 104 cases, all on large
+maps, and the averages use the 96 that every method finished.
 
 - **If only similarity counts,** geoSEAM scored higher than each of the
   other three on 17 of the 18 maps.
 - **With the default options** it scores the same as AZP, the best of
   the others, with simpler borders: their complexity is 21%, and that of
-  AZP 33%. Complexity was counted on the eight maps of up to 700 places.
+  AZP 33%. Complexity was compared afterwards, on the eight maps of up
+  to 700 places.
 - **SKATER and Ward’s method** are quicker, and good for a first look.
   For 1,000 places they take a fraction of a second, and geoSEAM about 3
   seconds. SKATER also has the simplest borders, and the lowest score.
 
-Each of the 18 maps came with two sets of measurements of the same
-places, for example from two years. Regions were made from one set and
-scored on the other. That way a method gets no credit for following
-chance differences that are gone the next time. [How the test was done,
-every result, and what it does not
+These maps were not new to geoSEAM: it was developed further after a
+first test on them. In that first test, when they were new, an early
+version led AZP by 3.2 points, Ward’s method by 4.5 and SKATER by 8.8,
+on similarity only. [How the test was done, every result, and what it
+does not
 show](https://github.com/dshkol/geoseam/blob/main/study/results/0.2.0/README.md).
 
 ## When to use something else
 
-- **You want to find regions that exist, in noisy data.** geoSEAM looks
-  for the division that fits your numbers best, noise included. On
-  generated maps with distinct regions hidden under noise, Ward’s method
-  with neighbours came closer to the true regions than an early version
-  of geoSEAM did, and longer searches came less close. Use geoSEAM to
-  *design* regions. To *discover* them, use Ward’s method or a
-  statistical model with a term for noise.
+- **You want to find regions that exist, in noisy data.** geoSEAM always
+  looks for the division that fits your numbers best, and `simplicity`
+  is all that keeps it from following noise. On 20 made-up maps of one
+  kind, each with twelve true regions under noise, geoSEAM came closer
+  to them than Ward’s method and SKATER with its default options, and
+  less close than both on similarity only. Use geoSEAM to *design*
+  regions. To *discover* them, use a statistical model with a term for
+  noise, which can also say that there are none.
 - **You need the same answer from every program.** Ward’s method and
-  SKATER have one answer. geoSEAM depends on its seed, and on the
-  version of the package.
+  SKATER have one answer, unless there are ties. geoSEAM depends on its
+  seed, and on the version of the package.
 - **Similarity is not the aim.** For equal populations, legal criteria
   or travel times, there is software for redistricting and for siting
   facilities.

@@ -326,8 +326,12 @@ def solve(p: Problem, quiet: bool = False) -> Answer:
     if got["status"] == "impossible":
         raise NoDivision(f"No division into {k_text(p.k)} regions can meet these conditions: {got['reason']}.")
     if got["status"] == "not_found":
+        limits = [name for name in ("min_size", "max_size") if getattr(p, name) is not None]
         raise NoDivision(
-            f"No division into {k_text(p.k)} regions was found: {got['reason']}. Raise effort, or loosen min_size and max_size."
+            f"No division into {k_text(p.k)} regions was found. "
+            + ("The search met none that keeps to the limits on size, and there may be none. " if limits else "")
+            + "Raise effort"
+            + (f", or loosen {' and '.join(limits)}." if limits else ".")
         )
     if got["status"] != "ok":
         raise GeoseamError(f"The solver refused the data: {got['reason']}.")

@@ -6,12 +6,12 @@
 geoseam divides a map into connected regions whose places are as alike
 as possible. It takes sf objects, and works in base R, in tidyverse
 pipelines and with data.table. You choose the variables and the number
-of regions, and can set limits on population, ask for simpler shapes, or
-have borders follow counties and rivers. It then shows which of the
-borders are firm.
+of regions, and can set limits on population, ask for simple borders and
+compact regions, or have borders follow counties and rivers. It then
+shows which of the borders are firm.
 
 It is the R package of [geoSEAM](https://github.com/dshkol/geoseam).
-There is one for Python too, with the same solver and the same answers.
+There is one for Python too, with the same solver.
 
 ## Installation
 
@@ -27,29 +27,29 @@ remotes::install_github("dshkol/geoseam", subdir = "r")
 
 ## Example
 
-Ten regions of the census tracts around Philadelphia, alike in income,
-education and renting, with at least 200,000 people in each:
+Eight regions of the census tracts around Philadelphia, alike in income,
+education and renting, with at least 200,000 people in each, and borders
+along county lines where that explains nearly as much:
 
 ``` r
 library(sf)
-library(dplyr)
 library(ggplot2)
 library(geoseam)
 
 fit <- philadelphia |>
-  mutate(log_income = log(income)) |>
-  geoseam(c(log_income, degree, renters),
-    k = 10, weight = population, min_size = 200000,
+  geoseam(c(income, degree, renters),
+    k = 8, weight = population, min_size = 200000, seams = seam(county),
     na = "omit", islands = "link", seed = 1
   )
 
 fit
-#> <geoseam> 10 regions from 984 places
-#> Variables: log_income, degree, renters
-#> Variance explained: 65.1%
-#> Border complexity: 18.5%
-#> Sprawl: 53.8%
-#> Region sizes: 200,298 to 1,083,896
+#> <geoseam> 8 regions from 984 places
+#> Variables: income, degree, renters
+#> Variance explained: 62.5%
+#> Border complexity: 19.3%, with 15.4% of the borders along seams
+#> Sprawl: 58.9% of the whole map's
+#> Seam county: strength 1, between 174 of 2,660 pairs of neighbours, 45.4% of them separated
+#> Region sizes: 200,277 to 1,194,079 in weight
 #> Left out for missing values: 14 places
 #> Search: effort 1, seed 1
 
@@ -60,16 +60,22 @@ ggplot(philadelphia) +
   theme_void()
 ```
 
-<img src="man/figures/README-example-1.png" alt="Household income by census tract around Philadelphia, with the borders of ten regions drawn over it." width="100%" />
+<img src="man/figures/README-example-1.png" alt="Household income by census tract around Philadelphia, with the borders of eight regions drawn over it." width="100%" />
 
 Without the tidyverse:
 
 ``` r
-fit <- geoseam(tracts, c("income", "rent"), k = 8, weight = "population")
+library(geoseam)
 
-tracts$region <- fit$region
+fit <- geoseam(philadelphia, c("income", "degree"), k = 8, na = "omit", islands = "link")
 plot(fit)
 summary(fit)
+
+tracts <- philadelphia
+tracts$region <- fit$region          # a data frame
+
+tracts <- data.table::as.data.table(philadelphia)
+tracts[, region := fit$region]       # a data.table
 ```
 
 - `fit$region` has the region of each row, and `st_as_sf(fit)` is the
@@ -84,8 +90,8 @@ summary(fit)
 ## Learn more
 
 - `vignette("geoseam")`: get started
-- `vignette("shape-and-size")`: simpler shapes, limits on population,
-  and the number of regions
+- `vignette("shape-and-size")`: simple borders, compact regions, limits
+  on population, and the number of regions
 - `vignette("seams")`: borders along counties, rivers and earlier
   regions
 - `vignette("stability")`: how settled the borders are

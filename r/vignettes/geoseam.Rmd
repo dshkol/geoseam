@@ -52,7 +52,7 @@ Three of the options deal with things most real maps have:
 
 * `na = "omit"` leaves out the tracts with missing values, here mostly tracts where nobody lives. Without it, `geoseam()` stops and names the rows.
 * `islands = "link"` joins separate pieces of the map to the nearest place. Leaving tracts out can cut others off.
-* `min_size = 30` keeps every region at 30 tracts or more. There is no minimum by default, so a few unusual tracts can become a region of their own, and a message says so.
+* `min_size = 30` keeps every region at 30 tracts or more. There is no minimum by default, so a few unusual tracts can become a region of their own. A message then names the very small ones.
 
 ## Read the result
 
@@ -65,7 +65,9 @@ tidy(fit)
 glance(fit)
 ```
 
-`variance_explained` says how much of the variation between tracts is between regions and not inside them. `border_complexity` is the percentage of all pairs of neighbours that a border separates, and is lower when borders are simple. `sprawl` is lower when regions are compact. `vignette("shape-and-size")` is about both.
+`variance_explained` says how much of the variation between tracts is between regions and not inside them. `border_complexity` is the percentage of all pairs of neighbours that a border separates, and is lower when borders are simple. `sprawl` is lower when regions are compact, and is 100 for the whole map as one region. `vignette("shape-and-size")` is about both.
+
+`.variation` in the first table is the variation left inside each region, in percent of all there is. Together with `variance_explained` it adds up to 100, so a high value points to the regions that are least alike inside.
 
 For an sf object `tidy()` has the outlines of the regions too, so they can be drawn over any other map.
 
@@ -100,11 +102,11 @@ The search is random. With the same `seed` it gives the same regions on the same
 
 ## Before you believe a region
 
-Some division always comes out, also from data without any regions in it, and a high share of variance explained does not show that the regions are real. `stability()` shows which borders depend on small details of the data. A second measurement of the same places, such as another year, is a better test still.
+geoseam divides data without any regions in it just as readily, and a high share of variance explained does not show that the regions are real. `stability()` shows which borders depend on small details of the data. A second measurement of the same places, such as another year, is a better test still.
 
 ## Where to go next
 
-* `vignette("shape-and-size")`: simpler shapes, limits on population, and how many regions to ask for.
+* `vignette("shape-and-size")`: simple borders, compact regions, limits on population, and how many regions to ask for.
 * `vignette("seams")`: borders that follow counties, a river or last year's regions.
 * `vignette("stability")`: how settled each border and each place is.
 * `vignette("your-data")`: missing values, islands, your own neighbours, regions within groups, and base R and data.table.

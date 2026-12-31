@@ -62,8 +62,9 @@ geoseam_vec(
 - min_size, max_size:
 
   The least and most a region may hold. Without a `min_size` a message
-  names regions of a single place or below a tenth of the average;
-  `min_size = 0` allows them without it.
+  names regions below a tenth of the average size, and without a
+  `weight` also single places if the average is four or more. Any
+  `min_size`, also 0, turns it off.
 
 - simplicity:
 

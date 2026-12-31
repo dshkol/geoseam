@@ -4,7 +4,7 @@ Divides places on a map into connected regions that are as alike inside as possi
 
 It is named after the steps of its search: **s**plit, **e**xchange, **a**nneal, **m**erge. They are explained [below](#how-it-searches).
 
-There is one solver, in C++, and two packages called `geoseam` that hold it: one for [R](r) and one for [Python](python). Both need a C++ compiler to install, and give the same regions for the same data, options and seed on the same machine. Both are checked on macOS, Linux and Windows.
+There is one solver, in C++, and two packages called `geoseam` that hold it: one for [R](r) and one for [Python](python). Both need a C++ compiler to install, and are checked on macOS, Linux and Windows. On the same machine they give the same regions for the same data, neighbours, options and seed. There are two exceptions: a search stopped by the clock (`seconds`), and borders counted by length in longitude and latitude, which the two measure differently.
 
 ## R
 
@@ -26,21 +26,21 @@ fit <- philadelphia |>            # 998 census tracts that come with the package
     min_size = 200000,            # at least 200,000 people in each
     seams = seam(county),         # borders along county lines where that explains nearly as much
     na = "omit",                  # leave out tracts with missing values
-    islands = "link"              # join separate pieces of the map to the nearest place
+    islands = "link",             # join separate pieces of the map to the nearest place
+    seed = 1                      # for the same regions next time
   )
 
 plot(fit)
 fit$region      # the region of each tract
 st_as_sf(fit)   # the map, with a column .region
 summary(fit)    # the fit and its regions
-stability(fit)  # which borders come back when the data change a little
 ```
 
-Names can be in quotes too: `geoseam(tracts, c("income", "rent"), k = 8)`. If you know the broom package, `augment()`, `tidy()` and `glance()` work too.
+Names can be in quotes too: `c("income", "degree", "renters")`. If you know the broom package, `augment()`, `tidy()` and `glance()` work too.
 
-![Household income around Philadelphia, with the borders of ten regions](r/man/figures/README-example-1.png)
+![Household income around Philadelphia, with the borders of the eight regions made above](r/man/figures/README-example-1.png)
 
-The [website](https://dshkol.github.io/geoseam/) has the reference and six vignettes: [get started](r/vignettes/geoseam.Rmd), [shape, size and number of regions](r/vignettes/shape-and-size.Rmd), [borders along counties, rivers and earlier regions](r/vignettes/seams.Rmd), [how settled the borders are](r/vignettes/stability.Rmd), [missing values, islands and your own neighbours](r/vignettes/your-data.Rmd), and [how it works and when to use something else](r/vignettes/method.Rmd).
+The [website](https://dshkol.github.io/geoseam/) has the reference and six vignettes: [get started](https://dshkol.github.io/geoseam/articles/geoseam.html), [shape, size and number of regions](https://dshkol.github.io/geoseam/articles/shape-and-size.html), [borders along counties, rivers and earlier regions](https://dshkol.github.io/geoseam/articles/seams.html), [how settled the borders are](https://dshkol.github.io/geoseam/articles/stability.html), [missing values, islands and your own neighbours](https://dshkol.github.io/geoseam/articles/your-data.html), and [how it works and when to use something else](https://dshkol.github.io/geoseam/articles/method.html).
 
 ## Python
 
@@ -51,8 +51,11 @@ pip install "git+https://github.com/dshkol/geoseam#subdirectory=python"
 ```
 
 ```python
+import geopandas
 import geoseam
 from geoseam import seam
+
+tracts = geopandas.read_file("tracts.gpkg")   # your map: a row for each place, with these columns
 
 fit = geoseam.geoseam(tracts, ["income", "rent"], k=8, weight="population", min_size=50_000, seams=seam("county"))
 
@@ -61,7 +64,7 @@ fit.regions                      # one row per region
 fit.summary                      # one row for the fit
 ```
 
-`geoseam.regions(X, nb, k=12)` does the same without a map, from an array of values `X` with a row for each place and the neighbours `nb` of each. More in [python/](python/README.md).
+`geoseam.regions(X, nb, k=12)` does the same without a map, from an array of values `X` with a row for each place and the neighbours `nb` of each. [quickstart.py](python/examples/quickstart.py) runs as it is, on a made-up map. More in [python/](python/README.md).
 
 ## Simple borders and compact regions
 
@@ -81,13 +84,13 @@ straight        winding
 - **`simplicity`** sets how strongly border complexity is kept down. At the default of 0.4, one more percentage point of it has to explain at least 0.4 points more of the variation between places, out of 100. With 0 only similarity counts, and higher values give simpler borders. The default is a judgement that gave readable maps in our trials, not a derived or best value.
 - **`compactness`** keeps the places of a region close together. A region with simple borders can still be long, or wrap around others. It is 0 unless you ask for it, because it can give up a lot of similarity. Start at 0.5.
 
-Try a few values and look at the maps. `compare_options(fit)` in R and `fit.compare_options()` in Python show how much each option gives up. [More on both, with maps](r/vignettes/shape-and-size.Rmd).
+Try a few values and look at the maps. `compare_options(fit)` in R and `fit.compare_options()` in Python show how much each option gives up. [More on both, with maps](https://dshkol.github.io/geoseam/articles/shape-and-size.html).
 
 Regions are connected through shared edges. `corners = TRUE` also counts places that touch at a single point, and then a region can be connected through nothing more than a corner.
 
 ## Very small regions
 
-There is no smallest size by default, so a place unlike its neighbours can become a region of its own. Both packages say so when it happens, and name the regions. Set `min_size` to prevent it: a quarter of the average size is a mild start.
+There is no smallest size by default, so a place unlike its neighbours can become a region of its own. Both packages name very small regions: those below a tenth of the average size, and single places if regions have four or more on average. To prevent them set `min_size`; a quarter of the average size is a mild start. Any `min_size`, also 0, turns the message off.
 
 ## Borders along existing lines
 
@@ -99,11 +102,11 @@ There is no smallest size by default, so a place unlike its neighbours can becom
 - **From about 4** the line can outweigh the data. Look for thin strips along the line whose places have little in common.
 - **`never_cross`** is for lines that no region may cross.
 
-These steps are a rule of thumb from one map, not limits.
+These steps are a rule of thumb from one map, not limits. A preferred line needs a `simplicity` above 0, since it is an exception to keeping borders simple. `never_cross` works without.
 
 ### Advanced: rivers and roads
 
-A seam can also be a map layer. Think first about whether the river or road must divide the regions. If so, use `never_cross`, for instance for service areas on two sides of a river with few bridges. As a mere preference it moves borders to the line, which does not make better regions by itself. Keep to a few main lines; a dense network separates nearly everything and guides nothing. Maps often draw a wide river as a polygon, which needs `as = "barrier"` in R and `kind="barrier"` in Python.
+A seam can also be a map layer. Think first about whether the river or road must divide the regions. If so, use `never_cross`, for instance for service areas on two sides of a river with few bridges. A preference only moves borders towards the line, and the regions will usually explain a little less. Keep to a few main lines; a dense network separates nearly everything and guides nothing. Maps often draw a wide river as a polygon, which needs `as = "barrier"` in R and `kind="barrier"` in Python.
 
 ## How long it searches
 
@@ -142,31 +145,31 @@ The full description, meant to be enough to rebuild it from, is in [design/algor
 
 A good set of regions puts places that are alike together. The score used here is how much of the variation between places the regions explain. It is 0 if knowing a place's region tells you nothing about the place, and 100 if all places within each region are the same. The packages report it as `variance_explained`.
 
-Here is the city of Philadelphia in eight regions, made from the income, education and share of renters of its census tracts. SKATER is a widely used method for the same task. The lower the border complexity, the simpler the borders. The colour is the median income of each region, one of the three variables. Here the regions are scored on the data they were made from.
+Here is the city of Philadelphia in eight regions, made from the income, education and share of renters of its census tracts. SKATER is a widely used method for the same task. The lower the border complexity, the simpler the borders. The colour is the income of the median tract in each region. Here the regions are scored on the data they were made from.
 
 ![Philadelphia in eight regions by three methods. SKATER explains 56% of the variation, geoSEAM 66% with its default options and 67% on similarity only, where its borders wind more.](docs/articles/method_files/figure-html/three-maps-1.png)
 
-The same comparison on 18 real maps, from crime in Chicago to rainfall around the world:
+On 18 real maps, from crime in Chicago to rainfall around the world, the regions were scored on data they were *not* made from. Each map has two sets of measurements of the same places, for example from two years. Regions were made from one set and scored on the other, then the other way round. That way a method gets no credit for following chance differences that are gone the next time.
 
 | Method | How it makes regions | Average score |
 |---|---|--:|
 | geoSEAM, similarity only (`simplicity = 0`) | | 56.7 |
 | geoSEAM, default options | | 54.5 |
 | AZP, from GeoDa | moves places between regions, one at a time | 54.5 |
-| Ward's method, from scikit-learn | joins the two most similar neighbouring regions, over and over | 52.6 |
+| Ward's method, from scikit-learn | joins two neighbouring regions, over and over, each time those that lose the least variance explained | 52.6 |
 | SKATER, from GeoDa | links all places in a tree and cuts it | 48.8 |
 
-All of them make connected regions. Each map was divided three times, into 8 regions, into 20, and into one for every 50 places, and the score is the average.
+All of them make connected regions. Each map was divided three times, into 8 regions, into 20, and into one for every 50 places, and the score is the average. AZP gave no answer in 8 of the 104 cases, all on large maps, and the averages use the 96 that every method finished.
 
 - **If only similarity counts,** geoSEAM scored higher than each of the other three on 17 of the 18 maps.
-- **With the default options** it scores the same as AZP, the best of the others, with simpler borders: their complexity is 21%, and that of AZP 33%. Complexity was counted on the eight maps of up to 700 places.
+- **With the default options** it scores the same as AZP, the best of the others, with simpler borders: their complexity is 21%, and that of AZP 33%. Complexity was compared afterwards, on the eight maps of up to 700 places.
 - **SKATER and Ward's method** are quicker, and good for a first look. For 1,000 places they take a fraction of a second, and geoSEAM about 3 seconds. SKATER also has the simplest borders, and the lowest score.
 
-Each of the 18 maps came with two sets of measurements of the same places, for example from two years. Regions were made from one set and scored on the other. That way a method gets no credit for following chance differences that are gone the next time. [How the test was done, every result, and what it does not show](study/results/0.2.0/README.md).
+These maps were not new to geoSEAM: it was developed further after a first test on them. In that first test, when they were new, an early version led AZP by 3.2 points, Ward's method by 4.5 and SKATER by 8.8, on similarity only. [How the test was done, every result, and what it does not show](study/results/0.2.0/README.md).
 
 ## When to use something else
 
-Use geoSEAM to **design** regions: sales areas, study areas, reporting units. A high score does not show that the regions exist in the world. If you want to **discover** regions hidden in noisy data, use Ward's method or a statistical model with a term for noise. On made-up maps where the true regions were known, Ward's method came closer to them than an early version of geoSEAM did, and the current version searches for the same thing.
+Use geoSEAM to **design** regions: sales areas, study areas, reporting units. A high score does not show that the regions exist in the world. To **discover** regions hidden in noisy data, use a statistical model with a term for noise, which can also say that there are none. On 20 made-up maps of one kind, each with twelve true regions under noise, geoSEAM came closer to them than Ward's method and SKATER with its default options, and less close than both on similarity only.
 
 ## What is borrowed
 

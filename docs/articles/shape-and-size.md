@@ -172,9 +172,10 @@ tidy(districts) |>
 `weight` only counts towards the limits. It does not make populous
 tracts more important in the comparison.
 
-If no division meets the conditions,
+If it finds no division that meets the conditions,
 [`geoseam()`](https://dshkol.github.io/geoseam/reference/geoseam.md)
-says which ones clash instead of returning something close:
+stops instead of returning something close. Where it can tell beforehand
+that there is none, it says why:
 
 ``` r
 regions(k = 12, weight = population, min_size = 400000)
@@ -187,8 +188,8 @@ regions(k = 12, weight = population, min_size = 400000)
 ## How many regions
 
 geoseam does not choose the number for you, because the data rarely do.
-More regions always explain more, so a curve of variance explained keeps
-rising:
+More regions can nearly always explain more, so a curve of variance
+explained keeps rising:
 
 ``` r
 numbers <- c(2, 4, 6, 8, 12, 16, 24, 32)
@@ -212,7 +213,9 @@ regions are for usually says more: how many field offices there are, or
 how many people one region must have for its rates to be reliable.
 
 In that second case give a range. With a limit on size, the search picks
-the number that does best within it:
+the number with the best score: variance explained, less `simplicity`
+times border complexity. More regions also need more borders, so it can
+stop short of the highest number:
 
 ``` r
 regions(k = c(5, 20), weight = population, min_size = 200000)
@@ -220,8 +223,8 @@ regions(k = c(5, 20), weight = population, min_size = 200000)
 #> Variables: log_income, degree, renters
 #> Variance explained: 67.7%
 #> Border complexity: 21.4%
-#> Sprawl: 14.9%
-#> Region sizes: 200,152 to 430,827
+#> Sprawl: 14.9% of the whole map's
+#> Region sizes: 200,152 to 430,827 in weight
 #> Search: effort 0.3, seed 1
 ```
 

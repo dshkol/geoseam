@@ -121,7 +121,7 @@ tidy(districts) |>
 
 `weight` only counts towards the limits. It does not make populous tracts more important in the comparison.
 
-If no division meets the conditions, `geoseam()` says which ones clash instead of returning something close:
+If it finds no division that meets the conditions, `geoseam()` stops instead of returning something close. Where it can tell beforehand that there is none, it says why:
 
 ```{r, error = TRUE}
 regions(k = 12, weight = population, min_size = 400000)
@@ -129,7 +129,7 @@ regions(k = 12, weight = population, min_size = 400000)
 
 ## How many regions
 
-geoseam does not choose the number for you, because the data rarely do. More regions always explain more, so a curve of variance explained keeps rising:
+geoseam does not choose the number for you, because the data rarely do. More regions can nearly always explain more, so a curve of variance explained keeps rising:
 
 ```{r, fig.alt = "Variance explained against the number of regions, rising steeply up to about six regions and slowly after that."}
 numbers <- c(2, 4, 6, 8, 12, 16, 24, 32)
@@ -146,7 +146,7 @@ ggplot(curve, aes(k, variance_explained)) +
 
 Such a curve shows where extra regions begin to add little. What the regions are for usually says more: how many field offices there are, or how many people one region must have for its rates to be reliable.
 
-In that second case give a range. With a limit on size, the search picks the number that does best within it:
+In that second case give a range. With a limit on size, the search picks the number with the best score: variance explained, less `simplicity` times border complexity. More regions also need more borders, so it can stop short of the highest number:
 
 ```{r}
 regions(k = c(5, 20), weight = population, min_size = 200000)

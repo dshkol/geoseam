@@ -44,8 +44,9 @@ population, with or without quotes, in whose units \code{min_size} and \code{max
 it they count places. It has no part in the comparison of places.}
 
 \item{min_size, max_size}{The least and most a region may hold. Without a \code{min_size}
-a message names regions of a single place or below a tenth of the average;
-\code{min_size = 0} allows them without it.}
+a message names regions below a tenth of the average size, and without a
+\code{weight} also single places if the average is four or more. Any \code{min_size},
+also 0, turns it off.}
 
 \item{simplicity}{How strongly to keep borders simple: 0 or more. One more
 percentage point of border complexity has to explain at least this many more points
@@ -117,7 +118,8 @@ one region.
 }
 
 The search looks for the division with the highest variance explained, minus
-\code{simplicity} times border complexity, minus \code{compactness} times sprawl.
+\code{simplicity} times border complexity, minus \code{compactness} times sprawl. A
+\code{\link[=seam]{seam()}} changes how much the borders along it count.
 Complexity goes up and sprawl goes down with the number of regions, so
 compare them only between maps with the same number.
 
@@ -150,8 +152,7 @@ with the bench package on an Apple M4 Pro, by
 \href{https://github.com/dshkol/geoseam/tree/main/study/speed}{this script}. Lower
 \code{effort} while exploring.
 
-\strong{A caution.} Some division always comes out, also from data without any
-regions in it. A high share of variance explained does not show that the
+\strong{A caution.} Data without any regions in it are divided just as readily. A high share of variance explained does not show that the
 regions are real.
 
 Neighbours are places whose polygons share an edge. With \code{corners = TRUE},

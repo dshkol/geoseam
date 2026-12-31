@@ -172,8 +172,9 @@ for thin strips along it whose places have little in common.</li>
 region with places on both sides.</li>
 </ul>
 <p>How much border complexity counts at all is set by
-<code>simplicity</code>, so <code>strength</code> does nothing when that
-is 0.</p>
+<code>simplicity</code>. A preferred seam needs it to be above 0, and
+<code><a href="../reference/geoseam.html">geoseam()</a></code> stops if it is not. <code>never_cross</code>
+works without.</p>
 <p>These steps are a rule of thumb. Several seams can be given in a
 <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code>; where they meet, the strongest counts.</p>
 </div>
@@ -181,9 +182,9 @@ is 0.</p>
 <h2 id="close-to-the-regions-you-had">Close to the regions you had<a class="anchor" aria-label="anchor" href="#close-to-the-regions-you-had"></a>
 </h2>
 <p>Regions made afresh each year change more than the places do, and
-every change costs somebody a table. Taking the old regions as a seam
-keeps borders where they were unless the new figures give a good reason
-to move them.</p>
+every change breaks comparisons with earlier years. Taking the old
+regions as a seam keeps borders where they were unless the new figures
+give a good reason to move them.</p>
 <p>As an example, take the regions made from income, education and
 renting as the old ones, and make new ones from home values and age.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
@@ -225,8 +226,8 @@ side. Maps often draw a wide river as a polygon, and then it needs
 <code>as = "barrier"</code>.</p>
 <p>Think first about whether the river <em>must</em> divide the regions,
 for instance because crews cannot cross it. If so, use
-<code>never_cross</code>. As a mere preference it moves borders to the
-water, which does not make the regions better by itself.</p>
+<code>never_cross</code>. A preference only moves borders towards the
+water, and the regions will usually explain a little less.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">across</span> <span class="op">&lt;-</span> <span class="fu">regions</span><span class="op">(</span>seams <span class="op">=</span> <span class="fu"><a href="../reference/seam.html">seam</a></span><span class="op">(</span><span class="va">schuylkill</span>, as <span class="op">=</span> <span class="st">"barrier"</span>, never_cross <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>

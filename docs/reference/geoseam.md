@@ -73,8 +73,9 @@ geoseam(
 - min_size, max_size:
 
   The least and most a region may hold. Without a `min_size` a message
-  names regions of a single place or below a tenth of the average;
-  `min_size = 0` allows them without it.
+  names regions below a tenth of the average size, and without a
+  `weight` also single places if the average is four or more. Any
+  `min_size`, also 0, turns it off.
 
 - simplicity:
 
@@ -185,8 +186,10 @@ Regions are judged on three things, each in percent:
 
 The search looks for the division with the highest variance explained,
 minus `simplicity` times border complexity, minus `compactness` times
-sprawl. Complexity goes up and sprawl goes down with the number of
-regions, so compare them only between maps with the same number.
+sprawl. A [`seam()`](https://dshkol.github.io/geoseam/reference/seam.md)
+changes how much the borders along it count. Complexity goes up and
+sprawl goes down with the number of regions, so compare them only
+between maps with the same number.
 
 **Simple borders.** Asked only for places that are alike, the search
 winds borders around single places to gain a sliver of similarity.
@@ -221,9 +224,9 @@ Apple M4 Pro, by [this
 script](https://github.com/dshkol/geoseam/tree/main/study/speed). Lower
 `effort` while exploring.
 
-**A caution.** Some division always comes out, also from data without
-any regions in it. A high share of variance explained does not show that
-the regions are real.
+**A caution.** Data without any regions in it are divided just as
+readily. A high share of variance explained does not show that the
+regions are real.
 
 Neighbours are places whose polygons share an edge. With
 `corners = TRUE`, touching at a point is enough. For longitude and
@@ -257,7 +260,7 @@ fit
 #> Variables: sids, nonwhite
 #> Variance explained: 69.3%
 #> Border complexity: 15.2%
-#> Sprawl: 23.6%
+#> Sprawl: 23.6% of the whole map's
 #> Search: effort 0.1, seed 1
 plot(fit)
 

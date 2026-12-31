@@ -147,22 +147,22 @@ print.geoseam <- function(x, ...) {
   p <- x$problem
   r <- x$result
   line <- function(...) cat(..., "\n", sep = "")
-  line("<geoseam> ", r$k, " regions from ", length(p$used), " places")
+  line("<geoseam> ", r$k, " regions from ", plain(length(p$used)), " places")
   line("Variables: ", paste(colnames(p$x), collapse = ", "))
   line("Variance explained: ", percent(r$variance_explained))
   line("Border complexity: ", percent(r$border_complexity), if (!is.na(r$along_seams)) paste0(", with ", percent(r$along_seams), " of the borders along seams"))
-  if (!is.na(r$sprawl)) line("Sprawl: ", percent(r$sprawl))
+  if (!is.na(r$sprawl)) line("Sprawl: ", percent(r$sprawl), " of the whole map's")
   on <- seam_pairs(x)
   for (j in seq_len(nrow(on))) {
     line(
       "Seam ", on$seam[j], ": ", if (p$never_cross[j]) "never crossed" else paste("strength", format(p$strength[j])),
-      ", on ", on$pairs[j], " of ", nrow(p$marks), " pairs of neighbours",
-      if (on$pairs[j] > 0L) paste0(", ", percent(100 * on$used[j] / on$pairs[j]), " of them used")
+      ", between ", plain(on$pairs[j]), " of ", plain(nrow(p$marks)), " pairs of neighbours",
+      if (on$pairs[j] > 0L) paste0(", ", percent(100 * on$used[j] / on$pairs[j]), " of them separated")
     )
   }
   if (!is.null(p$min_size) || !is.null(p$max_size)) {
     size <- range(tidy_sizes(x))
-    line("Region sizes: ", format(size[1], big.mark = ","), " to ", format(size[2], big.mark = ","))
+    line("Region sizes: ", format(size[1], big.mark = ","), " to ", format(size[2], big.mark = ","), if (is.null(p$weight)) " places" else " in weight")
   }
   if (length(p$used) < p$places) line("Left out for missing values: ", p$places - length(p$used), " places")
   line("Search: ", if (is.null(p$seconds)) paste("effort", format(p$effort)) else paste(format(p$seconds), "seconds"), ", seed ", format(p$seed, scientific = FALSE))

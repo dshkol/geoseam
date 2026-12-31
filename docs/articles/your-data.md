@@ -98,7 +98,7 @@ two |>
 #> Variables: degree
 #> Variance explained: 72.7%
 #> Border complexity: 12.6%
-#> Sprawl: 33.2%
+#> Sprawl: 33.2% of the whole map's
 #> Search: effort 0.2, seed 1
 ```
 

@@ -66,8 +66,8 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="geoseam">geoseam<a class="anchor" aria-label="anchor" href="#geoseam"></a>
 </h1></div>
-<p>geoseam divides a map into connected regions whose places are as alike as possible. It takes sf objects, and works in base R, in tidyverse pipelines and with data.table. You choose the variables and the number of regions, and can set limits on population, ask for simpler shapes, or have borders follow counties and rivers. It then shows which of the borders are firm.</p>
-<p>It is the R package of <a href="https://github.com/dshkol/geoseam" class="external-link">geoSEAM</a>. There is one for Python too, with the same solver and the same answers.</p>
+<p>geoseam divides a map into connected regions whose places are as alike as possible. It takes sf objects, and works in base R, in tidyverse pipelines and with data.table. You choose the variables and the number of regions, and can set limits on population, ask for simple borders and compact regions, or have borders follow counties and rivers. It then shows which of the borders are firm.</p>
+<p>It is the R package of <a href="https://github.com/dshkol/geoseam" class="external-link">geoSEAM</a>. There is one for Python too, with the same solver.</p>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
@@ -79,27 +79,26 @@
 <div class="section level2">
 <h2 id="example">Example<a class="anchor" aria-label="anchor" href="#example"></a>
 </h2>
-<p>Ten regions of the census tracts around Philadelphia, alike in income, education and renting, with at least 200,000 people in each:</p>
+<p>Eight regions of the census tracts around Philadelphia, alike in income, education and renting, with at least 200,000 people in each, and borders along county lines where that explains nearly as much:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-spatial.github.io/sf/" class="external-link">sf</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dshkol.github.io/geoseam/">geoseam</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="va">philadelphia</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>log_income <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">income</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="reference/geoseam.html">geoseam</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">log_income</span>, <span class="va">degree</span>, <span class="va">renters</span><span class="op">)</span>,</span>
-<span>    k <span class="op">=</span> <span class="fl">10</span>, weight <span class="op">=</span> <span class="va">population</span>, min_size <span class="op">=</span> <span class="fl">200000</span>,</span>
+<span>  <span class="fu"><a href="reference/geoseam.html">geoseam</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">income</span>, <span class="va">degree</span>, <span class="va">renters</span><span class="op">)</span>,</span>
+<span>    k <span class="op">=</span> <span class="fl">8</span>, weight <span class="op">=</span> <span class="va">population</span>, min_size <span class="op">=</span> <span class="fl">200000</span>, seams <span class="op">=</span> <span class="fu"><a href="reference/seam.html">seam</a></span><span class="op">(</span><span class="va">county</span><span class="op">)</span>,</span>
 <span>    na <span class="op">=</span> <span class="st">"omit"</span>, islands <span class="op">=</span> <span class="st">"link"</span>, seed <span class="op">=</span> <span class="fl">1</span></span>
 <span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="va">fit</span></span>
-<span><span class="co">#&gt; &lt;geoseam&gt; 10 regions from 984 places</span></span>
-<span><span class="co">#&gt; Variables: log_income, degree, renters</span></span>
-<span><span class="co">#&gt; Variance explained: 65.1%</span></span>
-<span><span class="co">#&gt; Border complexity: 18.5%</span></span>
-<span><span class="co">#&gt; Sprawl: 53.8%</span></span>
-<span><span class="co">#&gt; Region sizes: 200,298 to 1,083,896</span></span>
+<span><span class="co">#&gt; &lt;geoseam&gt; 8 regions from 984 places</span></span>
+<span><span class="co">#&gt; Variables: income, degree, renters</span></span>
+<span><span class="co">#&gt; Variance explained: 62.5%</span></span>
+<span><span class="co">#&gt; Border complexity: 19.3%, with 15.4% of the borders along seams</span></span>
+<span><span class="co">#&gt; Sprawl: 58.9% of the whole map's</span></span>
+<span><span class="co">#&gt; Seam county: strength 1, between 174 of 2,660 pairs of neighbours, 45.4% of them separated</span></span>
+<span><span class="co">#&gt; Region sizes: 200,277 to 1,194,079 in weight</span></span>
 <span><span class="co">#&gt; Left out for missing values: 14 places</span></span>
 <span><span class="co">#&gt; Search: effort 1, seed 1</span></span>
 <span></span>
@@ -108,14 +107,20 @@
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">geom_sf</a></span><span class="op">(</span>data <span class="op">=</span> <span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, fill <span class="op">=</span> <span class="cn">NA</span>, colour <span class="op">=</span> <span class="st">"black"</span>, linewidth <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span>option <span class="op">=</span> <span class="st">"mako"</span>, direction <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>, na.value <span class="op">=</span> <span class="st">"grey85"</span>, name <span class="op">=</span> <span class="st">"income, $"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_void</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p><img src="reference/figures/README-example-1.png" alt="Household income by census tract around Philadelphia, with the borders of ten regions drawn over it." width="100%"></p>
+<p><img src="reference/figures/README-example-1.png" alt="Household income by census tract around Philadelphia, with the borders of eight regions drawn over it." width="100%"></p>
 <p>Without the tidyverse:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/geoseam.html">geoseam</a></span><span class="op">(</span><span class="va">tracts</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"income"</span>, <span class="st">"rent"</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">8</span>, weight <span class="op">=</span> <span class="st">"population"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dshkol.github.io/geoseam/">geoseam</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">tracts</span><span class="op">$</span><span class="va">region</span> <span class="op">&lt;-</span> <span class="va">fit</span><span class="op">$</span><span class="va">region</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/geoseam.html">geoseam</a></span><span class="op">(</span><span class="va">philadelphia</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"income"</span>, <span class="st">"degree"</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">8</span>, na <span class="op">=</span> <span class="st">"omit"</span>, islands <span class="op">=</span> <span class="st">"link"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">tracts</span> <span class="op">&lt;-</span> <span class="va">philadelphia</span></span>
+<span><span class="va">tracts</span><span class="op">$</span><span class="va">region</span> <span class="op">&lt;-</span> <span class="va">fit</span><span class="op">$</span><span class="va">region</span>          <span class="co"># a data frame</span></span>
+<span></span>
+<span><span class="va">tracts</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/as.data.table.html" class="external-link">as.data.table</a></span><span class="op">(</span><span class="va">philadelphia</span><span class="op">)</span></span>
+<span><span class="va">tracts</span><span class="op">[</span>, <span class="va">region</span> <span class="op">:=</span> <span class="va">fit</span><span class="op">$</span><span class="va">region</span><span class="op">]</span>       <span class="co"># a data.table</span></span></code></pre></div>
 <ul>
 <li>
 <code>fit$region</code> has the region of each row, and <code>st_as_sf(fit)</code> is the whole map with a column <code>.region</code>.</li>
@@ -134,7 +139,7 @@
 <li>
 <code><a href="articles/geoseam.html">vignette("geoseam")</a></code>: get started</li>
 <li>
-<code><a href="articles/shape-and-size.html">vignette("shape-and-size")</a></code>: simpler shapes, limits on population, and the number of regions</li>
+<code><a href="articles/shape-and-size.html">vignette("shape-and-size")</a></code>: simple borders, compact regions, limits on population, and the number of regions</li>
 <li>
 <code><a href="articles/seams.html">vignette("seams")</a></code>: borders along counties, rivers and earlier regions</li>
 <li>

@@ -105,8 +105,10 @@ seam:
 - **`never_cross = TRUE`** rules out any region with places on both
   sides.
 
-How much border complexity counts at all is set by `simplicity`, so
-`strength` does nothing when that is 0.
+How much border complexity counts at all is set by `simplicity`. A
+preferred seam needs it to be above 0, and
+[`geoseam()`](https://dshkol.github.io/geoseam/reference/geoseam.md)
+stops if it is not. `never_cross` works without.
 
 These steps are a rule of thumb. Several seams can be given in a
 [`list()`](https://rdrr.io/r/base/list.html); where they meet, the
@@ -115,9 +117,9 @@ strongest counts.
 ## Close to the regions you had
 
 Regions made afresh each year change more than the places do, and every
-change costs somebody a table. Taking the old regions as a seam keeps
-borders where they were unless the new figures give a good reason to
-move them.
+change breaks comparisons with earlier years. Taking the old regions as
+a seam keeps borders where they were unless the new figures give a good
+reason to move them.
 
 As an example, take the regions made from income, education and renting
 as the old ones, and make new ones from home values and age.
@@ -161,9 +163,9 @@ side. Maps often draw a wide river as a polygon, and then it needs
 `as = "barrier"`.
 
 Think first about whether the river *must* divide the regions, for
-instance because crews cannot cross it. If so, use `never_cross`. As a
-mere preference it moves borders to the water, which does not make the
-regions better by itself.
+instance because crews cannot cross it. If so, use `never_cross`. A
+preference only moves borders towards the water, and the regions will
+usually explain a little less.
 
 ``` r
 across <- regions(seams = seam(schuylkill, as = "barrier", never_cross = TRUE))

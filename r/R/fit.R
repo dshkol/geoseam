@@ -226,9 +226,16 @@ solve_problem <- function(problem, call) {
       not_found = "No division into {k_text(problem$k)} regions was found.",
       "The solver refused the data."
     )
+    limits <- c(if (!is.null(problem$min_size)) "min_size", if (!is.null(problem$max_size)) "max_size")
     reason <- answer$reason
-    hint <- if (answer$status == "not_found") c("i" = "Raise {.arg effort}, or loosen {.arg min_size} and {.arg max_size}.")
-    stop_geoseam(c(head, "x" = "The reason: {reason}.", hint), answer$status, call)
+    details <- if (answer$status != "not_found") {
+      c("x" = "The reason: {reason}.")
+    } else if (length(limits) > 0L) {
+      c("x" = "The search met none that keeps to the limits on size. There may be none.", "i" = "Raise {.arg effort}, or loosen {.arg {limits}}.")
+    } else {
+      c("i" = "Raise {.arg effort}.")
+    }
+    stop_geoseam(c(head, details), answer$status, call)
   }
   labels <- answer$labels + 1L
   cut <- labels[problem$pairs$from] != labels[problem$pairs$to]

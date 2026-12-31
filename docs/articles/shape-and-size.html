@@ -222,8 +222,9 @@ usually population:</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">12</span> 12           69 <span style="text-decoration: underline;">260</span>053       10.1   12.3    59.1</span></span></code></pre></div>
 <p><code>weight</code> only counts towards the limits. It does not make
 populous tracts more important in the comparison.</p>
-<p>If no division meets the conditions, <code><a href="../reference/geoseam.html">geoseam()</a></code> says
-which ones clash instead of returning something close:</p>
+<p>If it finds no division that meets the conditions,
+<code><a href="../reference/geoseam.html">geoseam()</a></code> stops instead of returning something close. Where
+it can tell beforehand that there is none, it says why:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">regions</span><span class="op">(</span>k <span class="op">=</span> <span class="fl">12</span>, weight <span class="op">=</span> <span class="va">population</span>, min_size <span class="op">=</span> <span class="fl">400000</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `geoseam()`:</span></span></span>
@@ -235,8 +236,8 @@ which ones clash instead of returning something close:</p>
 <h2 id="how-many-regions">How many regions<a class="anchor" aria-label="anchor" href="#how-many-regions"></a>
 </h2>
 <p>geoseam does not choose the number for you, because the data rarely
-do. More regions always explain more, so a curve of variance explained
-keeps rising:</p>
+do. More regions can nearly always explain more, so a curve of variance
+explained keeps rising:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">numbers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">6</span>, <span class="fl">8</span>, <span class="fl">12</span>, <span class="fl">16</span>, <span class="fl">24</span>, <span class="fl">32</span><span class="op">)</span></span>
 <span></span>
@@ -253,15 +254,17 @@ keeps rising:</p>
 regions are for usually says more: how many field offices there are, or
 how many people one region must have for its rates to be reliable.</p>
 <p>In that second case give a range. With a limit on size, the search
-picks the number that does best within it:</p>
+picks the number with the best score: variance explained, less
+<code>simplicity</code> times border complexity. More regions also need
+more borders, so it can stop short of the highest number:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">regions</span><span class="op">(</span>k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">20</span><span class="op">)</span>, weight <span class="op">=</span> <span class="va">population</span>, min_size <span class="op">=</span> <span class="fl">200000</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;geoseam&gt; 17 regions from 984 places</span></span>
 <span><span class="co">#&gt; Variables: log_income, degree, renters</span></span>
 <span><span class="co">#&gt; Variance explained: 67.7%</span></span>
 <span><span class="co">#&gt; Border complexity: 21.4%</span></span>
-<span><span class="co">#&gt; Sprawl: 14.9%</span></span>
-<span><span class="co">#&gt; Region sizes: 200,152 to 430,827</span></span>
+<span><span class="co">#&gt; Sprawl: 14.9% of the whole map's</span></span>
+<span><span class="co">#&gt; Region sizes: 200,152 to 430,827 in weight</span></span>
 <span><span class="co">#&gt; Search: effort 0.3, seed 1</span></span></code></pre></div>
 </div>
 <div class="section level2">

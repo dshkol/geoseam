@@ -16,7 +16,8 @@
 #' high strength. Where several seams meet, the strongest one counts.
 #'
 #' How much border complexity counts at all is set by `simplicity` in
-#' [geoseam()], so strength means nothing while that is 0.
+#' [geoseam()]. A preferred seam needs it to be above 0, and is an error
+#' otherwise. `never_cross` works without.
 #'
 #' **Areas.** A column or a layer of polygons puts every place in one area, and
 #' the border between two neighbours is on the seam when their areas differ.
@@ -24,8 +25,8 @@
 #' small, and places outside every polygon count as an area of their own.
 #'
 #' **Barriers.** For rivers and roads, think first about whether they must
-#' divide the regions, and use `never_cross` if so. As a preference they move
-#' borders to the line, which does not make better regions by itself.
+#' divide the regions, and use `never_cross` if so. As a preference they only
+#' move borders towards the line, and the regions usually explain a little less.
 #' A layer of lines separates two neighbours when the straight
 #' line between a point well inside one and a point well inside the other (see
 #' [sf::st_point_on_surface()]) crosses the layer at least once. The layer does

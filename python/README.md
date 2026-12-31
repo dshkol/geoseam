@@ -9,8 +9,11 @@ pip install "git+https://github.com/dshkol/geoseam#subdirectory=python"   # need
 It needs Python 3.12, NumPy 2.0, pandas 2.2.2, GeoPandas 1.0 and Shapely 2.0.5, or later. `fit.plot()` also needs matplotlib.
 
 ```python
+import geopandas
 import geoseam
 from geoseam import seam
+
+tracts = geopandas.read_file("tracts.gpkg")   # your map: a row for each place, with these columns
 
 fit = geoseam.geoseam(
     tracts, ["income", "rent"], k=8, weight="population", min_size=50_000,
@@ -28,13 +31,13 @@ settled = fit.stability()        # how settled each border and each place is; dr
 settled.plot()                   # or settled.plot("borders")
 ```
 
-[examples/quickstart.py](https://github.com/dshkol/geoseam/blob/main/python/examples/quickstart.py) runs as it is. `help(geoseam.geoseam)` and `help(geoseam.seam)` have every option.
+[examples/quickstart.py](https://github.com/dshkol/geoseam/blob/main/python/examples/quickstart.py) runs as it is. `help(geoseam.geoseam)` and `help(geoseam.seam)` have every option. The code on the [website](https://dshkol.github.io/geoseam/) is in R, but its maps show what the same options do here: [shape and size](https://dshkol.github.io/geoseam/articles/shape-and-size.html), [seams](https://dshkol.github.io/geoseam/articles/seams.html), [stability](https://dshkol.github.io/geoseam/articles/stability.html).
 
 ## What the options do
 
 - **`simplicity`** keeps borders from winding. It works on *border complexity*, the share of all pairs of neighbouring places that a border between regions separates. At the default of 0.4, one more percentage point of it has to explain at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler borders. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps.
 - **`compactness`** keeps regions from sprawling: being long, or wrapping around others. It is 0 unless you ask for it, because it can give up a lot of similarity. Start at 0.5.
-- **`min_size`** and **`max_size`** count places, or the units of `weight`, such as people. There is no smallest size by default, so a place unlike its neighbours can become a region of its own. A warning names such regions; `min_size` prevents them, and `min_size=0` allows them without the warning.
+- **`min_size`** and **`max_size`** count places, or the units of `weight`, such as people. There is no smallest size by default, so a place unlike its neighbours can become a region of its own. A warning names very small regions. `min_size` sets the least a region may hold, and any value, also 0, turns the warning off.
 - **`seams`** draw borders towards lines people already work with: a column such as the county, or the regions of an earlier year. With `never_cross=True` no region lies on both sides. The [main README](https://github.com/dshkol/geoseam/blob/main/README.md#borders-along-existing-lines) says how strong to make them, and what to know about rivers and roads.
 - **`corners=True`** counts places that touch only at a corner as neighbours too.
 - **`nb`** gives the neighbours, if they are not those that share an edge: a libpysal `Graph` or `W`, a dict, a list with the neighbours of each place, pairs of positions, a square array or a SciPy sparse matrix. Names are matched to the index of the data.
@@ -42,7 +45,7 @@ settled.plot()                   # or settled.plot("borders")
 
 The search stops after a fixed amount of work, so the same `seed` gives the same regions on the same installation. `effort=1` takes about 0.5 seconds for 100 places and 3.1 for 1,000 on two processor cores, the default ([measured with the R package](https://github.com/dshkol/geoseam#how-long-it-searches), which has the same solver); lower it while exploring. `cores` sets the number and does not change the regions. Without a seed a new one is drawn, and `fit.seed` has it.
 
-What is wrong with the data is a `GeoseamError`, which is a `ValueError`. If no division meets the conditions, or none was found, it is a `NoDivision`. What was done with places in passing, such as links to islands, is a `GeoseamWarning`.
+What is wrong with the data is a `GeoseamError`, which is a `ValueError`. If no division meets the conditions, or none was found, it is a `NoDivision`. A `GeoseamWarning` says what was changed so that the map could be divided, such as links to islands.
 
 ## How settled the regions are
 
@@ -67,7 +70,7 @@ import pandas as pd
 
 fits = {county: geoseam.geoseam(part, ["income", "rent"], k=3, seed=1) for county, part in tracts.groupby("county")}
 
-tracts["region"] = pd.concat([county + " " + fit.labels.astype(str) for county, fit in fits.items()])
+tracts["region"] = pd.concat([f"{county} " + fit.labels.astype(str) for county, fit in fits.items()])
 regions = pd.concat({county: fit.regions for county, fit in fits.items()}, names=["county"])
 ```
 
@@ -86,7 +89,7 @@ geoseam.check(nb, labels, k=12)           # what is wrong with a set of regions;
 
 ## The same answers as R
 
-The same data, options and seed give the same regions as the R package on the same machine. The exception is `border="length"` in longitude and latitude: lengths are measured on the ellipsoid here and on the sphere in R.
+On the same machine, the same data, neighbours, options and seed give the same regions as the R package. There are two exceptions: a search stopped by the clock (`seconds`), and `border="length"` in longitude and latitude, where lengths are measured on the ellipsoid here and on the sphere in R.
 
 ## Tests
 

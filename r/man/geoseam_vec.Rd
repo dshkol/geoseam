@@ -40,8 +40,9 @@ matrix or one numeric vector. Geometry columns are left out.}
 \item{weight}{A number for each place, such as its population.}
 
 \item{min_size, max_size}{The least and most a region may hold. Without a \code{min_size}
-a message names regions of a single place or below a tenth of the average;
-\code{min_size = 0} allows them without it.}
+a message names regions below a tenth of the average size, and without a
+\code{weight} also single places if the average is four or more. Any \code{min_size},
+also 0, turns it off.}
 
 \item{simplicity}{How strongly to keep borders simple: 0 or more. One more
 percentage point of border complexity has to explain at least this many more points

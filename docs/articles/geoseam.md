@@ -64,8 +64,8 @@ fit
 #> Variables: log_income, degree, renters
 #> Variance explained: 63.3%
 #> Border complexity: 17.9%
-#> Sprawl: 68.1%
-#> Region sizes: 30 to 265
+#> Sprawl: 68.1% of the whole map's
+#> Region sizes: 30 to 265 places
 #> Left out for missing values: 14 places
 #> Search: effort 1, seed 1
 ```
@@ -80,7 +80,7 @@ Three of the options deal with things most real maps have:
   place. Leaving tracts out can cut others off.
 - `min_size = 30` keeps every region at 30 tracts or more. There is no
   minimum by default, so a few unusual tracts can become a region of
-  their own, and a message says so.
+  their own. A message then names the very small ones.
 
 ## Read the result
 
@@ -127,9 +127,14 @@ glance(fit)
 between regions and not inside them. `border_complexity` is the
 percentage of all pairs of neighbours that a border separates, and is
 lower when borders are simple. `sprawl` is lower when regions are
-compact.
+compact, and is 100 for the whole map as one region.
 [`vignette("shape-and-size")`](https://dshkol.github.io/geoseam/articles/shape-and-size.md)
 is about both.
+
+`.variation` in the first table is the variation left inside each
+region, in percent of all there is. Together with `variance_explained`
+it adds up to 100, so a high value points to the regions that are least
+alike inside.
 
 For an sf object
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) has the
@@ -189,9 +194,9 @@ the seed were never firm.
 
 ## Before you believe a region
 
-Some division always comes out, also from data without any regions in
-it, and a high share of variance explained does not show that the
-regions are real.
+geoseam divides data without any regions in it just as readily, and a
+high share of variance explained does not show that the regions are
+real.
 [`stability()`](https://dshkol.github.io/geoseam/reference/stability.md)
 shows which borders depend on small details of the data. A second
 measurement of the same places, such as another year, is a better test
@@ -200,7 +205,8 @@ still.
 ## Where to go next
 
 - [`vignette("shape-and-size")`](https://dshkol.github.io/geoseam/articles/shape-and-size.md):
-  simpler shapes, limits on population, and how many regions to ask for.
+  simple borders, compact regions, limits on population, and how many
+  regions to ask for.
 - [`vignette("seams")`](https://dshkol.github.io/geoseam/articles/seams.md):
   borders that follow counties, a river or last year’s regions.
 - [`vignette("stability")`](https://dshkol.github.io/geoseam/articles/stability.md):

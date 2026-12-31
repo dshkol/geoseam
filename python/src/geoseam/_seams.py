@@ -67,15 +67,15 @@ def seam(
     them all.) Above 1 they count in a division's favour: around 2 the seam is clearly preferred, and from about 4 it
     can outweigh the data. Look then for thin strips along the seam whose places have little in common. These steps are
     a rule of thumb from one map. If no region may cross the seam, use `never_cross` and not a high strength. How much
-    border complexity counts at all is set by `simplicity` in :func:`geoseam`, so strength means nothing while that is
-    0.
+    border complexity counts at all is set by `simplicity` in :func:`geoseam`. A preferred seam needs it to be above 0,
+    and is an error otherwise. `never_cross` works without.
 
     **Areas.** A column or a layer of polygons puts every place in one area, and the border between two neighbours is on
     the seam when their areas differ. A place goes to the polygon that covers the largest part of it, however small, and
     places outside every polygon count as an area of their own.
 
     **Barriers.** For rivers and roads, think first about whether they must divide the regions, and use `never_cross` if
-    so. As a preference they move borders to the line, which does not make better regions by itself. A layer of lines
+    so. As a preference they only move borders towards the line, and the regions usually explain a little less. A layer of lines
     separates two neighbours when the straight line between a point well inside one and a point well inside the other
     crosses the layer at least once. The layer does not have to follow the borders of the places exactly. Maps often
     draw a wide river as a polygon and not as a line: give it with `kind="barrier"`, or the places along both of its

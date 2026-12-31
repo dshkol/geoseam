@@ -205,3 +205,14 @@ test_that("very small regions are named, unless min_size was given", {
   d$own <- c("x", rep("y", 19))
   suppressMessages(expect_no_message(quick(d, a, k = 2, seams = seam(own, never_cross = TRUE)), class = "geoseam_message_small"), classes = "geoseam_message_alone")
 })
+
+test_that("a search that finds nothing says what to loosen", {
+  # one place in the middle and four around it: two regions of two or more are impossible, which only the search can tell
+  star <- data.frame(v = 1:5)
+  nb <- list(2:5, 1L, 1L, 1L, 1L)
+  error <- expect_error(geoseam(star, v, k = 2, nb = nb, min_size = 2, effort = 0.05, seed = 1), class = "geoseam_error_not_found")
+  text <- gsub("\\s+", " ", cli::ansi_strip(conditionMessage(error)))
+  expect_match(text, "No division into 2 regions was found.", fixed = TRUE)
+  expect_match(text, "or loosen `min_size`.", fixed = TRUE)
+  expect_no_match(text, "max_size", fixed = TRUE)
+})

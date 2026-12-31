@@ -64,8 +64,9 @@ def geoseam(
         A column such as population, in whose units `min_size` and `max_size` are given. Without it they count places. It
         has no part in the comparison of places. A Series is matched by its index, an array goes by position.
     min_size, max_size : float, optional
-        The least and most a region may hold. Without a `min_size` a warning names regions of a single
-        place or below a tenth of the average; `min_size=0` allows them without it.
+        The least and most a region may hold. Without a `min_size` a warning names regions below a tenth
+        of the average size, and without a `weight` also single places if the average is four or more. Any `min_size`,
+        also 0, turns it off.
     simplicity : float
         How strongly to keep borders simple: 0 or more. One more percentage point of border complexity has to explain at
         least this many more points of the variation. The default of 0.4 is a starting point. See Notes.
@@ -75,7 +76,8 @@ def geoseam(
     border : {"count", "length"}
         What border complexity counts: every pair of neighbours alike, or in proportion to the border they share.
     seams : seam or list of seams, optional
-        Where borders should preferably run. See :func:`seam`.
+        Where borders should preferably run. See :func:`seam`. Does not work with `simplicity=0`, unless the seam is
+        never crossed.
     nb : optional
         The neighbours of each place, if not those worked out from the polygons: a libpysal Graph or W, a dict, a list with
         the neighbours of each place, an array of pairs of positions, a square array or a SciPy sparse matrix. Names in a
@@ -121,9 +123,9 @@ def geoseam(
     - **Sprawl:** how far places lie from the middle of their region. It is the average squared distance, in percent of what
       it is with the whole map as one region.
 
-    The search looks for the division with the highest variance explained, minus `simplicity` times border complexity, minus
-    `compactness` times sprawl. Complexity goes up and sprawl goes down with the number of regions, so compare them only
-    between maps with the same number.
+    The search looks for the division with the highest variance explained, minus `simplicity` times border complexity,
+    minus `compactness` times sprawl. A seam changes how much the borders along it count. Complexity goes up and sprawl
+    goes down with the number of regions, so compare them only between maps with the same number.
 
     **Simple borders.** Asked only for places that are alike, the search winds borders around single places to gain a sliver
     of similarity. `simplicity` sets how strongly it avoids that. At the default of 0.4, separating another one percent of
@@ -494,14 +496,15 @@ class Fit:
             f"Border complexity: {_percent(a.border_complexity)}{along}",
         ]
         if not np.isnan(a.sprawl):
-            lines.append(f"Sprawl: {_percent(a.sprawl)}")
+            lines.append(f"Sprawl: {_percent(a.sprawl)} of the whole map's")
         for j, row in enumerate(self.seams.itertuples()):
             how = "never crossed" if p.never_cross[j] else f"strength {plain(p.strength[j])}"
-            used = f", {_percent(100 * row.used / row.pairs)} of them used" if row.pairs else ""
-            lines.append(f"Seam {row.seam}: {how}, on {row.pairs:,} of {len(p.pairs):,} pairs of neighbours{used}")
+            used = f", {_percent(100 * row.used / row.pairs)} of them separated" if row.pairs else ""
+            lines.append(f"Seam {row.seam}: {how}, between {row.pairs:,} of {len(p.pairs):,} pairs of neighbours{used}")
         if p.min_size is not None or p.max_size is not None:
             size = np.bincount(a.labels, p.weight)
-            lines.append(f"Region sizes: {plain(float(size.min()))} to {plain(float(size.max()))}")
+            unit = "places" if p.weight is None else "in weight"
+            lines.append(f"Region sizes: {plain(float(size.min()))} to {plain(float(size.max()))} {unit}")
         if len(p.used) < p.total:
             lines.append(f"Left out for missing values: {p.total - len(p.used):,} places")
         length = f"effort {p.effort:g}" if p.seconds is None else f"{p.seconds:g} seconds"

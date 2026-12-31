@@ -277,9 +277,9 @@ def test_printing_says_what_the_r_package_says():
         "Variables: a, b",
         f"Variance explained: {s['variance_explained']:.1f}%",
         f"Border complexity: {s['border_complexity']:.1f}%, with {s['along_seams']:.1f}% of the borders along seams",
-        f"Sprawl: {s['sprawl']:.1f}%",
-        f"Seam north: strength 2, on 5 of 31 pairs of neighbours, {100 * fit.seams['used'][0] / 5:.1f}% of them used",
-        f"Region sizes: {places.min()} to {places.max()}",
+        f"Sprawl: {s['sprawl']:.1f}% of the whole map's",
+        f"Seam north: strength 2, between 5 of 31 pairs of neighbours, {100 * fit.seams['used'][0] / 5:.1f}% of them separated",
+        f"Region sizes: {places.min()} to {places.max()} places",
         "Search: effort 0.05, seed 1",
     ]
 
@@ -492,3 +492,14 @@ def test_a_place_that_never_cross_cuts_off_is_not_called_small():
     with pytest.warns(GeoseamWarning) as caught:
         geoseam.geoseam(data, "a", k=2, seams=geoseam.seam("own", never_cross=True), effort=0.1, seed=1)
     assert not any("very small" in str(w.message) for w in caught)
+
+
+def test_a_search_that_finds_nothing_says_what_to_loosen():
+    # one place in the middle and four around it: two regions of two or more are impossible, which only the search can tell
+    middle = [(0, 1), (0, 2), (0, 3), (0, 4)]
+    with pytest.raises(geoseam.NoDivision) as error:
+        geoseam.regions(np.arange(5.0), np.array(middle), 2, min_size=2, effort=0.05, seed=1)
+    assert str(error.value) == (
+        "No division into 2 regions was found. The search met none that keeps to the limits on size, and there may be none. "
+        "Raise effort, or loosen min_size."
+    )

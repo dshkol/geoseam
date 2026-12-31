@@ -40,7 +40,8 @@ from one map. If no region may cross the seam, use \code{never_cross} and not a
 high strength. Where several seams meet, the strongest one counts.
 
 How much border complexity counts at all is set by \code{simplicity} in
-\code{\link[=geoseam]{geoseam()}}, so strength means nothing while that is 0.
+\code{\link[=geoseam]{geoseam()}}. A preferred seam needs it to be above 0, and is an error
+otherwise. \code{never_cross} works without.
 
 \strong{Areas.} A column or a layer of polygons puts every place in one area, and
 the border between two neighbours is on the seam when their areas differ.
@@ -48,8 +49,8 @@ A place goes to the polygon that covers the largest part of it, however
 small, and places outside every polygon count as an area of their own.
 
 \strong{Barriers.} For rivers and roads, think first about whether they must
-divide the regions, and use \code{never_cross} if so. As a preference they move
-borders to the line, which does not make better regions by itself.
+divide the regions, and use \code{never_cross} if so. As a preference they only
+move borders towards the line, and the regions usually explain a little less.
 A layer of lines separates two neighbours when the straight
 line between a point well inside one and a point well inside the other (see
 \code{\link[sf:geos_unary]{sf::st_point_on_surface()}}) crosses the layer at least once. The layer does

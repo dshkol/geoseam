@@ -35,7 +35,7 @@ def variables(data: pd.DataFrame, columns: Any) -> tuple[list[Any], NDArray[np.f
         raise GeoseamError(f"More than one column is called {listed(repr(c) for c in twice)}; each variable can be used once.")
     names = [c for c in names if not is_geometry(data[c])]
     if not names:
-        raise GeoseamError("columns names no variables to compare places on; the geometry is not one.")
+        raise GeoseamError("give at least one numeric column to compare places on, besides the geometry.")
     bad = [c for c in names if not is_number(data[c])]
     if bad:
         raise GeoseamError(

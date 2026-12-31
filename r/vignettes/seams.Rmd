@@ -86,13 +86,13 @@ geoseam keeps borders simple, and `strength` makes an exception for the seam:
 * **From about 4** the seam can outweigh the data. Look for thin strips along it whose places have little in common.
 * **`never_cross = TRUE`** rules out any region with places on both sides.
 
-How much border complexity counts at all is set by `simplicity`, so `strength` does nothing when that is 0.
+How much border complexity counts at all is set by `simplicity`. A preferred seam needs it to be above 0, and `geoseam()` stops if it is not. `never_cross` works without.
 
 These steps are a rule of thumb. Several seams can be given in a `list()`; where they meet, the strongest counts.
 
 ## Close to the regions you had
 
-Regions made afresh each year change more than the places do, and every change costs somebody a table. Taking the old regions as a seam keeps borders where they were unless the new figures give a good reason to move them.
+Regions made afresh each year change more than the places do, and every change breaks comparisons with earlier years. Taking the old regions as a seam keeps borders where they were unless the new figures give a good reason to move them.
 
 As an example, take the regions made from income, education and renting as the old ones, and make new ones from home values and age.
 
@@ -126,7 +126,7 @@ tibble(
 
 A seam can also be a map layer. Polygons are read as areas, like the counties above, and lines as barriers that separate the places on either side. Maps often draw a wide river as a polygon, and then it needs `as = "barrier"`.
 
-Think first about whether the river *must* divide the regions, for instance because crews cannot cross it. If so, use `never_cross`. As a mere preference it moves borders to the water, which does not make the regions better by itself.
+Think first about whether the river *must* divide the regions, for instance because crews cannot cross it. If so, use `never_cross`. A preference only moves borders towards the water, and the regions will usually explain a little less.
 
 ```{r, fig.alt = "Eight regions around Philadelphia, none of which lies on both sides of the Schuylkill, drawn in blue."}
 across <- regions(seams = seam(schuylkill, as = "barrier", never_cross = TRUE))
