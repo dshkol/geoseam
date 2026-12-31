@@ -117,8 +117,8 @@ def test_columns_are_chosen_by_name():
         (data, ["income", "income"], "called 'income'"),
         (two, ["income"], "called 'income'"),
         (data, ["income", "county"], "'county' is not"),
-        (data, "geometry", "no variables"),
-        (data, [], "no variables"),
+        (data, "geometry", "numeric column"),
+        (data, [], "numeric column"),
         (data, None, "columns must be"),
         (data, {"income"}, "columns must be"),
     ]:
