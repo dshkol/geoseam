@@ -238,23 +238,52 @@ tidy.geoseam_stability <- function(x, ...) {
 # and with neighbours that were given (`loose`) there can be gaps between simplified ones. Then what counts is the outline
 # of the first place within 2% of the width of the smaller place from the second.
 shared_lines <- function(pairs, geometry, loose) {
-  none <- sf::st_linestring()
   shape <- flat(geometry)
+  lines <- rep(list(sf::st_linestring()), length(pairs$from))
   solid <- sf::st_dimension(shape) %in% 2L
-  lines_of <- function(shared) {
-    if (length(shared) == 0L || !sf::st_dimension(shared) %in% 1L) return(none)
-    if (sf::st_is(shared, "GEOMETRYCOLLECTION")) shared <- sf::st_collection_extract(shared, "LINESTRING")
-    sf::st_line_merge(sf::st_combine(sf::st_cast(shared, "MULTILINESTRING")))[[1]]
-  }
-  lines <- Map(function(a, b) {
-    if (!solid[a] || !solid[b]) return(none)
-    outline <- sf::st_boundary(shape[a])
-    if (!loose && lengths(sf::st_relate(shape[a], shape[b], pattern = "T********")) == 0L) {
-      return(lines_of(sf::st_intersection(outline, sf::st_boundary(shape[b]))))
+  at <- which(solid[pairs$from] & solid[pairs$to])
+  if (length(at) > 0L) {
+    a <- pairs$from[at]
+    b <- pairs$to[at]
+    used <- sort(unique(c(a, b)))
+    shape <- shape[used] # all pairs in one call: a call for each takes far longer
+    a <- match(a, used)
+    b <- match(b, used)
+    outline <- sf::st_boundary(shape)
+    near <- rep(TRUE, length(at))
+    if (!loose) {
+      over <- sf::st_relate(shape, shape, pattern = "T********")
+      near <- paste(a, b) %in% paste(rep(seq_along(over), lengths(over)), unlist(over))
     }
-    lines_of(sf::st_intersection(outline, sf::st_buffer(shape[b], 0.02 * sqrt(min(sf::st_area(shape[c(a, b)]))))))
-  }, pairs$from, pairs$to)
-  sf::st_sfc(unname(lines), crs = sf::st_crs(geometry))
+    if (!all(near)) {
+      met <- sf::st_intersection(outline, outline)
+      pair <- attr(met, "idx")
+      found <- match(paste(a, b)[!near], paste(pair[, 1], pair[, 2]))
+      lines[at[!near][!is.na(found)]] <- as_lines(met[found[!is.na(found)]])
+    }
+    if (any(near)) {
+      area <- as.numeric(sf::st_area(shape))
+      around <- sf::st_buffer(shape[b[near]], 0.02 * sqrt(pmin(area[a[near]], area[b[near]])))
+      met <- Map(function(i, j) sf::st_intersection(outline[i], around[j]), a[near], seq_along(around))
+      some <- lengths(met) > 0L
+      lines[at[near][some]] <- as_lines(do.call(c, met[some]))
+    }
+  }
+  sf::st_sfc(lines, crs = sf::st_crs(geometry))
+}
+
+# Each geometry as one line, in as few parts as possible; without its points, and empty if it has nothing else.
+as_lines <- function(met) {
+  if (length(met) == 0L) return(list())
+  out <- rep(list(sf::st_linestring()), length(met))
+  long <- which(sf::st_dimension(met) %in% 1L)
+  if (length(long) == 0L) return(out)
+  parts <- lapply(met[long], function(g) {
+    if (inherits(g, "GEOMETRYCOLLECTION")) g <- sf::st_combine(sf::st_cast(sf::st_collection_extract(g, "LINESTRING"), "MULTILINESTRING"))[[1]]
+    if (inherits(g, "LINESTRING")) sf::st_multilinestring(list(unclass(g))) else g
+  })
+  out[long] <- sf::st_line_merge(sf::st_sfc(parts))
+  out
 }
 
 #' @rdname stability

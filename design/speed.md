@@ -98,3 +98,18 @@ Seconds for a whole search at `effort = 1`, irregular maps, 6 variables, 10 regi
 | 500 | 4.8 | 2.5 | 1.4 |
 | 1,000 | 5.9 | 3.1 | 1.7 |
 | 3,000 | 12.2 | 6.4 | 3.5 |
+
+## The R code around the core
+
+Measured on 1 January 2027 with 0.2.0, Apple M4 Pro, sf 1.0, 2 cores.
+
+- **Everything but the search** takes 0.5 s for the 3,106 US counties with 24 variables, where the search takes about 7, and 0.8 s for 11,875 hexagons. Over half of it is one call of GEOS that finds the neighbours. Left as it is.
+- **`tidy()` of a `stability()` result,** which `plot()` also calls, worked out the line of each pair of neighbours in calls of its own. Now most pairs go through GEOS together, as in Python. `bench::mark()`, at least 10 runs, median:
+
+| Map | Borders | Before | After |
+|---|--:|--:|--:|
+| US counties | 2,930 | 1.52 s | 0.67 s |
+| Philadelphia, tracts | 1,031 | 0.53 s | 0.15 s |
+| Vancouver, tracts, neighbours given | 151 | 0.08 s | 0.05 s |
+
+The results are identical to those of 0.2.0 on six maps: these three, North Carolina in longitude and latitude with and without corners, and points. What is left is nearly all GEOS.

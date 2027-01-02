@@ -65,6 +65,19 @@ test_that("outlines that overlap, or leave a gap between given neighbours, still
   expect_true(sf::st_is_empty(geoseam:::shared_lines(list(from = 1L, to = 8L), sf::st_geometry(squares(6, 6)), FALSE))) # a corner
 })
 
+test_that("many pairs at once give the lines of each pair on its own, in the same order", {
+  box <- function(x, y, w = 1) sf::st_polygon(list(cbind(x + c(0, w, w, 0, 0), y + c(0, 0, 1, 1, 0))))
+  shape <- sf::st_sfc(box(0, 0), box(1, 0), box(1, 1), box(0, 1, 1.01), sf::st_point(c(5, 5)), crs = 3005) # 4 overlaps 3
+  pairs <- list(from = c(4L, 1L, 3L, 1L, 2L, 1L), to = c(3L, 5L, 1L, 2L, 3L, 4L))
+  for (loose in c(FALSE, TRUE)) {
+    each <- lapply(1:6, function(i) geoseam:::shared_lines(list(from = pairs$from[i], to = pairs$to[i]), shape, loose))
+    expect_identical(geoseam:::shared_lines(pairs, shape, loose), do.call(c, each))
+  }
+  lines <- geoseam:::shared_lines(pairs, shape, FALSE)
+  expect_identical(sf::st_is_empty(lines), c(FALSE, TRUE, TRUE, FALSE, FALSE, FALSE)) # a point, and a corner
+  expect_equal(as.numeric(sf::st_length(lines))[4:6], c(1, 1, 1))
+})
+
 test_that("noise can be the standard error of every value", {
   error <- data.frame(b = rep(0, 36), a = rep(0, 36), other = "x")
   expect_equal(glance(settled(fit, noise = error[c("b", "a")], times = 2)), glance(settled(fit, noise = 0, times = 2)))
