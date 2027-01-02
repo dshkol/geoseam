@@ -85,7 +85,7 @@ def cases(areas: gpd.GeoDataFrame, lines: gpd.GeoDataFrame, few: float) -> dict[
         "border length": dict(border="length"),
         "all at once": dict(border="length", min_size=5, seams=[seam("group", 0.5), seam(lines, 3)], simplicity=0.8),
         "not standardized": dict(standardize=False),
-        "corners": dict(corners=True),
+        "queen": dict(queen=True),
         "k 20": dict(k=20),
         "compactness 1": dict(compactness=1),
         "compactness 3, simplicity 0": dict(compactness=3, simplicity=0),

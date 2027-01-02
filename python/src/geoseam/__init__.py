@@ -1,4 +1,7 @@
-"""geoSEAM: divide a map into connected regions of similar places.
+"""Spatially constrained clustering with flexible control over region size, shape and boundaries.
+
+geoSEAM is a regionalization algorithm that partitions geographic units into spatially contiguous regions while minimizing
+within-region variation across selected attributes.
 
 import geoseam
 from geoseam import seam

@@ -67,7 +67,8 @@ list of several, to the <code>seams</code> argument of <code><a href="geoseam.ht
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>Where the seam is. A column of the data (<code>county</code>, or in quotes <code>"county"</code>), a vector with a
-value for each place, or an sf or sfc layer of polygons or lines. It is
+value for each place, or an sf or sfc layer of polygons or lines with a CRS,
+such as <code><a href="https://r-spatial.github.io/sf/reference/st_read.html" class="external-link">sf::st_read()</a></code> gives. It is
 looked up in the data first, then where <code>seam()</code> is called.</p></dd>
 
 
@@ -116,9 +117,10 @@ line between a point well inside one and a point well inside the other (see
 <code><a href="https://r-spatial.github.io/sf/reference/geos_unary.html" class="external-link">sf::st_point_on_surface()</a></code>) crosses the layer at least once. The layer does
 not have to follow the borders of the places exactly. Where a
 line runs through the middle of places, each of them counts to the side its
-inner point is on. Maps often draw a wide river as a polygon and not as a
-line: give it with <code>as = "barrier"</code>, or the places along both of its banks
-become one area. A line that ends halfway separates only the places it
+inner point is on. Many maps draw a wide river as a long, thin polygon that
+covers the water. Like any polygon it is then read as an area, and the places
+along both of its banks can be put in it together. Give it with
+<code>as = "barrier"</code> to separate the two banks instead. A line that ends halfway separates only the places it
 passes between. In a dense street
 network nearly every pair of places is separated, which says nothing; keep
 the main roads.</p>

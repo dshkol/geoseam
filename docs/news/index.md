@@ -1,5 +1,17 @@
 # Changelog
 
+## geoseam (development version)
+
+- The option `corners` is now called `queen`, as in spdep and sfdep:
+  `queen = TRUE` also counts places that touch only at a point as
+  neighbours. The default is still rook contiguity, a shared edge.
+- The messages for a seam in the wrong form say how to put it right: a
+  file name, a single shape, a missing CRS, or an object from sp or
+  terra. A seam column with a different value for every place, such as
+  an identifier, gives a warning.
+- [`stability()`](https://dshkol.github.io/geoseam/reference/stability.md)
+  is two to three times as fast on larger maps.
+
 ## geoseam 0.2.0
 
 First public release. Version 0.1.0 was the solver alone, as it was

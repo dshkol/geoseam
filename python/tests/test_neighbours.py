@@ -193,19 +193,19 @@ def test_links_go_to_the_nearest_place_also_in_degrees():
 def test_places_that_touch_at_a_corner_are_neighbours_only_if_asked():
     data = squares(3, 3)
     assert len(quick(data, "a", 2)._problem.pairs) == 12
-    assert len(quick(data, "a", 2, corners=True)._problem.pairs) == 20
+    assert len(quick(data, "a", 2, queen=True)._problem.pairs) == 20
     over = data.copy()
     over.geometry = over.buffer(0.01)  # overlapping, as in careless data: every pair that touched now shares an area
     assert len(quick(over, "a", 2)._problem.pairs) == 20
     apart = data.iloc[[0, 4]]
-    with pytest.raises(GeoseamError, match="2 separate pieces.*touch at a corner; corners=True"):
+    with pytest.raises(GeoseamError, match="2 separate pieces.*touch at a corner; queen=True"):
         quick(apart, "a", 1)
-    assert quick(apart, "a", 1, corners=True).summary["k"][0] == 1
+    assert quick(apart, "a", 1, queen=True).summary["k"][0] == 1
     with pytest.raises(GeoseamError) as told:
         quick(data.iloc[[0, 2]], "a", 1)
-    assert "corners" not in str(told.value)
+    assert "queen" not in str(told.value)
     with pytest.raises(GeoseamError, match="nb already gives them"):
-        quick(data, "a", 2, nb=sharing(data), corners=True)
+        quick(data, "a", 2, nb=sharing(data), queen=True)
 
 
 def test_a_piece_that_touches_several_places_is_linked_to_the_first():
@@ -227,7 +227,7 @@ def test_shared_borders_are_measured():
     assert metres.sum() == pytest.approx(flat.sum(), rel=1e-3)
     corners = squares(2, 2).iloc[[0, 3]]
     with pytest.raises(GeoseamError, match="found no shared borders"):
-        quick(corners, "a", 1, border="length", corners=True)
+        quick(corners, "a", 1, border="length", queen=True)
 
 
 def test_heights_in_the_coordinates_do_not_matter():

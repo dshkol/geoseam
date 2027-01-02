@@ -3,9 +3,9 @@
 `geoseam()` groups the rows of an sf object, such as counties or census
 tracts, into `k` connected regions that are as alike inside as possible
 on the variables you choose. `fit$region` is the region of each row,
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the map,
-and [`summary()`](https://rdrr.io/r/base/summary.html) describes the
-regions.
+[`plot()`](https://r-spatial.github.io/sf/reference/plot.html) draws the
+map, and [`summary()`](https://rdrr.io/r/base/summary.html) describes
+the regions.
 [`augment()`](https://generics.r-lib.org/reference/augment.html),
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) and
 [`glance()`](https://generics.r-lib.org/reference/glance.html) return
@@ -27,7 +27,7 @@ geoseam(
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
-  corners = FALSE,
+  queen = FALSE,
   islands = c("error", "link"),
   na = c("error", "omit"),
   standardize = TRUE,
@@ -72,7 +72,8 @@ geoseam(
 
 - min_size, max_size:
 
-  The least and most a region may hold. Without a `min_size` a message
+  The least and most a region may hold: places, or with a `weight` the
+  units of that column, such as people. Without a `min_size` a message
   names regions below a tenth of the average size, and without a
   `weight` also single places if the average is four or more. Any
   `min_size`, also 0, turns it off.
@@ -110,10 +111,11 @@ geoseam(
   polygons: an spdep `nb` object, a list of row numbers, or a list
   column such as sfdep makes.
 
-- corners:
+- queen:
 
-  Count places that touch only at a corner as neighbours too? A region
-  can then hang together at a single point.
+  Which places are neighbours: by default those that share an edge (rook
+  contiguity), and with `TRUE` also those that touch only at a point
+  (queen contiguity). A region can then hang together at a single point.
 
 - islands:
 
@@ -196,9 +198,9 @@ winds borders around single places to gain a sliver of similarity.
 `simplicity` sets how strongly it avoids that. At the default of 0.4,
 separating another one percent of all pairs of neighbours has to explain
 at least 0.4 points more of the variation. At 0 border complexity does
-not count, and higher values give simpler borders. The default is a
-judgement, not a derived or best value: a starting point that gave
-readable maps in our trials.
+not count, and higher values give simpler borders. The default of 0.4
+worked well in development testing but is somewhat arbitrary and your
+mileage may vary.
 
 **Compact regions.** A region can have simple borders and still be long,
 or wrap around others. `compactness` draws the places of a region
@@ -228,10 +230,10 @@ script](https://github.com/dshkol/geoseam/tree/main/study/speed). Lower
 readily. A high share of variance explained does not show that the
 regions are real.
 
-Neighbours are places whose polygons share an edge. With
-`corners = TRUE`, touching at a point is enough. For longitude and
-latitude this is judged on the coordinates as they stand, so the answer
-does not depend on
+Neighbours are places whose polygons share an edge (rook contiguity).
+With `queen = TRUE`, touching at a point is enough (queen contiguity).
+For longitude and latitude this is judged on the coordinates as they
+stand, so the answer does not depend on
 [`sf::sf_use_s2()`](https://r-spatial.github.io/sf/reference/s2.html),
 and places are not joined across the antimeridian. Give `nb` for
 anything else.
@@ -245,8 +247,6 @@ borders along counties and other existing lines.
 
 ``` r
 library(sf)
-#> Warning: package ‘sf’ was built under R version 4.5.2
-#> Linking to GEOS 3.13.0, GDAL 3.8.5, PROJ 9.5.1; sf_use_s2() is TRUE
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 nc$sids <- 1000 * nc$SID74 / nc$BIR74
 nc$nonwhite <- nc$NWBIR74 / nc$BIR74

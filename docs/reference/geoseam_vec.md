@@ -23,7 +23,7 @@ geoseam_vec(
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
-  corners = FALSE,
+  queen = FALSE,
   islands = c("error", "link"),
   na = c("error", "omit"),
   standardize = TRUE,
@@ -61,7 +61,8 @@ geoseam_vec(
 
 - min_size, max_size:
 
-  The least and most a region may hold. Without a `min_size` a message
+  The least and most a region may hold: places, or with a `weight` the
+  units of that column, such as people. Without a `min_size` a message
   names regions below a tenth of the average size, and without a
   `weight` also single places if the average is four or more. Any
   `min_size`, also 0, turns it off.
@@ -97,10 +98,11 @@ geoseam_vec(
   The neighbours of each place, if not those worked out from the
   polygons.
 
-- corners:
+- queen:
 
-  Count places that touch only at a corner as neighbours too? A region
-  can then hang together at a single point.
+  Which places are neighbours: by default those that share an edge (rook
+  contiguity), and with `TRUE` also those that touch only at a point
+  (queen contiguity). A region can then hang together at a single point.
 
 - islands:
 

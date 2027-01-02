@@ -1,6 +1,8 @@
 """Which pairs a seam marks, what that changes, and seams that are never crossed. The maps are unit squares, with inner
 points at .5, so which pairs a line marks is known."""
 
+from pathlib import Path
+
 import geopandas as gpd
 import numpy as np
 import pandas as pd
@@ -308,3 +310,28 @@ def test_an_empty_list_of_seams_is_none():
 def test_seams_print_what_they_hold():
     assert repr(seam("county", strength=2)) == "<geoseam seam> county, strength 2"
     assert repr(seam(line((0, 0), (1, 1)), never_cross=True, name="river")) == "<geoseam seam> river, never crossed"
+
+
+def test_the_message_for_a_seam_in_the_wrong_form_says_how_to_put_it_right():
+    data = squares(4, 6).set_crs(32617)
+    road = line((3, 0), (3, 4))
+    for x, match in [
+        ("roads.gpkg", "read_file"),
+        (Path("maps/roads.shp"), "read_file"),
+        (pd.DataFrame({"a": [1]}), "A layer is a GeoDataFrame"),
+        (road.__geo_interface__, "A layer is a GeoDataFrame"),
+        (road[0], r"GeoSeries\(\.\.\., crs"),
+        (road, r"The seam has none.*set_crs"),
+    ]:
+        with pytest.raises(GeoseamError, match=match):
+            marked(data, x)
+    with pytest.raises(GeoseamError, match="The data has none"):
+        marked(squares(4, 6), road.set_crs(32617))
+
+
+def test_a_column_with_a_value_of_its_own_for_each_place_gives_a_warning():
+    data = squares(4, 6)
+    data["id"] = [f"place {i}" for i in range(24)]
+    with pytest.warns(GeoseamWarning, match="different value for every place"):
+        marked(data, "id")
+    marked(data, "col")  # a GeoseamWarning is an error here

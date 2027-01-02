@@ -135,7 +135,7 @@ summary(fit)
 #> Variables: BIR74, SID74
 #> Variance explained: 55.9%
 #> Border complexity: 10.0%
-#> Sprawl: 98.9%
+#> Sprawl: 98.9% of the whole map's
 #> Search: effort 0.1, seed 1
 #> 
 #> # A tibble: 4 × 6

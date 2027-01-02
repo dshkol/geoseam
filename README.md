@@ -2,11 +2,11 @@
 
 geoSEAM is a spatially constrained clustering algorithm that partitions geographic units into contiguous regions by minimizing within-region variation across selected attributes.
 
-Users can specify the number of regions and impose constraints on their size or population. geoSEAM also provides explicit control over the trade-offs between internal homogeneity, boundary simplicity and geographic compactness. Existing administrative boundaries, physical features such as rivers and highways, or previously defined regions can be incorporated as seams, with configurable preferences for how closely regional boundaries should follow them. The name is derived from the steps the algorithm takes: **S**plit, **E**xchange, **A**nneal, **M**erge. They are explained [below](#how-it-searches).
+Users can specify the number of regions and impose constraints on their size or population. geoSEAM also provides explicit control over the trade-offs between internal homogeneity, boundary simplicity and geographic compactness. Existing administrative boundaries, physical features such as rivers and highways, or previously defined regions can be incorporated as seams, with configurable preferences for how closely regional boundaries should follow them. The name is derived from the steps the algorithm takes: **S**plit, **E**xchange, **A**nneal, **M**erge. They are explained [below](#how-geoseam-searches).
 
-geoSEAM is implemented in C++ with packages for [R](link) and [Python](link), both called geoseam. Both require a C++ compiler to install and are tested on macOS, Linux and Windows.
+geoSEAM is implemented in C++ with packages for [R](r) and [Python](python), both called geoseam. Both require a C++ compiler to install and are tested on macOS, Linux and Windows.
 
-Given the same data, spatial neighbours, parameters and random seed, both packages produce identical regions on the same machine. The two exceptions are time-limited searches (seconds) and length-weighted borders in geographic coordinates, where the packages use different methods to calculate distances.
+Given the same data, spatial neighbours, parameters and random seed, both packages produce identical regions on the same machine. The two exceptions are time-limited searches (`seconds`) and length-weighted borders in geographic coordinates, where the packages use different methods to calculate distances.
 
 ## R
 
@@ -84,19 +84,33 @@ straight        winding
 ```
 
 Giving up within-region similarity to reduce complexity or increase compactness is a reasonable real-world tradeoff to support practical, physical, legal, or even simple aesthetic considerations. geoSEAM has parameters for **`simplicity`** and **`compactness`** to guide these tradeoffs.
+
 - **`simplicity`** sets how strongly border complexity is kept down. At the default of 0.4, one more percentage point of it has to explain at least 0.4 points more of the variation between places, out of 100. With 0 only similarity counts, and higher values give simpler borders. The default of 0.4 worked well in development testing but is somewhat arbitrary and your mileage may vary.
 - **`compactness`** keeps the places of a region close together. A region with simple borders can still be long, or wrap around others. The default setting for compactness is set to 0, because it can give up a lot of similarity.
-Both parameters are easy to change and worth experimenting with. You can use `compare_options(fit)` in R and `fit.compare_options()` in Python show how much each option gives up. [More on both, with maps](https://dshkol.github.io/geoseam/articles/shape-and-size.html).
 
-By default the algorithm assumes connection through shared edges (rook). `queen = TRUE` also counts places that touch at a single point, and then a region can be connected through nothing more than a corner.
+Both parameters are easy to change and worth experimenting with. You can use `compare_options(fit)` in R and `fit.compare_options()` in Python to show how much each option gives up. [More on both, with maps](https://dshkol.github.io/geoseam/articles/shape-and-size.html).
+
+By default the algorithm uses rook contiguity: places are neighbours if they share an edge. `queen = TRUE` switches to queen contiguity, which also counts places that touch at a single point. A region can then be connected through nothing more than a corner.
 
 ## Very small regions
 
-There is no smallest size by default, so a place unlike its neighbours can become a region of its own. Both packages name very small regions: those below a tenth of the average size, and single places if regions have four or more on average. To prevent them set `min_size`; a quarter of the average size is a mild start. Any `min_size`, also 0, turns the message off.
+By default there is no minimum size, so a single unusual place can end up as a region of its own. When a result has very small regions, both packages tell you which ones they are.
+
+To prevent them, set `min_size`. What it counts depends on `weight`:
+
+- **Without a `weight`** it counts places. `min_size = 10` means at least 10 places in every region.
+- **With a `weight`** it counts that column. `weight = population, min_size = 50000` means at least 50,000 people in every region.
+
+`max_size` works the same way. A quarter of the average region size is a mild minimum to start with. If small regions are fine for your purpose, `min_size = 0` keeps them and turns the message off.
 
 ## Borders along existing lines
 
-There may be situations where you want regionalization to be biased towards existing boundaries and borders like natural features or administrative units. `seam()` takes as an input a geospatial object like census tracts, county borders, or, for example, a prior regionalization. The `strength` parameter determines how much to weight towards these borders.
+There may be situations where you want regionalization to be biased towards existing boundaries and borders like natural features or administrative units. `seam()` takes one of two things:
+
+- **A column of your data** that says which area each place is in, such as its county or its region in a prior regionalization.
+- **A map layer** of polygons or lines: an `sf` object in R, or a GeoDataFrame or GeoSeries in Python. Read files first, with `sf::st_read()` or `geopandas.read_file()`. The layer needs a coordinate reference system (CRS), like the data, but not the same one: it is converted to match.
+
+The `strength` parameter determines how much to weight towards these borders:
 
 - **At 0** the line makes no difference.
 - **At 1**, the default, the search does not hold borders along the line against a division: it keeps only the other borders simple. (The border complexity it reports still counts them all.)
@@ -108,7 +122,14 @@ These steps are a rule of thumb from one map, not limits. A preferred line needs
 
 ### Rivers and roads
 
-Seams don't have to be limited to polygons. The solver can also accept line segments like roads and rivers. In the event you want to have a hard constraint you can use `never_cross`, for instance for service areas on two sides of a river with few bridges. A preference only moves borders towards the line, and the regions will usually explain a little less. Keep to a few main lines; a dense network separates nearly everything and guides nothing. Maps often draw a wide river as a polygon, which needs `as = "barrier"` in R and `kind="barrier"` in Python.
+Seams don't have to be limited to polygons. The solver can also accept line segments like roads and rivers. In the event you want to have a hard constraint you can use `never_cross`, for instance for service areas on two sides of a river with few bridges. A preference only moves borders towards the line, and the regions will usually explain a little less. Keep to a few main lines; a dense network separates nearly everything and guides nothing.
+
+How a layer is read depends on its shape:
+
+- **Polygons are areas,** such as counties. What matters is which polygon a place is in, and the seam runs where that changes.
+- **Lines are barriers,** such as roads. What matters is which side of the line a place is on.
+
+A wide river can be either, because many maps draw it as a long, thin polygon that covers the water. Read as an area, the river would be treated like a county, and tracts on both banks that touch the water could be put in it together. To have it separate the two banks instead, say that it is a barrier: `as = "barrier"` in R, `kind="barrier"` in Python. Both packages suggest this if a layer looks like a river.
 
 ## Efficiency and benchmarking
 
@@ -141,23 +162,25 @@ It starts from random connected regions and improves them step by step, with thr
 
 **Annealing** means that a change for the worse is sometimes accepted, often at first and hardly ever at the end, so the search can leave a mediocre answer behind. The number of regions may be off by one along the way but the answer always has the number the user requested. Several searches are run, and their answers are then combined.
 
-The full description, meant to be enough to rebuild it from, is in [design/algorithm.md](design/algorithm.md). This document is designed to make it easier for LLMs to to read and improve upon.
+The full description, meant to be enough to rebuild it from, is in [design/algorithm.md](design/algorithm.md). This document is designed to make it easier for LLMs to read and improve upon.
 
 ## Performance on real world maps
 
-The objective of regionalization algorithms is to group small geographic areas into spatially contiguous regions that are internally similar and distinct from one another. We can compare the performance of different algorithms against this objective by looking at the proportion of variance explained. It is 0 if knowing a place's region tells you nothing about the place, and 1 if all places within each region are the same. The packages report it as `variance_explained`.
+The objective of regionalization algorithms is to group small geographic areas into spatially contiguous regions that are internally similar and distinct from one another. We can compare the performance of different algorithms against this objective by looking at the percentage of variance explained. It is 0 if knowing a place's region tells you nothing about the place, and 100 if all places within each region are the same. The packages report it as `variance_explained`.
 
-Here is the city of Philadelphia in eight regions. The regions are generated based on the income, education and share of renters of its census tracts. [SKATER](https://dshkol.com/posts/spatially-constrained-clustering-and-regionalization/) is a widely used method for the same task. The lower the border complexity, the simpler the borders. The colour gradient is the income of the median tract in each region. Here the regions are scored on the data they were made from.
+Here is the city of Philadelphia in eight regions. The regions are generated based on the income, education and share of renters of its census tracts. [SKATER](https://dshkol.com/posts/spatially-constrained-clustering-and-regionalization/) is a widely used method for the same task. The lower the border complexity, the simpler the borders. The colour gradient is the income of the median tract in each region. The scores on these maps are calculated on the same data that was used to make the regions.
 
 ![Philadelphia in eight regions by three methods. SKATER explains 56% of the variation, geoSEAM 66% with its default options and 67% on similarity only, where its borders wind more.](docs/articles/method_files/figure-html/three-maps-1.png)
 
-On 18 real maps, from crime in Chicago to rainfall around the world, the regions were scored on data they were *not* made from. Each map has two sets of measurements of the same places, for example from two years. Regions were made from one set and scored on the other, then the other way round. That way a method gets no credit for following chance differences that are gone the next time.
+Scoring regions on the data that made them is common, but it flatters every method. Survey estimates and yearly counts contain chance variation, and an algorithm that searches hard will draw some borders around it. Those borders raise the score without describing anything lasting about the places.
+
+The comparison below uses a stricter test, on 18 real maps, from crime in Chicago to rainfall around the world. Each map has two sets of measurements of the same places, for example the jobs by industry in each census tract in 2018 and in 2019. Each method made its regions from the first set, and those regions were scored on the second. Then the two sets swapped roles, and the scores were averaged. A high score means that the regions still group similar places when those places are measured again.
 
 | Method | How it makes regions | Average score |
 |---|---|--:|
 | geoSEAM, similarity only (`simplicity = 0`) | | 56.7 |
 | geoSEAM, default options | | 54.5 |
-| AZP, | moves places between regions, one at a time | 54.5 |
+| AZP | moves places between regions, one at a time | 54.5 |
 | Ward's method, from scikit-learn | joins two neighbouring regions, over and over, each time those that lose the least variance explained | 52.6 |
 | SKATER | links all places in a tree and cuts it | 48.8 |
 
@@ -184,4 +207,4 @@ There is no publication or pre-print for this algorithm. If you want to analyse 
 
 ## How this was built
 
-The solver and the packages are built by a mixture of LLMs with an Opus-class model driving the work and automated review, optimization, and bug swatting provided by Astra and Neon. The R packages are heavily influenced by my preferred ergonomics and make use of my [rpkgdev](find link) and [rpkgopt](find link) skills for principled agentic package developement.
+The solver and the packages are built by a mixture of LLMs with an Opus-class model driving the work and automated review, optimization, and bug swatting provided by Astra and Neon. The R packages are heavily influenced by my preferred ergonomics and make use of my [rpkgdev](https://github.com/dshkol/rpkgdevskill) and [rpkgopt](https://github.com/dshkol/rpkgoptskill) skills for principled agentic package development.

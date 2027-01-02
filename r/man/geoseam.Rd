@@ -17,7 +17,7 @@ geoseam(
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
-  corners = FALSE,
+  queen = FALSE,
   islands = c("error", "link"),
   na = c("error", "omit"),
   standardize = TRUE,
@@ -43,7 +43,8 @@ places on: \code{c(income, rent)}, or a character vector such as
 population, with or without quotes, in whose units \code{min_size} and \code{max_size} are given. Without
 it they count places. It has no part in the comparison of places.}
 
-\item{min_size, max_size}{The least and most a region may hold. Without a \code{min_size}
+\item{min_size, max_size}{The least and most a region may hold: places, or with
+a \code{weight} the units of that column, such as people. Without a \code{min_size}
 a message names regions below a tenth of the average size, and without a
 \code{weight} also single places if the average is four or more. Any \code{min_size},
 also 0, turns it off.}
@@ -66,8 +67,9 @@ them. Does not work with \code{simplicity = 0}, unless the seam is never crossed
 each place, if not those worked out from the polygons: an spdep \code{nb}
 object, a list of row numbers, or a list column such as sfdep makes.}
 
-\item{corners}{Count places that touch only at a corner as neighbours too?
-A region can then hang together at a single point.}
+\item{queen}{Which places are neighbours: by default those that share an edge
+(rook contiguity), and with \code{TRUE} also those that touch only at a point
+(queen contiguity). A region can then hang together at a single point.}
 
 \item{islands}{What to do when the map is in separate pieces: stop and name
 the rows, or \code{"link"} each piece to the nearest place. With a seam that is
@@ -128,8 +130,8 @@ borders around single places to gain a sliver of similarity. \code{simplicity}
 sets how strongly it avoids that. At the default of 0.4, separating another
 one percent of all pairs of neighbours has to explain at least 0.4 points
 more of the variation. At 0 border complexity does not count, and higher
-values give simpler borders. The default is a judgement, not a derived or
-best value: a starting point that gave readable maps in our trials.
+values give simpler borders. The default of 0.4 worked well in development
+testing but is somewhat arbitrary and your mileage may vary.
 
 \strong{Compact regions.} A region can have simple borders and still be long, or
 wrap around others. \code{compactness} draws the places of a region together. At
@@ -155,8 +157,8 @@ with the bench package on an Apple M4 Pro, by
 \strong{A caution.} Data without any regions in it are divided just as readily. A high share of variance explained does not show that the
 regions are real.
 
-Neighbours are places whose polygons share an edge. With \code{corners = TRUE},
-touching at a point is enough. For longitude and latitude this is judged on
+Neighbours are places whose polygons share an edge (rook contiguity). With
+\code{queen = TRUE}, touching at a point is enough (queen contiguity). For longitude and latitude this is judged on
 the coordinates as they stand, so the answer does not depend on
 \code{\link[sf:s2]{sf::sf_use_s2()}}, and places are not joined across the antimeridian. Give
 \code{nb} for anything else.

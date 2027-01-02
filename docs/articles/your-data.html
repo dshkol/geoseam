@@ -173,9 +173,10 @@ regions of each piece by itself, as in the last section.</p>
 <div class="section level2">
 <h2 id="who-is-a-neighbour">Who is a neighbour<a class="anchor" aria-label="anchor" href="#who-is-a-neighbour"></a>
 </h2>
-<p>Places are neighbours when their outlines share an edge. With
-<code>corners = TRUE</code>, touching at a single point is enough, and a
-region can then hang together at that point.</p>
+<p>Places are neighbours when their outlines share an edge (rook
+contiguity). With <code>queen = TRUE</code>, touching at a single point
+is enough (queen contiguity), and a region can then hang together at
+that point.</p>
 <p>Anything else goes into <code>nb</code>: travel times, ferries, or
 the k nearest places for data that are points. It takes an
 <code>nb</code> object from spdep, or a list column as sfdep makes

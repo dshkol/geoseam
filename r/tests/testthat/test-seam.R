@@ -246,3 +246,22 @@ test_that("seam() prints what it holds", {
   expect_snapshot(seam(county, strength = 2))
   expect_snapshot(seam(rivers, never_cross = TRUE))
 })
+
+test_that("the message for a seam in the wrong form says how to put it right", {
+  data <- map(32617)
+  refused <- function(x, match) expect_error(quick(data, a, k = 3, seams = seam(!!x)), match, class = "geoseam_error_seam")
+  road <- line(c(3, 0), c(3, 4))
+  refused("roads.gpkg", "st_read")
+  refused(road[[1]], "st_sfc")
+  refused(data.frame(a = 1), "st_as_sf")
+  refused(road, "The seam has none.*st_set_crs")
+  expect_error(quick(map(), a, k = 3, seams = seam(!!sf::st_set_crs(road, 32617))), "The data has none", class = "geoseam_error_seam")
+  expect_no_match(conditionMessage(tryCatch(quick(data, a, k = 3, seams = seam("river")), error = identity)), "st_read")
+})
+
+test_that("a column with a value of its own for each place gives a warning", {
+  data <- map()
+  data$id <- paste0("place ", seq_len(nrow(data)))
+  expect_warning(quick(data, a, k = 3, seams = seam(id)), "different value for every place", class = "geoseam_warning_seam")
+  expect_no_warning(quick(data, a, k = 3, seams = seam(col)))
+})

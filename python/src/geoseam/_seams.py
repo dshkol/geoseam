@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal
 
 import geopandas as gpd
@@ -47,8 +48,8 @@ def seam(
     Parameters
     ----------
     x : str, array, Series, GeoDataFrame or GeoSeries
-        A column of the data, a value for each place, or a layer of polygons or lines. A Series is matched by its index,
-        an array goes by position.
+        A column of the data, a value for each place, or a layer of polygons or lines with a CRS, such as
+        geopandas.read_file() gives. A Series is matched by its index, an array goes by position.
     strength : float
         How strongly borders follow the seam: 0 or more. Where several seams meet, the strongest one counts. See Notes.
     never_cross : bool
@@ -77,9 +78,10 @@ def seam(
     **Barriers.** For rivers and roads, think first about whether they must divide the regions, and use `never_cross` if
     so. As a preference they only move borders towards the line, and the regions usually explain a little less. A layer of lines
     separates two neighbours when the straight line between a point well inside one and a point well inside the other
-    crosses the layer at least once. The layer does not have to follow the borders of the places exactly. Maps often
-    draw a wide river as a polygon and not as a line: give it with `kind="barrier"`, or the places along both of its
-    banks become one area. A line that ends halfway separates only the places it passes between. In a dense street
+    crosses the layer at least once. The layer does not have to follow the borders of the places exactly. Many maps
+    draw a wide river as a long, thin polygon that covers the water. Like any polygon it is then read as an area, and the
+    places along both of its banks can be put in it together. Give it with `kind="barrier"` to separate the two banks
+    instead. A line that ends halfway separates only the places it passes between. In a dense street
     network nearly every pair of places is separated, which says nothing; keep the main roads.
 
     **Seams that are never crossed** can leave places cut off from the rest of their side. Each such piece needs a region
@@ -140,7 +142,12 @@ def read_seams(
             if isinstance(x, shapely.Geometry) or (
                 pd.api.types.is_list_like(x) and isinstance(next(iter(x), None), shapely.Geometry)
             ):
-                raise GeoseamError(f"{what} has shapes without a CRS. Put them in a geopandas.GeoSeries.")
+                raise GeoseamError(f"{what} has shapes without a CRS. Put them in a geopandas.GeoSeries(..., crs=...).")
+            if isinstance(x, (pd.DataFrame, dict)):
+                raise GeoseamError(
+                    f"{what} must be a column, a value for each place, or a layer, not {type(x).__name__}. A layer is a "
+                    "GeoDataFrame or a GeoSeries; geopandas.GeoDataFrame(..., geometry=..., crs=...) makes one."
+                )
             x = one_per_place(x, index, what)
             try:
                 area, wall = pd.factorize(x)[0].astype(np.int64), None
@@ -150,8 +157,13 @@ def read_seams(
     return guides
 
 
+FILES = {".gpkg", ".shp", ".geojson", ".json", ".kml", ".fgb", ".gdb", ".parquet"}
+
+
 def _look_up(x: Any, data: pd.DataFrame | None) -> Any:
     """A column by its name, and any layer as a GeoSeries."""
+    if isinstance(x, (str, Path)) and (data is None or x not in data.columns) and Path(x).suffix.lower() in FILES:
+        raise GeoseamError(f"A seam is the file '{x}'. Read it first: seam(geopandas.read_file('{x}')).")
     x = named_column(data, x, "a seam")
     if isinstance(x, gpd.GeoDataFrame):
         if x.active_geometry_name is None:
@@ -198,7 +210,10 @@ def _read_layer(
     if kind == "areas" and (dims != 2).any():
         raise GeoseamError(f"{what} has lines in it, and only polygons are areas.")
     if (layer.crs is None) != (crs is None):
-        raise GeoseamError(f"{what} and the data must both have a CRS, or neither.")
+        raise GeoseamError(
+            f"{what} and the data must both have a CRS, or neither. {'The seam' if layer.crs is None else 'The data'} has "
+            "none; say which CRS its coordinates are in with .set_crs()."
+        )
     if crs is not None and layer.crs != crs:
         layer = _moved(layer, crs, what)
     flat = shapely.force_2d(layer.to_numpy())
@@ -286,9 +301,15 @@ def mark_pairs(guides: list[Guide], pairs: Pairs, shapes: Shapes | None) -> NDAr
 
 
 def warn_seams(guides: list[Guide], marks: NDArray[np.bool_], busy: NDArray[np.bool_]) -> None:
-    """A layer that separates nothing, or nearly everything, is probably not the one that was meant."""
+    """A layer that separates nothing, or nearly everything, is probably not the one that was meant. Nor is a column with
+    a value of its own for each place, such as an identifier."""
     for j, g in enumerate(guides):
         hit = int(marks[:, j].sum())
+        if not g.from_layer and g.area is not None and 1 < len(marks) == hit and len(np.unique(g.area)) == len(g.area):
+            tell(
+                f"Seam '{g.name}' has a different value for every place, so it guides nothing. It should name larger areas, "
+                "such as the county of each place."
+            )
         if not g.from_layer or len(marks) == 0:
             continue
         if hit == 0 and not busy[j]:

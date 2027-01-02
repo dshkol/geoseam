@@ -28,8 +28,8 @@
 #' sets how strongly it avoids that. At the default of 0.4, separating another
 #' one percent of all pairs of neighbours has to explain at least 0.4 points
 #' more of the variation. At 0 border complexity does not count, and higher
-#' values give simpler borders. The default is a judgement, not a derived or
-#' best value: a starting point that gave readable maps in our trials.
+#' values give simpler borders. The default of 0.4 worked well in development
+#' testing but is somewhat arbitrary and your mileage may vary.
 #'
 #' **Compact regions.** A region can have simple borders and still be long, or
 #' wrap around others. `compactness` draws the places of a region together. At
@@ -55,8 +55,8 @@
 #' **A caution.** Data without any regions in it are divided just as readily. A high share of variance explained does not show that the
 #' regions are real.
 #'
-#' Neighbours are places whose polygons share an edge. With `corners = TRUE`,
-#' touching at a point is enough. For longitude and latitude this is judged on
+#' Neighbours are places whose polygons share an edge (rook contiguity). With
+#' `queen = TRUE`, touching at a point is enough (queen contiguity). For longitude and latitude this is judged on
 #' the coordinates as they stand, so the answer does not depend on
 #' [sf::sf_use_s2()], and places are not joined across the antimeridian. Give
 #' `nb` for anything else.
@@ -71,7 +71,8 @@
 #' @param weight <[`data-masking`][rlang::args_data_masking]> A column such as
 #'   population, with or without quotes, in whose units `min_size` and `max_size` are given. Without
 #'   it they count places. It has no part in the comparison of places.
-#' @param min_size,max_size The least and most a region may hold. Without a `min_size`
+#' @param min_size,max_size The least and most a region may hold: places, or with
+#'   a `weight` the units of that column, such as people. Without a `min_size`
 #'   a message names regions below a tenth of the average size, and without a
 #'   `weight` also single places if the average is four or more. Any `min_size`,
 #'   also 0, turns it off.
@@ -88,8 +89,9 @@
 #' @param nb <[`data-masking`][rlang::args_data_masking]> The neighbours of
 #'   each place, if not those worked out from the polygons: an spdep `nb`
 #'   object, a list of row numbers, or a list column such as sfdep makes.
-#' @param corners Count places that touch only at a corner as neighbours too?
-#'   A region can then hang together at a single point.
+#' @param queen Which places are neighbours: by default those that share an edge
+#'   (rook contiguity), and with `TRUE` also those that touch only at a point
+#'   (queen contiguity). A region can then hang together at a single point.
 #' @param islands What to do when the map is in separate pieces: stop and name
 #'   the rows, or `"link"` each piece to the nearest place. With a seam that is
 #'   never crossed, a piece is linked to the nearest place on its own side, also
@@ -134,13 +136,19 @@
 #'     effort = 0.1, seed = 1) |>
 #'   glance()
 geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size = NULL, simplicity = 0.4, compactness = 0,
-                    border = c("count", "length"), seams = NULL, nb = NULL, corners = FALSE, islands = c("error", "link"),
+                    border = c("count", "length"), seams = NULL, nb = NULL, queen = FALSE, islands = c("error", "link"),
                     na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL,
                     cores = getOption("geoseam.cores", 2)) {
   call <- rlang::current_env()
   rlang::check_dots_empty()
   if (!is.data.frame(data)) {
-    stop_geoseam("{.arg data} must be an sf object or a data frame, not {.obj_type_friendly {data}}.", "input", call)
+    stop_geoseam(
+      c(
+        "{.arg data} must be an sf object or a data frame, not {.obj_type_friendly {data}}.",
+        "i" = if (inherits(data, c("Spatial", "SpatVector"))) "Convert it with {.fn sf::st_as_sf}."
+      ),
+      "input", call
+    )
   }
   rlang::check_required(vars)
   rlang::check_required(k)
@@ -162,7 +170,7 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
     x = x, geometry = geometry, k = k, weight = named_column(rlang::eval_tidy(enquo(weight), mask), mask, "weight", call), min_size = min_size,
     max_size = max_size, simplicity = simplicity, compactness = compactness, border = rlang::arg_match(border),
     seams = evaluate_seams(seams, mask, geometry, nrow(data), call), nb = named_column(rlang::eval_tidy(enquo(nb), mask), mask, "nb", call),
-    corners = corners, islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize,
+    queen = queen, islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize,
     effort = effort, seconds = seconds, seed = seed,
     cores = cores, call = call
   )
@@ -214,7 +222,7 @@ geoseam <- function(data, vars, k, ..., weight = NULL, min_size = NULL, max_size
 #'   group_by(region) |>
 #'   summarise(births = sum(BIR74))
 geoseam_vec <- function(x, geometry = NULL, k, ..., weight = NULL, min_size = NULL, max_size = NULL, simplicity = 0.4, compactness = 0,
-                        border = c("count", "length"), seams = NULL, nb = NULL, corners = FALSE, islands = c("error", "link"),
+                        border = c("count", "length"), seams = NULL, nb = NULL, queen = FALSE, islands = c("error", "link"),
                         na = c("error", "omit"), standardize = TRUE, effort = 1, seconds = NULL, seed = NULL,
                         cores = getOption("geoseam.cores", 2)) {
   call <- rlang::current_env()
@@ -235,7 +243,7 @@ geoseam_vec <- function(x, geometry = NULL, k, ..., weight = NULL, min_size = NU
   problem <- new_problem(
     x = x, geometry = geometry, k = k, weight = weight, min_size = min_size, max_size = max_size,
     simplicity = simplicity, compactness = compactness, border = rlang::arg_match(border),
-    seams = evaluate_seams(seams, mask, geometry, nrow(x), call), nb = nb, corners = corners,
+    seams = evaluate_seams(seams, mask, geometry, nrow(x), call), nb = nb, queen = queen,
     islands = rlang::arg_match(islands), na = rlang::arg_match(na), standardize = standardize, effort = effort, seconds = seconds, seed = seed,
     cores = cores, call = call
   )

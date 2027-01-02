@@ -1,5 +1,5 @@
 Package: geoseam
-Title: Spatially constrained clustering with flexible control over region size, shape and boundaries
+Title: Spatially Constrained Clustering with Flexible Control over Region Size, Shape and Boundaries
 Version: 0.2.0
 Authors@R:
     person("Dmitry", "Shkolnik", , "shkolnikd@gmail.com", role = c("aut", "cre", "cph"))
@@ -14,7 +14,7 @@ Description: Implements geoSEAM, a regionalization algorithm that partitions geo
     'sf' and 'tidyverse' workflows. The algorithm uses simulated annealing
     with exchange, split and merge operations, drawing on the recombination
     approach of DeFord, Duchin and Solomon (2021)
-    doi:10.1162/99608f92.eb30390f, and combines solutions from multiple
+    <doi:10.1162/99608f92.eb30390f>, and combines solutions from multiple
     searches.
 License: MIT + file LICENSE
 URL: https://dshkol.github.io/geoseam/, https://github.com/dshkol/geoseam

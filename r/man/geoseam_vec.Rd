@@ -17,7 +17,7 @@ geoseam_vec(
   border = c("count", "length"),
   seams = NULL,
   nb = NULL,
-  corners = FALSE,
+  queen = FALSE,
   islands = c("error", "link"),
   na = c("error", "omit"),
   standardize = TRUE,
@@ -39,7 +39,8 @@ matrix or one numeric vector. Geometry columns are left out.}
 
 \item{weight}{A number for each place, such as its population.}
 
-\item{min_size, max_size}{The least and most a region may hold. Without a \code{min_size}
+\item{min_size, max_size}{The least and most a region may hold: places, or with
+a \code{weight} the units of that column, such as people. Without a \code{min_size}
 a message names regions below a tenth of the average size, and without a
 \code{weight} also single places if the average is four or more. Any \code{min_size},
 also 0, turns it off.}
@@ -61,8 +62,9 @@ them. Does not work with \code{simplicity = 0}, unless the seam is never crossed
 \item{nb}{The neighbours of each place, if not those worked out from the
 polygons.}
 
-\item{corners}{Count places that touch only at a corner as neighbours too?
-A region can then hang together at a single point.}
+\item{queen}{Which places are neighbours: by default those that share an edge
+(rook contiguity), and with \code{TRUE} also those that touch only at a point
+(queen contiguity). A region can then hang together at a single point.}
 
 \item{islands}{What to do when the map is in separate pieces: stop and name
 the rows, or \code{"link"} each piece to the nearest place. With a seam that is

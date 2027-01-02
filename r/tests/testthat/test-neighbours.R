@@ -2,15 +2,15 @@ test_that("places that touch at a corner are neighbours only if asked", {
   data <- squares(3, 3)
   count <- function(...) length(quick(..., a, k = 2)$problem$pairs$from)
   expect_identical(count(data), 12L)
-  expect_identical(count(data, corners = TRUE), 20L)
+  expect_identical(count(data, queen = TRUE), 20L)
   over <- sf::st_buffer(data, 0.01) # overlapping, as in careless data: every pair that touched now shares an area
   expect_identical(count(over), 20L)
   apart <- data[c(1, 5), ]
-  expect_error(quick(apart, a, k = 1), "touch at a corner.*corners = TRUE", class = "geoseam_error_islands")
-  expect_identical(glance(quick(apart, a, k = 1, corners = TRUE))$k, 1L)
+  expect_error(quick(apart, a, k = 1), "touch at a corner.*queen = TRUE", class = "geoseam_error_islands")
+  expect_identical(glance(quick(apart, a, k = 1, queen = TRUE))$k, 1L)
   told <- tryCatch(quick(data[c(1, 3), ], a, k = 1), error = conditionMessage)
-  expect_no_match(told, "corners")
-  expect_error(quick(data, a, k = 2, nb = sharing(data), corners = TRUE), "already gives them", class = "geoseam_error_nb")
+  expect_no_match(told, "queen")
+  expect_error(quick(data, a, k = 2, nb = sharing(data), queen = TRUE), "already gives them", class = "geoseam_error_nb")
 })
 
 test_that("a piece that touches several places is linked to the first", {

@@ -46,6 +46,13 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="geoseam-development-version">geoseam (development version)<a class="anchor" aria-label="anchor" href="#geoseam-development-version"></a></h2>
+<ul><li>The option <code>corners</code> is now called <code>queen</code>, as in spdep and sfdep: <code>queen = TRUE</code> also counts places that touch only at a point as neighbours. The default is still rook contiguity, a shared edge.</li>
+<li>The messages for a seam in the wrong form say how to put it right: a file name, a single shape, a missing CRS, or an object from sp or terra. A seam column with a different value for every place, such as an identifier, gives a warning.</li>
+<li>
+<code><a href="../reference/stability.html">stability()</a></code> is two to three times as fast on larger maps.</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.0" id="geoseam-020">geoseam 0.2.0<a class="anchor" aria-label="anchor" href="#geoseam-020"></a></h2>
 <p>First public release. Version 0.1.0 was the solver alone, as it was first tested on real maps.</p>
 <ul><li>
@@ -64,7 +71,8 @@
 <li>Two datasets, <code>philadelphia</code> and <code>schuylkill</code>: the 998 census tracts around Philadelphia with estimates and margins of error, and the river that runs through them.</li>
 <li>Six vignettes: a start, shape and size, seams, stability, difficult data, and the method with its results on 18 real maps.</li>
 </ul></div>
-  </main></div>
+  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+    </nav></aside></div>
 
 
     <footer><div class="pkgdown-footer-left">

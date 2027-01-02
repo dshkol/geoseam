@@ -15,9 +15,9 @@ An early choice that turns out badly stays in the answer.
 
 ## The search
 
-geoSEAM starts from random connected regions and keeps changing them. It
-is named after its moves: **s**plit, **e**xchange, **a**nneal,
-**m**erge.
+geoSEAM starts from random connected regions and keeps changing them.
+The name is derived from the steps the algorithm takes: **S**plit,
+**E**xchange, **A**nneal, **M**erge.
 
 - **Exchange.** One place on a border moves to the region next door.
 - **Merge.** Two neighbouring regions become one.
@@ -138,26 +138,34 @@ Border complexity is the share of all pairs of neighbouring tracts that
 a border between regions separates, so a low number means simple
 borders.
 
-The regions above are scored on the data they were made from. On 18 real
-maps, from crime in Chicago to rainfall around the world, the regions
-were scored on data they were *not* made from. Each map has two sets of
-measurements of the same places, for example from two years. Regions
-were made from one set and scored on the other, then the other way
-round. That way a method gets no credit for following chance differences
-that are gone the next time.
+The scores on these maps are calculated on the same data that was used
+to make the regions. Scoring regions on the data that made them is
+common, but it flatters every method. Survey estimates and yearly counts
+contain chance variation, and an algorithm that searches hard will draw
+some borders around it. Those borders raise the score without describing
+anything lasting about the places.
+
+The comparison below uses a stricter test, on 18 real maps, from crime
+in Chicago to rainfall around the world. Each map has two sets of
+measurements of the same places, for example the jobs by industry in
+each census tract in 2018 and in 2019. Each method made its regions from
+the first set, and those regions were scored on the second. Then the two
+sets swapped roles, and the scores were averaged. A high score means
+that the regions still group similar places when those places are
+measured again.
 
 | Method | How it makes regions | Average score |
 |----|----|---:|
 | geoSEAM, similarity only (`simplicity = 0`) |  | 56.7 |
 | geoSEAM, default options |  | 54.5 |
-| AZP, from GeoDa | moves places between regions, one at a time | 54.5 |
+| AZP | moves places between regions, one at a time | 54.5 |
 | Ward’s method, from scikit-learn | joins two neighbouring regions, over and over, each time those that lose the least variance explained | 52.6 |
-| SKATER, from GeoDa | links all places in a tree and cuts it | 48.8 |
+| SKATER | links all places in a tree and cuts it | 48.8 |
 
-All of them make connected regions. Each map was divided three times,
-into 8 regions, into 20, and into one for every 50 places, and the score
-is the average. AZP gave no answer in 8 of the 104 cases, all on large
-maps, and the averages use the 96 that every method finished.
+Each map was divided three times, into 8 regions, into 20, and into one
+for every 50 places, and the score is the average. AZP gave no answer in
+8 of the 104 cases, all on large maps, and the averages use the 96 that
+every method finished.
 
 - **If only similarity counts,** geoSEAM scored higher than each of the
   other three on 17 of the 18 maps.
@@ -196,9 +204,10 @@ show](https://github.com/dshkol/geoseam/blob/main/study/results/0.2.0/README.md)
   about 160,000 places, and it takes longer, the more there are. For a
   first look at a big map, Ward’s method is much quicker.
 
-## What is borrowed
+## Influences and references
 
-None of the parts is new.
+The solver is not fundamentally new and is a combination of several
+pre-existing solutions and ideas.
 
 - Merging two regions and splitting them along a random tree is ReCom,
   from redistricting: DeFord, Duchin and Solomon (2021),

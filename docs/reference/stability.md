@@ -166,8 +166,6 @@ nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 fit <- geoseam(nc, c(BIR74, SID74), k = 4, min_size = 5, effort = 0.1, seed = 1)
 
 settled <- stability(fit, times = 10, seed = 1)
-#> Drawing the regions again ■■■■■■■■■■■■■■■■                  50% | ETA:  1s
-#> Drawing the regions again ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■  100% | ETA:  0s
 settled
 #> <geoseam stability> 4 regions drawn again 10 times
 #> Noise: 0.25 of the spread of each variable

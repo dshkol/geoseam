@@ -91,9 +91,9 @@ An early choice that turns out badly stays in the answer.</p>
 <h2 id="the-search">The search<a class="anchor" aria-label="anchor" href="#the-search"></a>
 </h2>
 <p>geoSEAM starts from random connected regions and keeps changing them.
-It is named after its moves: <strong>s</strong>plit,
-<strong>e</strong>xchange, <strong>a</strong>nneal,
-<strong>m</strong>erge.</p>
+The name is derived from the steps the algorithm takes:
+<strong>S</strong>plit, <strong>E</strong>xchange,
+<strong>A</strong>nneal, <strong>M</strong>erge.</p>
 <ul>
 <li>
 <strong>Exchange.</strong> One place on a border moves to the region
@@ -206,13 +206,20 @@ part of the city, because SKATER needs a map in one piece.</p>
 <p>Border complexity is the share of all pairs of neighbouring tracts
 that a border between regions separates, so a low number means simple
 borders.</p>
-<p>The regions above are scored on the data they were made from. On 18
-real maps, from crime in Chicago to rainfall around the world, the
-regions were scored on data they were <em>not</em> made from. Each map
-has two sets of measurements of the same places, for example from two
-years. Regions were made from one set and scored on the other, then the
-other way round. That way a method gets no credit for following chance
-differences that are gone the next time.</p>
+<p>The scores on these maps are calculated on the same data that was
+used to make the regions. Scoring regions on the data that made them is
+common, but it flatters every method. Survey estimates and yearly counts
+contain chance variation, and an algorithm that searches hard will draw
+some borders around it. Those borders raise the score without describing
+anything lasting about the places.</p>
+<p>The comparison below uses a stricter test, on 18 real maps, from
+crime in Chicago to rainfall around the world. Each map has two sets of
+measurements of the same places, for example the jobs by industry in
+each census tract in 2018 and in 2019. Each method made its regions from
+the first set, and those regions were scored on the second. Then the two
+sets swapped roles, and the scores were averaged. A high score means
+that the regions still group similar places when those places are
+measured again.</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -236,7 +243,7 @@ differences that are gone the next time.</p>
 <td align="right">54.5</td>
 </tr>
 <tr class="odd">
-<td>AZP, from GeoDa</td>
+<td>AZP</td>
 <td>moves places between regions, one at a time</td>
 <td align="right">54.5</td>
 </tr>
@@ -247,16 +254,16 @@ lose the least variance explained</td>
 <td align="right">52.6</td>
 </tr>
 <tr class="odd">
-<td>SKATER, from GeoDa</td>
+<td>SKATER</td>
 <td>links all places in a tree and cuts it</td>
 <td align="right">48.8</td>
 </tr>
 </tbody>
 </table>
-<p>All of them make connected regions. Each map was divided three times,
-into 8 regions, into 20, and into one for every 50 places, and the score
-is the average. AZP gave no answer in 8 of the 104 cases, all on large
-maps, and the averages use the 96 that every method finished.</p>
+<p>Each map was divided three times, into 8 regions, into 20, and into
+one for every 50 places, and the score is the average. AZP gave no
+answer in 8 of the 104 cases, all on large maps, and the averages use
+the 96 that every method finished.</p>
 <ul>
 <li>
 <strong>If only similarity counts,</strong> geoSEAM scored higher
@@ -307,9 +314,10 @@ are. For a first look at a big map, Ward’s method is much quicker.</li>
 </ul>
 </div>
 <div class="section level2">
-<h2 id="what-is-borrowed">What is borrowed<a class="anchor" aria-label="anchor" href="#what-is-borrowed"></a>
+<h2 id="influences-and-references">Influences and references<a class="anchor" aria-label="anchor" href="#influences-and-references"></a>
 </h2>
-<p>None of the parts is new.</p>
+<p>The solver is not fundamentally new and is a combination of several
+pre-existing solutions and ideas.</p>
 <ul>
 <li>Merging two regions and splitting them along a random tree is ReCom,
 from redistricting: DeFord, Duchin and Solomon (2021), <a href="https://doi.org/10.1162/99608f92.eb30390f" class="external-link">doi:10.1162/99608f92.eb30390f</a>.

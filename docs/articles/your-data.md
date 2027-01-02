@@ -107,9 +107,9 @@ regions of each piece by itself, as in the last section.
 
 ## Who is a neighbour
 
-Places are neighbours when their outlines share an edge. With
-`corners = TRUE`, touching at a single point is enough, and a region can
-then hang together at that point.
+Places are neighbours when their outlines share an edge (rook
+contiguity). With `queen = TRUE`, touching at a single point is enough
+(queen contiguity), and a region can then hang together at that point.
 
 Anything else goes into `nb`: travel times, ferries, or the k nearest
 places for data that are points. It takes an `nb` object from spdep, or

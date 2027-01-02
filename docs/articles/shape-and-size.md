@@ -33,7 +33,9 @@ Asked only for places that are alike, the search winds borders around
 single tracts to gain a sliver of similarity. **Border complexity**
 measures that: it is the share of all pairs of neighbouring tracts that
 a border between regions separates. A border that winds separates more
-pairs than a straight one. Here are 16 squares in two regions of eight:
+pairs than a straight one. Here’s a simple example with 16 squares in
+two regions of eight, showing how swapping just a pair of positions can
+double border complexity.
 
     straight        winding
     1 1 2 2         1 1 2 2
@@ -82,8 +84,8 @@ fits |>
 
 Much of the winding can go without explaining much less, because the
 first borders to disappear are those that explained least. The default
-is a judgement that gave readable maps in our trials, and not a derived
-or best value. Try a few values and look at the maps.
+of 0.4 worked well in development testing but is somewhat arbitrary and
+your mileage may vary. Try a few values and look at the maps.
 
 More regions need more borders, so compare border complexity only
 between maps with the same number of regions. With `border = "length"`

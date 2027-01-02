@@ -18,11 +18,11 @@ template:
     btn-border-radius: 0.25rem
 
 home:
-  title: Divide a Map into Connected Regions of Similar Places
+  title: Spatially Constrained Clustering with Flexible Control over Region Size, Shape and Boundaries
   description: >
-    Connected regions of similar places for sf objects, in base R, the
-    tidyverse and data.table, with limits on size, simple borders, compact regions, borders along existing lines, and a
-    measure of how settled each border is.
+    A regionalization algorithm that partitions geographic units into spatially contiguous regions while minimizing
+    within-region variation, with control over size, compactness, boundary simplicity and alignment with existing
+    boundaries. For sf and tidyverse workflows.
 
 reference:
   - title: Make regions

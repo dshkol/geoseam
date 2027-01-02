@@ -32,9 +32,10 @@
 #' [sf::st_point_on_surface()]) crosses the layer at least once. The layer does
 #' not have to follow the borders of the places exactly. Where a
 #' line runs through the middle of places, each of them counts to the side its
-#' inner point is on. Maps often draw a wide river as a polygon and not as a
-#' line: give it with `as = "barrier"`, or the places along both of its banks
-#' become one area. A line that ends halfway separates only the places it
+#' inner point is on. Many maps draw a wide river as a long, thin polygon that
+#' covers the water. Like any polygon it is then read as an area, and the places
+#' along both of its banks can be put in it together. Give it with
+#' `as = "barrier"` to separate the two banks instead. A line that ends halfway separates only the places it
 #' passes between. In a dense street
 #' network nearly every pair of places is separated, which says nothing; keep
 #' the main roads.
@@ -52,7 +53,8 @@
 #' cross the antimeridian are not handled.
 #'
 #' @param x Where the seam is. A column of the data (`county`, or in quotes `"county"`), a vector with a
-#'   value for each place, or an sf or sfc layer of polygons or lines. It is
+#'   value for each place, or an sf or sfc layer of polygons or lines with a CRS,
+#'   such as [sf::st_read()] gives. It is
 #'   looked up in the data first, then where `seam()` is called.
 #' @param strength How strongly borders follow the seam: 0 or more. See Details.
 #' @param never_cross If `TRUE`, no region may lie on both sides of the seam.
@@ -104,7 +106,16 @@ evaluate_seams <- function(seams, mask, geometry, n, call) {
   named <- n != 1L & vapply(values, rlang::is_string, NA)
   labels <- vapply(seq_along(seams), function(j) if (named[j]) values[[j]] else rlang::as_label(seams[[j]]$x), "")
   values[named] <- lapply(values[named], function(column) {
-    if (!column %in% names(mask)) stop_geoseam("Seam {.code {column}}: there is no such column in the data.", "seam", call)
+    if (!column %in% names(mask)) {
+      file <- grepl("[.](gpkg|shp|geojson|json|kml|fgb|gdb|parquet)$", column, ignore.case = TRUE)
+      stop_geoseam(
+        c(
+          "Seam {.code {column}}: there is no such column in the data.",
+          "i" = if (file) "To use a file, read it first: {.code seam(sf::st_read(\"{column}\"))}."
+        ),
+        "seam", call
+      )
+    }
     mask[[column]]
   })
   Map(function(s, x, label) {
@@ -118,7 +129,12 @@ evaluate_seams <- function(seams, mask, geometry, n, call) {
       stop_geoseam(
         c(
           "Seam {.code {label}} must be a column, a vector with a value for each of the {n} places, or an sf layer.",
-          "x" = "It is {.obj_type_friendly {x}}{if (is.atomic(x)) paste(' of length', length(x))}."
+          "x" = "It is {.obj_type_friendly {x}}{if (is.atomic(x)) paste(' of length', length(x))}.",
+          "i" = if (inherits(x, "sfg")) {
+            "Give it a CRS and make it a layer with {.code sf::st_sfc(x, crs = ...)}."
+          } else if (is.data.frame(x) || inherits(x, c("Spatial", "SpatVector"))) {
+            "If it has shapes, make it a layer with {.fn sf::st_as_sf}."
+          }
         ),
         "seam", call
       )
@@ -159,7 +175,14 @@ read_layer <- function(s, layer, geometry, call) {
   here <- sf::st_crs(geometry)
   there <- sf::st_crs(layer)
   if (is.na(here) != is.na(there)) {
-    stop_geoseam("Seam {.code {label}} and the data must both have a CRS, or neither.", "seam", call)
+    stop_geoseam(
+      c(
+        "Seam {.code {label}} and the data must both have a CRS, or neither.",
+        "x" = if (is.na(there)) "The seam has none." else "The data has none.",
+        "i" = "Say which CRS its coordinates are in with {.fn sf::st_set_crs}."
+      ),
+      "seam", call
+    )
   }
   if (!is.na(here) && here != there) layer <- sf::st_transform(layer, here)
   layer <- flat(layer)
@@ -240,12 +263,22 @@ mark_pairs <- function(seams, pairs, geometry, call) {
   matrix(marks, nrow = count, ncol = length(seams), dimnames = list(NULL, vapply(seams, function(s) s$label, "")))
 }
 
-# A layer that separates nothing, or nearly everything, is probably not the one that was meant.
+# A layer that separates nothing, or nearly everything, is probably not the one that was meant. Nor is a column
+# with a value of its own for each place, such as an identifier.
 warn_seams <- function(seams, marks, busy) {
   count <- nrow(marks)
-  for (j in which(vapply(seams, function(s) s$from_layer, NA))) {
+  for (j in seq_along(seams)) {
     label <- colnames(marks)[j]
     hit <- sum(marks[, j])
+    if (!seams[[j]]$from_layer) {
+      if (count > 1L && hit == count && !anyDuplicated(seams[[j]]$id)) {
+        cli::cli_warn(
+          c("Seam {.code {label}} has a different value for every place, so it guides nothing.", "i" = "It should name larger areas, such as the county of each place."),
+          class = "geoseam_warning_seam"
+        )
+      }
+      next
+    }
     if (hit == 0L && count > 0L && !busy[j]) {
       cli::cli_warn("Seam {.code {label}} separates no neighbouring places, so it changes nothing.", class = "geoseam_warning_seam")
     } else if (hit > count / 2) {

@@ -1,6 +1,10 @@
 # geoseam for Python
 
-Divides a map into connected regions of similar places, for people who work in GeoPandas. The same solver and the same options as the R package.
+Spatially constrained clustering with flexible control over region size, shape and boundaries.
+
+Implements geoSEAM, a regionalization algorithm that partitions geographic units into spatially contiguous regions while minimizing within-region variation across selected attributes. Supports a fixed or variable number of regions, constraints on region size and population, and configurable preferences for compactness, boundary simplicity and alignment with existing geographic boundaries. Provides tools for assessing the stability of regions and their boundaries under perturbations of the input data.
+
+Designed for native integration with GeoPandas workflows. The algorithm uses simulated annealing with exchange, split and merge operations, drawing on the recombination approach of DeFord, Duchin and Solomon (2021), [doi:10.1162/99608f92.eb30390f](https://doi.org/10.1162/99608f92.eb30390f), and combines solutions from multiple searches. The solver and the options are the same as in the R package.
 
 ```sh
 pip install "git+https://github.com/dshkol/geoseam#subdirectory=python"   # needs a C++ compiler
@@ -35,15 +39,15 @@ settled.plot()                   # or settled.plot("borders")
 
 ## What the options do
 
-- **`simplicity`** keeps borders from winding. It works on *border complexity*, the share of all pairs of neighbouring places that a border between regions separates. At the default of 0.4, one more percentage point of it has to explain at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler borders. The default is a judgement, a starting point that gave readable maps in our trials, not a derived or best value. Try a few and look at the maps.
+- **`simplicity`** keeps borders from winding. It works on *border complexity*, the share of all pairs of neighbouring places that a border between regions separates. At the default of 0.4, one more percentage point of it has to explain at least 0.4 points more of the variation. With 0 only similarity counts, and higher values give simpler borders. The default of 0.4 worked well in development testing but is somewhat arbitrary and your mileage may vary.
 - **`compactness`** keeps regions from sprawling: being long, or wrapping around others. It is 0 unless you ask for it, because it can give up a lot of similarity. Start at 0.5.
-- **`min_size`** and **`max_size`** count places, or the units of `weight`, such as people. There is no smallest size by default, so a place unlike its neighbours can become a region of its own. A warning names very small regions. `min_size` sets the least a region may hold, and any value, also 0, turns the warning off.
-- **`seams`** draw borders towards lines people already work with: a column such as the county, or the regions of an earlier year. With `never_cross=True` no region lies on both sides. The [main README](https://github.com/dshkol/geoseam/blob/main/README.md#borders-along-existing-lines) says how strong to make them, and what to know about rivers and roads.
-- **`corners=True`** counts places that touch only at a corner as neighbours too.
+- **`min_size`** and **`max_size`** set the least and most a region may hold. Without a `weight` they count places: `min_size=10` means at least 10 places in every region. With `weight="population"` they count people: `min_size=50_000` means at least 50,000. By default there is no minimum, so a single unusual place can end up as a region of its own, and a warning tells you which regions are very small. `min_size=0` keeps them and turns the warning off.
+- **`seams`** draw borders towards existing boundaries. `seam()` takes a column that says which area each place is in, such as its county or its region in a prior regionalization, or a GeoDataFrame or GeoSeries of polygons or lines with a CRS. With `never_cross=True` no region lies on both sides. The [main README](https://github.com/dshkol/geoseam/blob/main/README.md#borders-along-existing-lines) says how strong to make them, and what to know about rivers and roads.
+- **`queen=True`** uses queen contiguity: places that touch only at a point are neighbours too. The default is rook contiguity, a shared edge.
 - **`nb`** gives the neighbours, if they are not those that share an edge: a libpysal `Graph` or `W`, a dict, a list with the neighbours of each place, pairs of positions, a square array or a SciPy sparse matrix. Names are matched to the index of the data.
 - **`islands="link"`** joins separate pieces of the map to the nearest place, and **`na="omit"`** leaves out places with missing values.
 
-The search stops after a fixed amount of work, so the same `seed` gives the same regions on the same installation. `effort=1` takes about 0.5 seconds for 100 places and 3.1 for 1,000 on two processor cores, the default ([measured with the R package](https://github.com/dshkol/geoseam#how-long-it-searches), which has the same solver); lower it while exploring. `cores` sets the number and does not change the regions. Without a seed a new one is drawn, and `fit.seed` has it.
+The search stops after a fixed amount of work, so the same `seed` gives the same regions on the same installation. `effort=1` takes about 0.5 seconds for 100 places and 3.1 for 1,000 on two processor cores, the default ([measured with the R package](https://github.com/dshkol/geoseam#efficiency-and-benchmarking), which has the same solver); lower it while exploring. `cores` sets the number and does not change the regions. Without a seed a new one is drawn, and `fit.seed` has it.
 
 What is wrong with the data is a `GeoseamError`, which is a `ValueError`. If no division meets the conditions, or none was found, it is a `NoDivision`. A `GeoseamWarning` says what was changed so that the map could be divided, such as links to islands.
 

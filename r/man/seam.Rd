@@ -8,7 +8,8 @@ seam(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier"))
 }
 \arguments{
 \item{x}{Where the seam is. A column of the data (\code{county}, or in quotes \code{"county"}), a vector with a
-value for each place, or an sf or sfc layer of polygons or lines. It is
+value for each place, or an sf or sfc layer of polygons or lines with a CRS,
+such as \code{\link[sf:st_read]{sf::st_read()}} gives. It is
 looked up in the data first, then where \code{seam()} is called.}
 
 \item{strength}{How strongly borders follow the seam: 0 or more. See Details.}
@@ -56,9 +57,10 @@ line between a point well inside one and a point well inside the other (see
 \code{\link[sf:geos_unary]{sf::st_point_on_surface()}}) crosses the layer at least once. The layer does
 not have to follow the borders of the places exactly. Where a
 line runs through the middle of places, each of them counts to the side its
-inner point is on. Maps often draw a wide river as a polygon and not as a
-line: give it with \code{as = "barrier"}, or the places along both of its banks
-become one area. A line that ends halfway separates only the places it
+inner point is on. Many maps draw a wide river as a long, thin polygon that
+covers the water. Like any polygon it is then read as an area, and the places
+along both of its banks can be put in it together. Give it with
+\code{as = "barrier"} to separate the two banks instead. A line that ends halfway separates only the places it
 passes between. In a dense street
 network nearly every pair of places is separated, which says nothing; keep
 the main roads.

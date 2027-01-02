@@ -38,7 +38,7 @@ def geoseam(
     border: Literal["count", "length"] = "count",
     seams: Seam | Sequence[Seam] | None = None,
     nb: Any = None,
-    corners: bool = False,
+    queen: bool = False,
     islands: Literal["error", "link"] = "error",
     na: Literal["error", "omit"] = "error",
     standardize: bool = True,
@@ -64,7 +64,8 @@ def geoseam(
         A column such as population, in whose units `min_size` and `max_size` are given. Without it they count places. It
         has no part in the comparison of places. A Series is matched by its index, an array goes by position.
     min_size, max_size : float, optional
-        The least and most a region may hold. Without a `min_size` a warning names regions below a tenth
+        The least and most a region may hold: places, or with a `weight` the units of that column, such as people.
+        Without a `min_size` a warning names regions below a tenth
         of the average size, and without a `weight` also single places if the average is four or more. Any `min_size`,
         also 0, turns it off.
     simplicity : float
@@ -82,8 +83,9 @@ def geoseam(
         The neighbours of each place, if not those worked out from the polygons: a libpysal Graph or W, a dict, a list with
         the neighbours of each place, an array of pairs of positions, a square array or a SciPy sparse matrix. Names in a
         Graph, W or dict are matched to the index of `data`; if they are not in it, they are taken as positions.
-    corners : bool
-        Count places that touch only at a corner as neighbours too. A region can then hang together at a single point.
+    queen : bool
+        Which places are neighbours: by default those that share an edge (rook contiguity), and with True also those that
+        touch only at a point (queen contiguity). A region can then hang together at a single point.
     islands : {"error", "link"}
         What to do when the map is in separate pieces: stop and name the places, or join each piece to the nearest place.
         With a seam that is never crossed, that is the nearest place on its own side.
@@ -130,8 +132,8 @@ def geoseam(
     **Simple borders.** Asked only for places that are alike, the search winds borders around single places to gain a sliver
     of similarity. `simplicity` sets how strongly it avoids that. At the default of 0.4, separating another one percent of
     all pairs of neighbours has to explain at least 0.4 points more of the variation. At 0 border complexity does not count,
-    and higher values give simpler borders. The default is a judgement, not a derived or best value: a starting point that
-    gave readable maps in our trials.
+    and higher values give simpler borders. The default of 0.4 worked well in development testing but
+    is somewhat arbitrary and your mileage may vary.
 
     **Compact regions.** A region can have simple borders and still be long, or wrap around others. `compactness` draws
     the places of a region together. At 1, another percentage point of sprawl has to explain at least one point more of
@@ -151,7 +153,8 @@ def geoseam(
     **A caution.** Some division always comes out, also from data without any regions in it. A high share of variance
     explained does not show that the regions are real.
 
-    Neighbours are places whose polygons share an edge. With `corners=True`, touching at a point is enough. For longitude
+    Neighbours are places whose polygons share an edge (rook contiguity). With `queen=True`, touching at a point is enough
+    (queen contiguity). For longitude
     and latitude this is worked out on the coordinates as they stand, so places that meet only across the antimeridian are
     not neighbours. Give `nb` if that matters.
 
@@ -198,7 +201,7 @@ def geoseam(
         border=border,
         guides=read_seams(seams, data, data.index, shapes, crs),
         nb=nb,
-        corners=corners,
+        queen=queen,
         islands=islands,
         na=na,
         standardize=standardize,
@@ -282,7 +285,7 @@ def regions(
         border="count",
         guides=read_seams(seams, None, index, None, None),
         nb=nb,
-        corners=False,
+        queen=False,
         islands="error",
         na=na,
         standardize=standardize,

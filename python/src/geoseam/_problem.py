@@ -135,7 +135,7 @@ def new_problem(
     border: Any,
     guides: list[Guide],
     nb: Any,
-    corners: Any,
+    queen: Any,
     islands: Any,
     na: Any,
     standardize: Any,
@@ -148,11 +148,9 @@ def new_problem(
     k = region_range(k, n)
     choice(border, "border", ("count", "length"))
     choice(islands, "islands", ("error", "link"))
-    corners = flag(corners, "corners")
-    if corners and nb is not None:
-        raise GeoseamError(
-            "corners says how to work out neighbours from the polygons, and nb already gives them. Leave one out."
-        )
+    queen = flag(queen, "queen")
+    if queen and nb is not None:
+        raise GeoseamError("queen says how to work out neighbours from the polygons, and nb already gives them. Leave one out.")
     choice(na, "na", ("error", "omit"))
     min_size, max_size = limit(min_size, "min_size"), limit(max_size, "max_size")
     if min_size is not None and max_size is not None and min_size > max_size:
@@ -195,14 +193,14 @@ def new_problem(
         pairs = now[pairs]
         pairs = pairs[(pairs >= 0).all(axis=1)]
     elif shapes is not None:
-        pairs = pairs_from_polygons(shapes, corners)
+        pairs = pairs_from_polygons(shapes, queen)
     else:
         raise GeoseamError(
             "Without geometry, nb must say which places are neighbours. It takes a libpysal Graph, or a list with the "
             "positions of the neighbours of each place."
         )
     if islands == "error":
-        guessed = nb is None and shapes is not None and not corners
+        guessed = nb is None and shapes is not None and not queen
         check_islands(pairs, names, partial(pairs_from_polygons, shapes, True) if guessed else None)
     was_apart = pieces(m, pairs).max() > 0
 

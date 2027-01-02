@@ -5,14 +5,14 @@ build-backend = "scikit_build_core.build"
 [project]
 name = "geoseam"
 dynamic = ["version"]
-description = "Divide a map into connected regions of similar places, for GeoPandas"
+description = "Spatially constrained clustering with flexible control over region size, shape and boundaries"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = ["geopandas>=1.0", "numpy>=2.0", "pandas>=2.2.2", "shapely>=2.0.5"]
 
-keywords = ["regionalization", "spatial clustering", "districts", "geography", "geopandas"]
+keywords = ["regionalization", "spatially constrained clustering", "districts", "geography", "geopandas"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",

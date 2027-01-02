@@ -103,8 +103,9 @@ The low <code>effort</code> keeps this page quick to build.</p>
 single tracts to gain a sliver of similarity. <strong>Border
 complexity</strong> measures that: it is the share of all pairs of
 neighbouring tracts that a border between regions separates. A border
-that winds separates more pairs than a straight one. Here are 16 squares
-in two regions of eight:</p>
+that winds separates more pairs than a straight one. Here’s a simple
+example with 16 squares in two regions of eight, showing how swapping
+just a pair of positions can double border complexity.</p>
 <pre><code>straight        winding
 1 1 2 2         1 1 2 2
 1 1 2 2         1 2 2 2
@@ -143,8 +144,8 @@ least 0.4 points more of the variation. At 0 only similarity counts.</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span>        2                 52.0              7.14</span></span></code></pre></div>
 <p>Much of the winding can go without explaining much less, because the
 first borders to disappear are those that explained least. The default
-is a judgement that gave readable maps in our trials, and not a derived
-or best value. Try a few values and look at the maps.</p>
+of 0.4 worked well in development testing but is somewhat arbitrary and
+your mileage may vary. Try a few values and look at the maps.</p>
 <p>More regions need more borders, so compare border complexity only
 between maps with the same number of regions. With
 <code>border = "length"</code> each border counts by its length and not

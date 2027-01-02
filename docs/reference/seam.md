@@ -17,8 +17,10 @@ seam(x, strength = 1, never_cross = FALSE, as = c("auto", "areas", "barrier"))
 
   Where the seam is. A column of the data (`county`, or in quotes
   `"county"`), a vector with a value for each place, or an sf or sfc
-  layer of polygons or lines. It is looked up in the data first, then
-  where `seam()` is called.
+  layer of polygons or lines with a CRS, such as
+  [`sf::st_read()`](https://r-spatial.github.io/sf/reference/st_read.html)
+  gives. It is looked up in the data first, then where `seam()` is
+  called.
 
 - strength:
 
@@ -74,12 +76,13 @@ line between a point well inside one and a point well inside the other
 [`sf::st_point_on_surface()`](https://r-spatial.github.io/sf/reference/geos_unary.html))
 crosses the layer at least once. The layer does not have to follow the
 borders of the places exactly. Where a line runs through the middle of
-places, each of them counts to the side its inner point is on. Maps
-often draw a wide river as a polygon and not as a line: give it with
-`as = "barrier"`, or the places along both of its banks become one area.
-A line that ends halfway separates only the places it passes between. In
-a dense street network nearly every pair of places is separated, which
-says nothing; keep the main roads.
+places, each of them counts to the side its inner point is on. Many maps
+draw a wide river as a long, thin polygon that covers the water. Like
+any polygon it is then read as an area, and the places along both of its
+banks can be put in it together. Give it with `as = "barrier"` to
+separate the two banks instead. A line that ends halfway separates only
+the places it passes between. In a dense street network nearly every
+pair of places is separated, which says nothing; keep the main roads.
 
 **Seams that are never crossed** can leave places cut off from the rest
 of their side, for instance where others were left out for missing

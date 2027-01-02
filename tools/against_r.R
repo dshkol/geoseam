@@ -30,7 +30,7 @@ cases <- list( # the same as in against_r.py
   "border length" = \() run(border = "length"),
   "all at once" = \() run(border = "length", min_size = 5, seams = list(seam(group, 0.5), seam(lines, 3)), simplicity = 0.8),
   "not standardized" = \() run(standardize = FALSE),
-  "corners" = \() run(corners = TRUE),
+  "queen" = \() run(queen = TRUE),
   "k 20" = \() run(k = 20),
   "compactness 1" = \() run(compactness = 1),
   "compactness 3, simplicity 0" = \() run(compactness = 3, simplicity = 0)

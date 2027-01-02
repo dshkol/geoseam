@@ -77,8 +77,8 @@ def locations(shapes: Shapes, crs: pyproj.CRS | None) -> NDArray[np.float64] | N
     return np.floor(globe * 2**33 + 0.5) / 2**33
 
 
-def pairs_from_polygons(shapes: Shapes, corners: bool) -> Pairs:
-    """Places are neighbours when they share an edge, or with `corners` also when they only touch at a point."""
+def pairs_from_polygons(shapes: Shapes, queen: bool) -> Pairs:
+    """Places are neighbours when they share an edge, or with `queen` also when they only touch at a point."""
     if not all_polygons(shapes):
         raise GeoseamError(
             "Neighbours can only be worked out from polygons. Give them in nb, for instance from "
@@ -87,7 +87,7 @@ def pairs_from_polygons(shapes: Shapes, corners: bool) -> Pairs:
     with valid_shapes("The neighbours could not be worked out."):
         a, b = shapely.STRtree(shapes).query(shapes, predicate="intersects")
         pairs = new_pairs(a, b, len(shapes))
-        if not corners:  # their edges meet along a line, or the places overlap
+        if not queen:  # their edges meet along a line, or the places overlap
             a, b = shapes[pairs[:, 0]], shapes[pairs[:, 1]]
             pairs = pairs[shapely.relate_pattern(a, b, "****1****") | shapely.relate_pattern(a, b, "T********")]
     return pairs
@@ -216,7 +216,7 @@ def _positions(names: pd.Index, a: Any, b: Any, index: pd.Index) -> tuple[NDArra
 
 
 def check_islands(pairs: Pairs, names: pd.Index, touching: Callable[[], Pairs] | None = None) -> None:
-    """Stop if the map is in pieces. `touching` gives the pairs with corners, if those were not counted."""
+    """Stop if the map is in pieces. `touching` gives the pairs of queen contiguity, if those were not counted."""
     piece = pieces(len(names), pairs)
     if piece.max() == 0:
         return
@@ -225,7 +225,7 @@ def check_islands(pairs: Pairs, names: pd.Index, touching: Callable[[], Pairs] |
     raise GeoseamError(
         f"The map is in {piece.max() + 1} separate pieces. Apart from the largest piece: {places(apart)}. Use "
         "islands='link' to join each piece to its nearest one, or give the links in nb."
-        + (" Some touch at a corner; corners=True counts that as being neighbours." if fewer else "")
+        + (" Some touch at a corner; queen=True counts that as being neighbours." if fewer else "")
     )
 
 

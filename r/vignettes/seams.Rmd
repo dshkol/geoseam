@@ -124,7 +124,12 @@ tibble(
 
 ## Rivers and roads
 
-A seam can also be a map layer. Polygons are read as areas, like the counties above, and lines as barriers that separate the places on either side. Maps often draw a wide river as a polygon, and then it needs `as = "barrier"`.
+A seam can also be a map layer of polygons or lines: an `sf` object with a CRS, read for example with `st_read()`. How a layer is read depends on its shape:
+
+* **Polygons are areas,** such as counties. What matters is which polygon a place is in, and the seam runs where that changes.
+* **Lines are barriers,** such as roads. What matters is which side of the line a place is on.
+
+A wide river can be either, because many maps draw it as a long, thin polygon that covers the water. Read as an area, the river would be treated like a county, and tracts on both banks that touch the water could be put in it together. To have it separate the two banks instead, say that it is a barrier: `as = "barrier"`. A message suggests this if a layer looks like a river.
 
 Think first about whether the river *must* divide the regions, for instance because crews cannot cross it. If so, use `never_cross`. A preference only moves borders towards the water, and the regions will usually explain a little less.
 

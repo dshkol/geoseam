@@ -3,9 +3,9 @@
 \docType{package}
 \name{geoseam-package}
 \alias{geoseam-package}
-\title{geoseam: Divide a Map into Connected Regions of Similar Places}
+\title{geoseam: Spatially Constrained Clustering with Flexible Control over Region Size, Shape and Boundaries}
 \description{
-Groups the places on a map, such as counties or census tracts, into connected regions that are as alike inside as possible. The number of regions can be fixed or a range, regions can be held to limits on size or population, borders can be kept simple and regions compact, and borders can be drawn towards existing lines such as county borders. Shows how settled each border is when the data change a little. Works on 'sf' objects and data frames, in base R, 'tidyverse' pipelines and 'data.table'. The search is simulated annealing that exchanges places and merges and splits regions, after the "ReCom" method of DeFord, Duchin and Solomon (2021) \doi{10.1162/99608f92.eb30390f}, with good answers combined.
+Implements geoSEAM, a regionalization algorithm that partitions geographic units into spatially contiguous regions while minimizing within-region variation across selected attributes. Supports a fixed or variable number of regions, constraints on region size and population, and configurable preferences for compactness, boundary simplicity and alignment with existing geographic boundaries. Provides tools for assessing the stability of regions and their boundaries under perturbations of the input data. Designed for native integration with 'sf' and 'tidyverse' workflows. The algorithm uses simulated annealing with exchange, split and merge operations, drawing on the recombination approach of DeFord, Duchin and Solomon (2021) \doi{10.1162/99608f92.eb30390f}, and combines solutions from multiple searches.
 }
 \seealso{
 Useful links:

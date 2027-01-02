@@ -4,7 +4,7 @@
 # problem without missing places, with every pair of neighbours, what a border on it adds to border
 # complexity before seams, and which seams it lies on. compare_options() changes one part of it and solves again.
 new_problem <- function(x, geometry, k, weight, min_size, max_size, simplicity, compactness, border, seams, nb,
-                        corners, islands, na, standardize, effort, seconds, seed, cores, call) {
+                        queen, islands, na, standardize, effort, seconds, seed, cores, call) {
   n <- nrow(x)
   k <- check_k(k, n, call)
   min_size <- check_limit(min_size, "min_size", call)
@@ -18,8 +18,8 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, simplicity, 
   if (!is.null(seconds)) seconds <- check_number(seconds, "seconds", call, above = 0)
   cores <- check_count(cores, "cores", call)
   check_flag(standardize, "standardize", call)
-  if (check_flag(corners, "corners", call) && !is.null(nb)) {
-    stop_geoseam("{.arg corners} says how to work out neighbours from the polygons, and {.arg nb} already gives them. Leave one out.", "nb", call)
+  if (check_flag(queen, "queen", call) && !is.null(nb)) {
+    stop_geoseam("{.arg queen} says how to work out neighbours from the polygons, and {.arg nb} already gives them. Leave one out.", "nb", call)
   }
   weight <- check_weight(weight, n, call)
   preferred <- !vapply(seams, function(s) s$never_cross, NA)
@@ -50,14 +50,14 @@ new_problem <- function(x, geometry, k, weight, min_size, max_size, simplicity, 
         "nb", call
       )
     }
-    pairs <- pairs_from_polygons(geometry, corners, call)
+    pairs <- pairs_from_polygons(geometry, queen, call)
   } else {
     pairs <- pairs_from_nb(nb, n, call)
     keep <- pairs$from %in% used & pairs$to %in% used
     pairs <- lapply(pick_pairs(pairs, keep), match, table = used)
   }
   if (islands == "error") {
-    check_islands(pairs, used, call, if (is.null(nb) && !corners) function() pairs_from_polygons(geometry, TRUE, call))
+    check_islands(pairs, used, call, if (is.null(nb) && !queen) function() pairs_from_polygons(geometry, TRUE, call))
   }
   was_apart <- max(pieces(m, pairs)) > 1L
 

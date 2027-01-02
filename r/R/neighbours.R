@@ -37,8 +37,8 @@ new_pairs <- function(from, to, n) {
 
 pick_pairs <- function(pairs, keep) list(from = pairs$from[keep], to = pairs$to[keep])
 
-# Places are neighbours when they share an edge, or with `corners` also when they only touch at a point.
-pairs_from_polygons <- function(geometry, corners, call) {
+# Places are neighbours when they share an edge, or with `queen` also when they only touch at a point.
+pairs_from_polygons <- function(geometry, queen, call) {
   dims <- sf::st_dimension(geometry)
   if (!all(is.na(dims) | dims == 2L)) {
     stop_geoseam(
@@ -50,7 +50,7 @@ pairs_from_polygons <- function(geometry, corners, call) {
     )
   }
   shape <- flat(geometry)
-  found <- if (corners) {
+  found <- if (queen) {
     list(sf::st_intersects(shape))
   } else { # their edges meet along a line, or the places overlap
     lapply(c("****1****", "T********"), function(p) sf::st_relate(shape, shape, pattern = p))
@@ -81,7 +81,7 @@ pairs_from_nb <- function(nb, n, call) {
 pieces <- function(n, pairs) pieces_cpp(n, pairs$from, pairs$to)
 
 # A map in several pieces is an error that names the rows, unless they are to be linked.
-# `touching` gives the pairs with corners, if those were not counted.
+# `touching` gives the pairs of queen contiguity, if those were not counted.
 check_islands <- function(pairs, rows, call, touching = NULL) {
   piece <- pieces(length(rows), pairs)
   if (max(piece) == 1L) return(invisible())
@@ -92,7 +92,7 @@ check_islands <- function(pairs, rows, call, touching = NULL) {
       "The map is in {max(piece)} separate pieces.",
       "x" = "Apart from the largest piece: {rows_text(rows[apart])}.",
       "i" = "Use {.code islands = \"link\"} to join each piece to its nearest one, or give the links in {.arg nb}.",
-      "i" = if (fewer) "Some touch at a corner; {.code corners = TRUE} counts that as being neighbours."
+      "i" = if (fewer) "Some touch at a corner; {.code queen = TRUE} counts that as being neighbours."
     ),
     "islands", call
   )

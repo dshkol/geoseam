@@ -220,10 +220,24 @@ renting as the old ones, and make new ones from home values and age.</p>
 <div class="section level2">
 <h2 id="rivers-and-roads">Rivers and roads<a class="anchor" aria-label="anchor" href="#rivers-and-roads"></a>
 </h2>
-<p>A seam can also be a map layer. Polygons are read as areas, like the
-counties above, and lines as barriers that separate the places on either
-side. Maps often draw a wide river as a polygon, and then it needs
-<code>as = "barrier"</code>.</p>
+<p>A seam can also be a map layer of polygons or lines: an
+<code>sf</code> object with a CRS, read for example with
+<code><a href="https://r-spatial.github.io/sf/reference/st_read.html" class="external-link">st_read()</a></code>. How a layer is read depends on its shape:</p>
+<ul>
+<li>
+<strong>Polygons are areas,</strong> such as counties. What matters
+is which polygon a place is in, and the seam runs where that
+changes.</li>
+<li>
+<strong>Lines are barriers,</strong> such as roads. What matters is
+which side of the line a place is on.</li>
+</ul>
+<p>A wide river can be either, because many maps draw it as a long, thin
+polygon that covers the water. Read as an area, the river would be
+treated like a county, and tracts on both banks that touch the water
+could be put in it together. To have it separate the two banks instead,
+say that it is a barrier: <code>as = "barrier"</code>. A message
+suggests this if a layer looks like a river.</p>
 <p>Think first about whether the river <em>must</em> divide the regions,
 for instance because crews cannot cross it. If so, use
 <code>never_cross</code>. A preference only moves borders towards the
