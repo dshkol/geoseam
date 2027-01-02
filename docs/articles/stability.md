@@ -37,8 +37,6 @@ deviation of each variable.
 
 ``` r
 settled <- stability(fit, noise = 0.25, times = 20, seed = 1, progress = FALSE)
-#> ℹ Drawing the regions again 20 times takes about 40 seconds.
-#>   A smaller `times` or `effort`, or more `cores`, makes it shorter.
 settled
 #> <geoseam stability> 8 regions drawn again 20 times
 #> Noise: 0.25 of the spread of each variable
@@ -130,8 +128,6 @@ errors <- city |>
   )
 
 survey <- stability(fit, noise = errors, times = 20, seed = 1, progress = FALSE)
-#> ℹ Drawing the regions again 20 times takes about 40 seconds.
-#>   A smaller `times` or `effort`, or more `cores`, makes it shorter.
 
 bind_rows(glance(settled), glance(survey)) |>
   mutate(noise = c("a quarter of the spread", "survey errors"), .before = 1)
