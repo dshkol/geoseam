@@ -190,7 +190,7 @@ Each map was divided three times, into 8 regions, into 20, and into one for ever
 - **With the default options** it scores the same as AZP, the best of the others, with simpler borders: their complexity is 21%, and that of AZP 33%. Complexity was compared afterwards, on the eight maps of up to 700 places.
 - **SKATER and Ward's method** are quicker, and good for a first look. For 1,000 places they take a fraction of a second, and geoSEAM about 3 seconds. SKATER also has the simplest borders, and the lowest score.
 
-[How the test was done, every result, and what it does not show](study/results/0.2.0/README.md).
+The first version of geoSEAM was fixed before it was run on any of these maps, and led all three methods then too. [How the test was done, every result, and what it does not show](study/results/0.2.0/README.md).
 
 ## Influences and references
 
