@@ -177,11 +177,10 @@ every method finished.
   For 1,000 places they take a fraction of a second, and geoSEAM about 3
   seconds. SKATER also has the simplest borders, and the lowest score.
 
-These maps were not new to geoSEAM: it was developed further after a
-first test on them. In that first test, when they were new, an early
-version led AZP by 3.2 points, Ward’s method by 4.5 and SKATER by 8.8,
-on similarity only. [How the test was done, every result, and what it
-does not
+The first version of geoSEAM was fixed before it was run on any of these
+maps, and led AZP by 3.2 points, Ward’s method by 4.5 and SKATER by 8.8,
+on similarity only. The table shows the released version on the same
+maps. [How the test was done, every result, and what it does not
 show](https://github.com/dshkol/geoseam/blob/main/study/results/0.2.0/README.md).
 
 ## When to use something else

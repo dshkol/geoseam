@@ -1,14 +1,25 @@
 # geoseam
 
-geoseam divides a map into connected regions whose places are as alike
-as possible. It takes sf objects, and works in base R, in tidyverse
-pipelines and with data.table. You choose the variables and the number
-of regions, and can set limits on population, ask for simple borders and
-compact regions, or have borders follow counties and rivers. It then
-shows which of the borders are firm.
+Spatially constrained clustering with flexible control over region size,
+shape and boundaries.
 
-It is the R package of [geoSEAM](https://github.com/dshkol/geoseam).
-There is one for Python too, with the same solver.
+Implements [geoSEAM](https://github.com/dshkol/geoseam), a
+regionalization algorithm that partitions geographic units into
+spatially contiguous regions while minimizing within-region variation
+across selected attributes. Supports a fixed or variable number of
+regions, constraints on region size and population, and configurable
+preferences for compactness, boundary simplicity and alignment with
+existing geographic boundaries. Provides tools for assessing the
+stability of regions and their boundaries under perturbations of the
+input data.
+
+Designed for native integration with sf and tidyverse workflows. The
+algorithm uses simulated annealing with exchange, split and merge
+operations, drawing on the recombination approach of DeFord, Duchin and
+Solomon (2021),
+[doi:10.1162/99608f92.eb30390f](https://doi.org/10.1162/99608f92.eb30390f),
+and combines solutions from multiple searches. The solver and the
+options are the same as in the Python package.
 
 ## Installation
 
